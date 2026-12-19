@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tennix · wireframe</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/tool.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <main>
+    <div id="views">
+      <section class="view" id="dirView">
+        <canvas id="dirCanvas"></canvas>
+        <div class="vbar">
+          <span class="vlabel">Director</span>
+          <button data-view="persp">Persp</button><button data-view="top">Top</button><button data-view="side">Side</button><button data-view="behind">Behind</button>
+          <button data-solo="dir" title="Fill the space">⤢</button>
+        </div>
+        <div class="tips">Click a dot to move it · Alt-click the court to drop the bounce mark · drag to orbit, right-drag to pan</div>
+      </section>
+      <section class="view" id="shotView">
+        <div id="shotFrame"><canvas id="shotCanvas"></canvas><div class="hud" id="hudT"></div></div>
+        <div class="vbar"><span class="vlabel">Shot</span><button data-solo="shot" title="Fill the space">⤢</button></div>
+      </section>
+    </div>
+    <div id="transport">
+      <button id="toStart" title="Start (Home)">⏮</button>
+      <button id="play">Play</button>
+      <label class="chk"><input type="checkbox" id="loop"> Loop</label>
+      <select id="rate"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option></select>
+      <span class="keys">Space play · ←/→ frame (Shift 0.1 s) · ⌘Z undo · drag bar ends, Shift snaps</span>
+    </div>
+    <canvas id="tl"></canvas>
+    <div id="curves"><canvas id="cvBall"></canvas><canvas id="cvCam"></canvas></div>
+  </main>
+  <aside id="panel"></aside>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

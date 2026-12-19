@@ -1,0 +1,496 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { COURT, DEFAULTS, clone, merge } from './state.js';
+import { solve, netYForSpeed, R } from './ball.js';
+import { CamRig, wobble } from './camera.js';
+import { evalCurve, invertCurve, slopeAt, CurveEditor } from './curve.js';
+import { Timeline } from './timeline.js';
+import { buildCourt, buildNet } from './court.js';
+import { Racket } from './racket.js';
+import { Panel, el } from './ui.js';
+
+const $ = (s) => document.querySelector(s);
+const V3 = THREE.Vector3;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const clamp01 = (x) => clamp(x, 0, 1);
+const rad = (d) => d * Math.PI / 180;
+const BALL_C = 0xd8ff3c, CAM_C = 0x5aa9ff, SEL_C = 0xffffff, TGT_C = 0xb48cff;
+const HEX = { ball: '#d8ff3c', cam: '#5aa9ff', racket: '#ff9f5a', white: '#e9ecef', tgt: '#b48cff' };
+
+// ---------- state ----------
+let S = clone(DEFAULTS);
+const UI_KEY = 'tennix.ui.v1';
+const U = Object.assign(
+  { t: 0, playing: false, loop: true, rate: 1, dirBall: 6, shotBall: 1, guides: false, dirCam: null, solo: null, sel: null, margin: 0.06 },
+  (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })(),
+);
+U.playing = false;
+let uiSaved = '';
+setInterval(() => { const s = JSON.stringify(U); if (s !== uiSaved) { try { localStorage.setItem(UI_KEY, s); uiSaved = s; } catch {} } }, 800);
+
+let sol = null;
+const rig = new CamRig();
+const M = {}; // markers
+window.__tennix = { U, M, get S() { return S; }, get sol() { return sol; } }; // console access while tuning
+
+// ---------- history + saving ----------
+let undo = [], redo = [], committed = '';
+function commit() {
+  const s = JSON.stringify(S);
+  if (s === committed) return;
+  if (committed) undo.push(committed);
+  if (undo.length > 300) undo.shift();
+  redo = []; committed = s; scheduleSave();
+}
+function restore(s) { S = merge(DEFAULTS, JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); }
+function doUndo() { if (!undo.length) return; redo.push(committed); restore(undo.pop()); }
+function doRedo() { if (!redo.length) return; undo.push(committed); restore(redo.pop()); }
+
+let saveTimer = null;
+function scheduleSave() { clearTimeout(saveTimer); setStatus('saving…'); saveTimer = setTimeout(saveFile, 400); }
+async function saveFile() {
+  try {
+    const r = await fetch('setup.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S, null, 2) });
+    setStatus(r.ok ? 'saved to setup.json' : 'not saved (' + r.status + ')', !r.ok);
+  } catch { setStatus('not saved: server off', true); }
+}
+function setStatus(t, warn) { const e = $('#status'); if (e) { e.textContent = t; e.classList.toggle('warn', !!warn); } }
+
+// ---------- renderers, scene ----------
+const dirCanvas = $('#dirCanvas'), shotCanvas = $('#shotCanvas');
+const rDir = new THREE.WebGLRenderer({ canvas: dirCanvas, antialias: true });
+const rShot = new THREE.WebGLRenderer({ canvas: shotCanvas, antialias: true });
+for (const r of [rDir, rShot]) { r.setPixelRatio(devicePixelRatio); r.setClearColor(0x0d0f12); }
+const scene = new THREE.Scene();
+const dirCam = new THREE.PerspectiveCamera(45, 1, 0.05, 500);
+const shotCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.03, 500);
+const orbit = new OrbitControls(dirCam, dirCanvas);
+const PRESETS = {
+  persp: [[17, 10, 19], [0, 0, 0]],
+  top: [[0, 42, 0.01], [0, 0, 0]],
+  side: [[24, 3, 0], [0, 1, 0]],
+  behind: [[3, 4.5, 21], [0, 1, -4]],
+};
+function setView(k) { const [p, t] = PRESETS[k]; dirCam.position.set(...p); orbit.target.set(...t); orbit.update(); saveDirCam(); }
+function saveDirCam() { U.dirCam = { p: dirCam.position.toArray(), t: orbit.target.toArray() }; }
+if (U.dirCam) { dirCam.position.fromArray(U.dirCam.p); orbit.target.fromArray(U.dirCam.t); orbit.update(); } else setView('persp');
+orbit.addEventListener('end', saveDirCam);
+
+scene.add(buildCourt(), buildNet());
+const editor = new THREE.Group();
+scene.add(editor);
+
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 16, 12), new THREE.MeshBasicMaterial({ color: BALL_C, wireframe: true }));
+scene.add(ballMesh);
+const traj = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: BALL_C, transparent: true, opacity: 0.5 }));
+const camPath = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C, transparent: true, opacity: 0.75 }));
+const frus = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C }));
+const lookLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3(0, 0, -1)]), new THREE.LineDashedMaterial({ color: CAM_C, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.5 }));
+editor.add(traj, camPath, frus, lookLine);
+
+function ringGeo(r, n = 48) { const p = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; p.push(new V3(Math.cos(a) * r, 0, Math.sin(a) * r)); } return new THREE.BufferGeometry().setFromPoints(p); }
+const bounceRing = new THREE.Line(ringGeo(0.22), new THREE.LineBasicMaterial({ color: BALL_C }));
+bounceRing.position.y = 0.004;
+const netRing = new THREE.Line(ringGeo(0.12), new THREE.LineBasicMaterial({ color: BALL_C }));
+netRing.rotation.x = Math.PI / 2;
+editor.add(bounceRing, netRing);
+
+const racket = new Racket(0xff9f5a, 0xc9ced6);
+scene.add(racket.group);
+
+// ---------- handles ----------
+const handleGeo = new THREE.SphereGeometry(1, 14, 10);
+const handles = [];
+function makeHandle(kind, idx, color) {
+  const m = new THREE.Mesh(handleGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false }));
+  m.renderOrder = 10;
+  m.userData = { kind, idx, color };
+  editor.add(m); handles.push(m);
+  return m;
+}
+const hContact = makeHandle('contact', 0, BALL_C);
+const hNet = makeHandle('net', 0, BALL_C);
+const hBounce = makeHandle('bounce', 0, BALL_C);
+const hTarget = makeHandle('target', 0, TGT_C);
+let camHandles = [];
+function syncCamHandles() {
+  while (camHandles.length > S.camera.points.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
+  while (camHandles.length < S.camera.points.length) camHandles.push(makeHandle('cam', camHandles.length, CAM_C));
+}
+const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { contact: hContact, net: hNet, bounce: hBounce, target: hTarget }[sel.kind];
+
+const tc = new TransformControls(dirCam, dirCanvas);
+tc.setSize(0.75);
+const tcHelper = tc.getHelper();
+scene.add(tcHelper);
+tc.addEventListener('dragging-changed', (e) => { orbit.enabled = !e.value; if (!e.value) commit(); });
+tc.addEventListener('objectChange', () => { writeHandle(tc.object); rebuild(); });
+
+function writeHandle(h) {
+  const p = h.position, d = h.userData;
+  if (d.kind === 'contact') S.ball.contact = [p.x, Math.max(0.05, p.y), p.z];
+  else if (d.kind === 'bounce') S.ball.bounce = [p.x, p.z];
+  else if (d.kind === 'net') S.ball.netY = Math.max(0.2, p.y);
+  else if (d.kind === 'target') S.camera.target = [p.x, p.y, p.z];
+  else if (d.kind === 'cam') S.camera.points[d.idx].p = [p.x, p.y, p.z];
+}
+
+function select(sel) {
+  U.sel = sel;
+  const h = handleFor(sel);
+  if (!h) { tc.detach(); } else {
+    tc.attach(h);
+    const k = sel.kind;
+    tc.showX = k !== 'net'; tc.showZ = k !== 'net'; tc.showY = k !== 'bounce';
+  }
+  for (const m of handles) m.material.color.set(m === h ? SEL_C : m.userData.color);
+  rebuildCamPanel();
+}
+
+let down = null;
+dirCanvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, gizmo: tc.axis !== null }; });
+dirCanvas.addEventListener('pointerup', (e) => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4, gz = down.gizmo;
+  down = null;
+  if (moved || gz) return;
+  const r = dirCanvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(ndc, dirCam);
+  if (e.altKey) { // Alt-click the court: drop the bounce mark there
+    const hit = new V3();
+    if (ray.ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), 0), hit)) { S.ball.bounce = [hit.x, hit.z]; rebuild(); commit(); }
+    return;
+  }
+  const hit = ray.intersectObjects(handles, false)[0];
+  select(hit ? { kind: hit.object.userData.kind, idx: hit.object.userData.idx } : null);
+});
+
+// ---------- evaluation ----------
+const tmpA = new V3(), tmpB = new V3();
+function ballAt(t, out) {
+  if (!sol || !sol.ok || t <= S.timing.ballStart) return out.fromArray(S.ball.contact);
+  const T = S.timing, span = Math.max(1e-3, T.ballBounce - T.ballStart);
+  let tau;
+  if (t <= T.ballBounce) tau = evalCurve(S.curves.ball, (t - T.ballStart) / span) * sol.tLand;
+  else tau = sol.tLand + (t - T.ballBounce) * slopeAt(S.curves.ball, 1) * sol.tLand / span;
+  return sol.posAt(Math.min(tau, sol.tEnd), out);
+}
+const camOut = { pos: new V3(), follow: 0, fov: 50, roll: 0 };
+const look = new V3();
+function camAt(t, withShake = true) {
+  const T = S.timing;
+  const uc = clamp01((t - T.camStart) / Math.max(1e-3, T.camEnd - T.camStart));
+  rig.at(clamp01(evalCurve(S.curves.cam, uc)), camOut);
+  ballAt(t - S.camera.lag, tmpA);
+  look.fromArray(S.camera.target).lerp(tmpA, camOut.follow);
+  shotCam.position.copy(camOut.pos);
+  const sh = S.camera.shake, ph = t * sh.freq * Math.PI * 2;
+  if (withShake && sh.amp) shotCam.position.add(tmpB.set(wobble(ph, 1), wobble(ph, 2), wobble(ph, 3)).multiplyScalar(sh.amp / 100));
+  const fwd = tmpB.copy(look).sub(shotCam.position).normalize();
+  const pitch = Math.max(0, Math.asin(clamp(-fwd.y, -1, 1)));
+  shotCam.up.set(0, Math.cos(pitch), -Math.sin(pitch));
+  shotCam.lookAt(look);
+  const rr = withShake ? sh.rot : 0;
+  shotCam.rotateZ(rad(camOut.roll + rr * wobble(ph, 4)));
+  if (rr) { shotCam.rotateX(rad(rr * 0.6 * wobble(ph, 5))); shotCam.rotateY(rad(rr * 0.6 * wobble(ph, 6))); }
+  if (shotCam.fov !== camOut.fov) { shotCam.fov = camOut.fov; shotCam.updateProjectionMatrix(); }
+}
+
+let frusFov = -1;
+function updateFrustum() {
+  if (frusFov !== shotCam.fov) {
+    frusFov = shotCam.fov;
+    const d = 1.1, h = d * Math.tan(rad(shotCam.fov / 2)), w = h * 16 / 9;
+    const c = [[-w, -h], [w, -h], [w, h], [-w, h]], p = [];
+    for (const [x, y] of c) p.push(0, 0, 0, x, y, -d);
+    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; p.push(a[0], a[1], -d, b[0], b[1], -d); }
+    p.push(-w * 0.3, h * 1.1, -d, 0, h * 1.45, -d, 0, h * 1.45, -d, w * 0.3, h * 1.1, -d);
+    frus.geometry.dispose();
+    frus.geometry = new THREE.BufferGeometry();
+    frus.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  }
+  frus.position.copy(shotCam.position); frus.quaternion.copy(shotCam.quaternion);
+  const pos = lookLine.geometry.attributes.position;
+  pos.setXYZ(0, shotCam.position.x, shotCam.position.y, shotCam.position.z);
+  pos.setXYZ(1, look.x, look.y, look.z);
+  pos.needsUpdate = true;
+  lookLine.computeLineDistances();
+}
+
+function setFrame(t) {
+  ballAt(t, ballMesh.position);
+  camAt(t);
+  racket.update(S, t, sol);
+  updateFrustum();
+  $('#hudT').textContent = (t >= 0 ? ' ' : '') + t.toFixed(2) + ' s';
+}
+
+// ---------- rebuild after any change ----------
+function rebuild() {
+  if (S.camera.points.length < 2) S.camera.points = clone(DEFAULTS.camera.points);
+  sol = solve(S.ball);
+  rig.rebuild(S.camera.points);
+  syncCamHandles();
+  const T = S.timing, span = T.ballBounce - T.ballStart;
+  M.ballNet = sol.ok ? T.ballStart + invertCurve(S.curves.ball, sol.tNet / sol.tLand) * span : null;
+  M.netU = rig.netU();
+  M.camNet = M.netU == null ? null : T.camStart + invertCurve(S.curves.cam, M.netU) * (T.camEnd - T.camStart);
+
+  traj.geometry.dispose();
+  traj.geometry = new THREE.BufferGeometry();
+  if (sol.ok) traj.geometry.setAttribute('position', new THREE.Float32BufferAttribute(sol.P, 3));
+  camPath.geometry.dispose();
+  camPath.geometry = new THREE.BufferGeometry().setFromPoints(rig.curve.getSpacedPoints(300));
+
+  hContact.position.fromArray(S.ball.contact);
+  hBounce.position.set(S.ball.bounce[0], 0, S.ball.bounce[1]);
+  bounceRing.position.set(S.ball.bounce[0], 0.004, S.ball.bounce[1]);
+  hNet.position.set(sol.netX, S.ball.netY, 0);
+  netRing.position.copy(hNet.position);
+  hTarget.position.fromArray(S.camera.target);
+  S.camera.points.forEach((p, i) => camHandles[i].position.fromArray(p.p));
+  if (U.sel && !handleFor(U.sel)) select(null);
+  panel.refresh(); camPanel.refresh();
+  $('#err').textContent = sol.ok ? '' : sol.err;
+}
+
+// ---------- panel ----------
+const live = () => rebuild();
+const panel = new Panel($('#panel'), { onLive: live, onCommit: commit });
+const camPanelWrap = el('div');
+const camPanel = new Panel(camPanelWrap, { onLive: live, onCommit: commit });
+const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
+{
+  const P = panel;
+  let s = P.section('Ball');
+  P.num(s, 'Contact x', { get: () => S.ball.contact[0], set: (v) => (S.ball.contact[0] = v), unit: 'm' });
+  P.num(s, 'Contact height', { get: () => S.ball.contact[1], set: (v) => (S.ball.contact[1] = v), unit: 'm', min: 0.05 });
+  P.num(s, 'Contact z', { get: () => S.ball.contact[2], set: (v) => (S.ball.contact[2] = v), unit: 'm' });
+  P.num(s, 'Net crossing', { get: () => S.ball.netY, set: (v) => (S.ball.netY = v), unit: 'm', min: 0.2 });
+  P.num(s, 'Bounce x', { get: () => S.ball.bounce[0], set: (v) => (S.ball.bounce[0] = v), unit: 'm' });
+  P.num(s, 'Bounce z', { get: () => S.ball.bounce[1], set: (v) => (S.ball.bounce[1] = v), unit: 'm' });
+  P.num(s, 'Strength', {
+    get: () => (sol && sol.ok ? sol.speed * 3.6 : NaN), unit: 'km/h', digits: 1, step: 0.5, min: 20, max: 260,
+    set: (v) => { const y = netYForSpeed(S.ball, v); if (y != null) S.ball.netY = y; },
+  });
+  P.num(s, 'Drag', { get: () => S.ball.drag, set: (v) => (S.ball.drag = v), unit: '× real', min: 0, max: 3, step: 0.05 });
+  P.note(s, 'Strength is solved from the three marks. Editing it moves the net crossing.');
+  P.readout(s, 'Launch angle', () => (sol.ok ? f2(sol.angle, 1) + '°' : '–'));
+  P.readout(s, 'Net clearance', () => (sol.ok ? { text: f2(sol.clearance * 100, 0) + ' cm', warn: sol.clearance < 0 } : '–'));
+  P.readout(s, 'Apex', () => (sol.ok ? f2(sol.apex) + ' m' : '–'));
+  P.readout(s, 'Real flight', () => (sol.ok ? f2(sol.tLand) + ' s' : '–'));
+  P.readout(s, 'Slow motion', () => (sol.ok ? f2((S.timing.ballBounce - S.timing.ballStart) / sol.tLand, 1) + '×' : '–'));
+  el('p', 'err', s).id = 'err';
+
+  s = P.section('Timing');
+  const T = () => S.timing;
+  P.num(s, 'Pre-roll', { get: () => T().preroll, set: (v) => (T().preroll = v), unit: 's', min: 0, max: 3 });
+  P.num(s, 'Duration', { get: () => T().duration, set: (v) => (T().duration = Math.max(v, 0.2)), unit: 's', min: 0.2, max: 20 });
+  P.num(s, 'Ball start', { get: () => T().ballStart, set: (v) => (T().ballStart = Math.min(v, T().ballBounce - 0.05)), unit: 's' });
+  P.num(s, 'Ball bounce', { get: () => T().ballBounce, set: (v) => (T().ballBounce = Math.max(v, T().ballStart + 0.05)), unit: 's' });
+  P.num(s, 'Camera start', { get: () => T().camStart, set: (v) => (T().camStart = Math.min(v, T().camEnd - 0.05)), unit: 's' });
+  P.num(s, 'Camera end', { get: () => T().camEnd, set: (v) => (T().camEnd = Math.max(v, T().camStart + 0.05)), unit: 's' });
+  P.readout(s, 'Ball over net', () => f2(M.ballNet) + ' s');
+  P.readout(s, 'Camera over net', () => f2(M.camNet) + ' s');
+  P.readout(s, 'Bounce − camera', () => (M.camNet == null ? '–' : f2(T().ballBounce - M.camNet) + ' s'));
+
+  s = P.section('Camera');
+  P.num(s, 'Look lag', { get: () => S.camera.lag, set: (v) => (S.camera.lag = v), unit: 's', step: 0.01 });
+  P.num(s, 'Target x', { get: () => S.camera.target[0], set: (v) => (S.camera.target[0] = v), unit: 'm' });
+  P.num(s, 'Target y', { get: () => S.camera.target[1], set: (v) => (S.camera.target[1] = v), unit: 'm' });
+  P.num(s, 'Target z', { get: () => S.camera.target[2], set: (v) => (S.camera.target[2] = v), unit: 'm' });
+  P.num(s, 'Shake', { get: () => S.camera.shake.amp, set: (v) => (S.camera.shake.amp = v), unit: 'cm', min: 0, step: 0.1, digits: 1 });
+  P.num(s, 'Shake turn', { get: () => S.camera.shake.rot, set: (v) => (S.camera.shake.rot = v), unit: '°', min: 0, step: 0.05 });
+  P.num(s, 'Shake rate', { get: () => S.camera.shake.freq, set: (v) => (S.camera.shake.freq = v), unit: 'Hz', min: 0.05, step: 0.05 });
+  s.appendChild(camPanelWrap);
+
+  s = P.section('Racket');
+  P.check(s, 'Show racket', { get: () => S.racket.show, set: (v) => (S.racket.show = v) });
+  P.num(s, 'Swing start', { get: () => S.racket.start, set: (v) => (S.racket.start = Math.min(-0.01, v)), unit: 's' });
+  P.num(s, 'Swing end', { get: () => S.racket.end, set: (v) => (S.racket.end = Math.max(0.01, v)), unit: 's' });
+  P.num(s, 'Arc', { get: () => S.racket.arc, set: (v) => (S.racket.arc = v), unit: '°', step: 1, digits: 0 });
+  P.num(s, 'Low to high', { get: () => S.racket.tilt, set: (v) => (S.racket.tilt = v), unit: '°', step: 0.5, digits: 1 });
+  ['x', 'y', 'z'].forEach((a, i) => P.num(s, 'Shoulder ' + a, { get: () => S.racket.shoulder[i], set: (v) => (S.racket.shoulder[i] = v), unit: 'm' }));
+
+  s = P.section('View');
+  P.num(s, 'Ball size, director', { get: () => U.dirBall, set: (v) => (U.dirBall = v), unit: '×', min: 1, max: 20, step: 0.5, digits: 1 });
+  P.num(s, 'Ball size, shot', { get: () => U.shotBall, set: (v) => (U.shotBall = v), unit: '×', min: 1, max: 20, step: 0.5, digits: 1 });
+  P.check(s, 'Paths in shot view', { get: () => U.guides, set: (v) => (U.guides = v) });
+
+  s = P.section('File');
+  el('p', 'status', s).id = 'status';
+  const r = el('div', 'btns', s);
+  P.btn(r, 'Undo', doUndo); P.btn(r, 'Redo', doRedo);
+  P.btn(r, 'Save now', saveFile);
+  P.btn(r, 'Reset all', () => { if (confirm('Reset every value to the starting defaults? Undo can bring it back.')) { S = clone(DEFAULTS); rebuild(); rebuildCamPanel(); commit(); } });
+}
+
+function rebuildCamPanel() {
+  camPanelWrap.innerHTML = '';
+  camPanel.items = [];
+  const P = camPanel, row = el('div', 'pts', camPanelWrap);
+  el('span', 'lab', row, 'Points');
+  S.camera.points.forEach((_, i) => {
+    const b = P.btn(row, String(i + 1), () => select({ kind: 'cam', idx: i }), 'pt');
+    if (U.sel && U.sel.kind === 'cam' && U.sel.idx === i) b.classList.add('on');
+  });
+  const sel = U.sel && U.sel.kind === 'cam' ? U.sel.idx : null;
+  const acts = el('div', 'btns', camPanelWrap);
+  P.btn(acts, 'Add point', () => {
+    const pts = S.camera.points, i = sel ?? pts.length - 1;
+    let np;
+    if (i < pts.length - 1) { const a = pts[i], b = pts[i + 1]; np = { p: a.p.map((v, k) => (v + b.p[k]) / 2), follow: (a.follow + b.follow) / 2, fov: (a.fov + b.fov) / 2, roll: (a.roll + b.roll) / 2 }; }
+    else { const a = pts[i - 1], b = pts[i]; np = { ...clone(b), p: b.p.map((v, k) => v + (v - a.p[k]) * 0.5) }; }
+    pts.splice(i + 1, 0, np);
+    rebuild(); select({ kind: 'cam', idx: i + 1 }); commit();
+  });
+  P.btn(acts, 'Delete point', () => {
+    if (sel == null || S.camera.points.length <= 2) return;
+    S.camera.points.splice(sel, 1); select(null); rebuild(); commit();
+  });
+  P.btn(acts, 'Birdseye end', () => {
+    const pts = S.camera.points, last = pts[pts.length - 1];
+    const zc = -COURT.half / 2, half = COURT.half / 2 * (1 + U.margin);
+    S.camera.target = [0, 0, zc];
+    last.p = [0, half / Math.tan(rad(last.fov / 2)), zc];
+    last.follow = 0;
+    rebuild(); commit();
+  });
+  P.note(camPanelWrap, 'Birdseye end: puts the last point straight above the far half, the net on the bottom edge.');
+  if (sel != null && S.camera.points[sel]) {
+    const pt = () => S.camera.points[sel];
+    const box = el('div', 'sub', camPanelWrap);
+    el('h4', null, box, 'Point ' + (sel + 1));
+    ['x', 'y', 'z'].forEach((a, k) => P.num(box, a, { get: () => pt().p[k], set: (v) => (pt().p[k] = v), unit: 'm' }));
+    P.num(box, 'Follow ball', { get: () => pt().follow, set: (v) => (pt().follow = v), min: 0, max: 1, step: 0.01 });
+    P.num(box, 'Lens (fov)', { get: () => pt().fov, set: (v) => (pt().fov = v), unit: '°', min: 5, max: 120, step: 0.5, digits: 1 });
+    P.num(box, 'Roll', { get: () => pt().roll, set: (v) => (pt().roll = v), unit: '°', step: 0.1, digits: 1 });
+  }
+  P.refresh();
+}
+
+// ---------- timeline + curves ----------
+const range = () => [-S.timing.preroll, S.timing.duration];
+const setT = (t) => { U.t = t; };
+const timeline = new Timeline($('#tl'), {
+  range,
+  getT: () => U.t,
+  setT,
+  onCommit: commit,
+  tracks: () => {
+    const T = S.timing;
+    return [
+      { label: 'Racket', a: S.racket.start, b: S.racket.end, color: HEX.racket, setA: (v) => { S.racket.start = Math.min(-0.01, v); rebuild(); }, setB: (v) => { S.racket.end = Math.max(0.01, v); rebuild(); } },
+      { label: 'Ball', a: T.ballStart, b: T.ballBounce, color: HEX.ball, setA: (v) => { T.ballStart = Math.min(v, T.ballBounce - 0.05); rebuild(); }, setB: (v) => { T.ballBounce = Math.max(v, T.ballStart + 0.05); rebuild(); } },
+      { label: 'Camera', a: T.camStart, b: T.camEnd, color: HEX.cam, setA: (v) => { T.camStart = Math.min(v, T.camEnd - 0.05); rebuild(); }, setB: (v) => { T.camEnd = Math.max(v, T.camStart + 0.05); rebuild(); } },
+    ];
+  },
+  markers: () => [
+    { t: 0, label: 'contact', color: HEX.white, row: 0 },
+    { t: M.ballNet, label: 'ball over net', color: HEX.ball, row: 1 },
+    { t: S.timing.ballBounce, label: 'bounce', color: HEX.ball, row: 0 },
+    { t: M.camNet, label: 'camera over net', color: HEX.cam, row: 2 },
+  ],
+});
+const curveBall = new CurveEditor($('#cvBall'), {
+  title: 'Ball speed (time → real flight)', color: HEX.ball,
+  get: () => S.curves.ball, set: (p) => (S.curves.ball = p), onLive: live, onCommit: commit,
+  playX: () => (U.t - S.timing.ballStart) / (S.timing.ballBounce - S.timing.ballStart),
+  guides: () => ({ v: [], h: [{ y: sol && sol.ok ? sol.tNet / sol.tLand : null, label: 'over net', color: HEX.ball }] }),
+});
+const curveCam = new CurveEditor($('#cvCam'), {
+  title: 'Camera speed (time → along path)', color: HEX.cam,
+  get: () => S.curves.cam, set: (p) => (S.curves.cam = p), onLive: live, onCommit: commit,
+  playX: () => (U.t - S.timing.camStart) / (S.timing.camEnd - S.timing.camStart),
+  guides: () => {
+    const T = S.timing, w = T.camEnd - T.camStart;
+    return {
+      h: [{ y: M.netU, label: 'over net', color: HEX.cam }],
+      v: [{ x: M.ballNet == null ? null : (M.ballNet - T.camStart) / w, label: 'ball over net', color: HEX.ball }, { x: (T.ballBounce - T.camStart) / w, label: 'bounce', color: HEX.ball }],
+    };
+  },
+});
+
+// ---------- transport ----------
+const playBtn = $('#play');
+function updateTransport() { playBtn.textContent = U.playing ? 'Pause' : 'Play'; $('#loop').checked = U.loop; $('#rate').value = String(U.rate); }
+playBtn.addEventListener('click', () => { if (!U.playing && U.t >= range()[1] - 1e-3) U.t = range()[0]; U.playing = !U.playing; updateTransport(); });
+$('#loop').addEventListener('change', (e) => { U.loop = e.target.checked; });
+$('#rate').addEventListener('change', (e) => { U.rate = parseFloat(e.target.value); });
+$('#toStart').addEventListener('click', () => { U.t = range()[0]; });
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('[data-solo]').forEach((b) => b.addEventListener('click', () => { U.solo = U.solo === b.dataset.solo ? null : b.dataset.solo; layout(); }));
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
+  if (e.key === ' ') { e.preventDefault(); playBtn.click(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const d = (e.shiftKey ? 0.1 : 1 / 60) * (e.key === 'ArrowRight' ? 1 : -1); const [a, b] = range(); U.t = clamp(U.t + d, a, b); }
+  else if (e.key === 'Home') U.t = range()[0];
+  else if (e.key === 'Escape') select(null);
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && U.sel && U.sel.kind === 'cam') { if (S.camera.points.length > 2) { S.camera.points.splice(U.sel.idx, 1); select(null); rebuild(); commit(); } }
+});
+
+// ---------- layout ----------
+function layout() {
+  $('#views').dataset.solo = U.solo || '';
+  document.querySelectorAll('[data-solo]').forEach((b) => b.classList.toggle('on', U.solo === b.dataset.solo));
+  const d = $('#dirView'), s = $('#shotView'), fr = $('#shotFrame');
+  if (d.offsetParent) { rDir.setSize(d.clientWidth, d.clientHeight, false); dirCam.aspect = d.clientWidth / Math.max(1, d.clientHeight); dirCam.updateProjectionMatrix(); }
+  if (s.offsetParent) {
+    const W = s.clientWidth - 16, H = s.clientHeight - 16;
+    const w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
+    fr.style.width = w + 'px'; fr.style.height = h + 'px';
+    rShot.setSize(w, h, false);
+  }
+}
+new ResizeObserver(layout).observe($('#views'));
+
+// ---------- loop ----------
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const [a, b] = range();
+  if (U.playing) {
+    U.t += dt * U.rate;
+    if (U.t > b) { if (U.loop) U.t = a; else { U.t = b; U.playing = false; updateTransport(); } }
+  }
+  U.t = clamp(U.t, a, b);
+  setFrame(U.t);
+  const s = dirCam.position;
+  for (const h of handles) h.scale.setScalar(Math.max(0.03, s.distanceTo(h.position) * 0.011));
+  if ($('#dirView').offsetParent) {
+    ballMesh.scale.setScalar(U.dirBall); editor.visible = true; tcHelper.visible = !!tc.object;
+    rDir.render(scene, dirCam);
+  }
+  if ($('#shotView').offsetParent) {
+    ballMesh.scale.setScalar(U.shotBall); editor.visible = U.guides; frus.visible = lookLine.visible = false; tcHelper.visible = false;
+    for (const h of handles) h.visible = false;
+    rShot.render(scene, shotCam);
+    frus.visible = lookLine.visible = true;
+    for (const h of handles) h.visible = true;
+  }
+  timeline.draw(); curveBall.draw(); curveCam.draw();
+  requestAnimationFrame(tick);
+}
+
+// ---------- start ----------
+(async () => {
+  try {
+    const r = await fetch('setup.json', { cache: 'no-store' });
+    if (r.ok) { S = merge(DEFAULTS, await r.json()); setStatus('loaded setup.json'); }
+    else { setStatus('new setup.json'); setTimeout(saveFile, 200); }
+  } catch { setStatus('server off: not saving', true); }
+  committed = JSON.stringify(S);
+  rebuild();
+  select(U.sel);
+  updateTransport();
+  layout();
+  requestAnimationFrame(tick);
+})();

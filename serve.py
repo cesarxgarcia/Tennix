@@ -1,0 +1,40 @@
+"""Local server for the Tennix wireframe. Serves the folder with no caching, and lets the
+page save its setup to setup.json (PUT /setup.json). Run: python3 serve.py [port]"""
+import functools
+import http.server
+import json
+import os
+import sys
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 4195
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SETUP = os.path.join(ROOT, "setup.json")
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_PUT(self):
+        if self.path.split("?")[0] != "/setup.json":
+            self.send_error(403)
+            return
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        try:
+            json.loads(body)
+        except ValueError:
+            self.send_error(400, "not JSON")
+            return
+        tmp = SETUP + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(body)
+        os.replace(tmp, SETUP)
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Handler, directory=ROOT)).serve_forever()
