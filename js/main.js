@@ -47,13 +47,25 @@ function restore(s) { S = merge(DEFAULTS, JSON.parse(s)); committed = s; rebuild
 function doUndo() { if (!undo.length) return; redo.push(committed); restore(undo.pop()); }
 function doRedo() { if (!redo.length) return; undo.push(committed); restore(redo.pop()); }
 
-let saveTimer = null;
-function scheduleSave() { clearTimeout(saveTimer); setStatus('saving…'); saveTimer = setTimeout(saveFile, 400); }
+// Every change is kept in the browser at once (backup) and written to setup.json.
+// If the server is off, it keeps retrying, so nothing is lost.
+const BACKUP_KEY = 'tennix.setup.backup';
+let saveTimer = null, retryTimer = null;
+function scheduleSave() {
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), S })); } catch {}
+  clearTimeout(saveTimer); setStatus('saving…'); saveTimer = setTimeout(saveFile, 400);
+}
 async function saveFile() {
+  clearTimeout(retryTimer);
   try {
     const r = await fetch('setup.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S, null, 2) });
-    setStatus(r.ok ? 'saved to setup.json' : 'not saved (' + r.status + ')', !r.ok);
-  } catch { setStatus('not saved: server off', true); }
+    if (!r.ok) throw new Error(r.status);
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), S, saved: true })); } catch {}
+    setStatus('saved to setup.json');
+  } catch {
+    setStatus('server off: kept in browser, retrying', true);
+    retryTimer = setTimeout(saveFile, 3000);
+  }
 }
 function setStatus(t, warn) { const e = $('#status'); if (e) { e.textContent = t; e.classList.toggle('warn', !!warn); } }
 
@@ -482,11 +494,19 @@ function tick(now) {
 
 // ---------- start ----------
 (async () => {
+  let backup = null;
+  try { backup = JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch {}
   try {
     const r = await fetch('setup.json', { cache: 'no-store' });
-    if (r.ok) { S = merge(DEFAULTS, await r.json()); setStatus('loaded setup.json'); }
+    if (r.ok) S = merge(DEFAULTS, await r.json());
+    if (backup && !backup.saved && backup.S) { S = merge(DEFAULTS, backup.S); setStatus('restored unsaved changes'); setTimeout(saveFile, 200); }
+    else if (r.ok) setStatus('loaded setup.json');
     else { setStatus('new setup.json'); setTimeout(saveFile, 200); }
-  } catch { setStatus('server off: not saving', true); }
+  } catch {
+    if (backup && backup.S) S = merge(DEFAULTS, backup.S);
+    setStatus('server off: kept in browser, retrying', true);
+    setTimeout(saveFile, 3000);
+  }
   committed = JSON.stringify(S);
   rebuild();
   select(U.sel);
