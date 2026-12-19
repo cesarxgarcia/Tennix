@@ -75,19 +75,71 @@ const rDir = new THREE.WebGLRenderer({ canvas: dirCanvas, antialias: true });
 const rShot = new THREE.WebGLRenderer({ canvas: shotCanvas, antialias: true });
 for (const r of [rDir, rShot]) { r.setPixelRatio(devicePixelRatio); r.setClearColor(0x0d0f12); }
 const scene = new THREE.Scene();
-const dirCam = new THREE.PerspectiveCamera(45, 1, 0.05, 500);
+const dirPersp = new THREE.PerspectiveCamera(45, 1, 0.05, 500);
+const dirOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, -300, 600);
+let dirCam = dirPersp;
 const shotCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.03, 500);
 const orbit = new OrbitControls(dirCam, dirCanvas);
-const PRESETS = {
-  persp: [[17, 10, 19], [0, 0, 0]],
-  top: [[0, 42, 0.01], [0, 0, 0]],
-  side: [[24, 3, 0], [0, 1, 0]],
-  behind: [[3, 4.5, 21], [0, 1, -4]],
-};
-function setView(k) { const [p, t] = PRESETS[k]; dirCam.position.set(...p); orbit.target.set(...t); orbit.update(); saveDirCam(); }
-function saveDirCam() { U.dirCam = { p: dirCam.position.toArray(), t: orbit.target.toArray() }; }
-if (U.dirCam) { dirCam.position.fromArray(U.dirCam.p); orbit.target.fromArray(U.dirCam.t); orbit.update(); } else setView('persp');
-orbit.addEventListener('end', saveDirCam);
+// View presets, each framed to the court for the Director view's current size.
+// Top and Side are orthographic (flat); Persp and Back are perspective.
+let orthoHalf = 15;
+const dirAspect = () => dirCanvas.clientWidth / Math.max(1, dirCanvas.clientHeight) || 1.5;
+function updateOrtho() {
+  const a = dirAspect();
+  dirOrtho.left = -orthoHalf * a; dirOrtho.right = orthoHalf * a; dirOrtho.top = orthoHalf; dirOrtho.bottom = -orthoHalf;
+  dirOrtho.updateProjectionMatrix();
+}
+function useCam(c) {
+  dirCam = c; orbit.object = c; tc.camera = c;
+  if (c === dirOrtho) updateOrtho();
+  else { c.aspect = dirAspect(); c.updateProjectionMatrix(); }
+}
+const PAD = 1.5; // metres of air around the court
+const CW = COURT.W / 2, CL = COURT.half;
+let fitPos = null;
+// Screen space kept clear of the overlays: the selector rows on top, the tips line below.
+const INSET_TOP = 120, INSET_BOTTOM = 28;
+function setView(k) {
+  const W = dirCanvas.clientWidth || 600, H = dirCanvas.clientHeight || 400;
+  const usable = Math.max(60, H - INSET_TOP - INSET_BOTTOM), lift = (INSET_TOP - INSET_BOTTOM) / 2;
+  dirPersp.clearViewOffset();
+  if (k === 'top') {
+    useCam(dirOrtho);
+    const m = Math.max(2 * (CL + PAD) / usable, 2 * (CW + PAD) / W); // metres per pixel
+    orthoHalf = m * H / 2; dirOrtho.zoom = 1; updateOrtho();
+    const z = -lift * m; // screen up is the far end (-z)
+    dirOrtho.up.set(0, 1, 0); dirOrtho.position.set(0, 120, z + 0.0001); orbit.target.set(0, 0, z);
+  } else if (k === 'side') {
+    useCam(dirOrtho);
+    const m = Math.max(2 * (CL + PAD) / W, 10 / usable);
+    orthoHalf = m * H / 2; dirOrtho.zoom = 1; updateOrtho();
+    const y = orthoHalf - PAD - INSET_BOTTOM * m; // ground sits just above the tips line
+    dirOrtho.up.set(0, 1, 0); dirOrtho.position.set(120, y, 0); orbit.target.set(0, y, 0);
+  } else if (k === 'back') { // dead behind the near baseline, 1.6 m back, eyes at 1.8 m
+    useCam(dirPersp);
+    dirPersp.position.set(0, 1.8, CL + 1.6); orbit.target.set(0, 0, -CL);
+  } else { // persp: three-quarter view that fits the whole court in the clear area
+    useCam(dirPersp);
+    const r = Math.hypot(CL + PAD, CW + PAD, 1.5);
+    const vf = 2 * Math.atan(Math.tan(rad(dirPersp.fov) / 2) * usable / H);
+    const hf = 2 * Math.atan(Math.tan(rad(dirPersp.fov) / 2) * W / H);
+    const d = r / Math.sin(Math.min(vf, hf) / 2);
+    orbit.target.set(0, 0.5, 0);
+    dirPersp.position.copy(new V3(1, 0.75, 1.15).normalize().multiplyScalar(d).add(orbit.target));
+    dirPersp.setViewOffset(W, H, 0, -lift, W, H);
+  }
+  orbit.update();
+  U.view = k; fitPos = dirCam.position.clone();
+  markView(); saveDirCam();
+}
+function markView() { document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === U.view)); }
+function saveDirCam() {
+  U.dirCam = { type: dirCam === dirOrtho ? 'ortho' : 'persp', p: dirCam.position.toArray(), t: orbit.target.toArray(), half: orthoHalf, zoom: dirOrtho.zoom };
+}
+orbit.addEventListener('end', () => {
+  if (fitPos && (dirCam.position.distanceTo(fitPos) > 1e-4 || (dirCam === dirOrtho && dirOrtho.zoom !== 1))) { U.view = null; fitPos = null; markView(); }
+  saveDirCam();
+});
 
 scene.add(buildCourt(), buildNet());
 const editor = new THREE.Group();
@@ -125,14 +177,22 @@ const hContact = makeHandle('contact', 0, BALL_C);
 const hNet = makeHandle('net', 0, BALL_C);
 const hBounce = makeHandle('bounce', 0, BALL_C);
 const hTarget = makeHandle('target', 0, TGT_C);
+const hShoulder = makeHandle('shoulder', 0, 0xff9f5a);
 let camHandles = [];
 function syncCamHandles() {
   while (camHandles.length > S.camera.points.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
   while (camHandles.length < S.camera.points.length) camHandles.push(makeHandle('cam', camHandles.length, CAM_C));
 }
-const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { contact: hContact, net: hNet, bounce: hBounce, target: hTarget }[sel.kind];
+const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { contact: hContact, net: hNet, bounce: hBounce, target: hTarget, shoulder: hShoulder }[sel.kind];
 
 const tc = new TransformControls(dirCam, dirCanvas);
+// restore the last director view
+if (U.view) setView(U.view);
+else if (U.dirCam) {
+  useCam(U.dirCam.type === 'ortho' ? dirOrtho : dirPersp);
+  orthoHalf = U.dirCam.half || orthoHalf; dirOrtho.zoom = U.dirCam.zoom || 1; updateOrtho();
+  dirCam.position.fromArray(U.dirCam.p); orbit.target.fromArray(U.dirCam.t); orbit.update();
+} else setView('persp');
 tc.setSize(0.75);
 const tcHelper = tc.getHelper();
 scene.add(tcHelper);
@@ -146,10 +206,13 @@ function writeHandle(h) {
   else if (d.kind === 'net') S.ball.netY = Math.max(0.2, p.y);
   else if (d.kind === 'target') S.camera.target = [p.x, p.y, p.z];
   else if (d.kind === 'cam') S.camera.points[d.idx].p = [p.x, p.y, p.z];
+  else if (d.kind === 'shoulder') S.racket.shoulder = [p.x - S.ball.contact[0], p.y - S.ball.contact[1], p.z - S.ball.contact[2]];
 }
 
 function select(sel) {
+  if (sel && !handleFor(sel)) sel = null;
   U.sel = sel;
+  if (sel) U.group = groupOf(sel.kind);
   const h = handleFor(sel);
   if (!h) { tc.detach(); } else {
     tc.attach(h);
@@ -157,7 +220,9 @@ function select(sel) {
     tc.showX = k !== 'net'; tc.showZ = k !== 'net'; tc.showY = k !== 'bounce';
   }
   for (const m of handles) m.material.color.set(m === h ? SEL_C : m.userData.color);
+  dimGroups();
   rebuildCamPanel();
+  renderSelbar();
 }
 
 let down = null;
@@ -176,9 +241,108 @@ dirCanvas.addEventListener('pointerup', (e) => {
     if (ray.ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), 0), hit)) { S.ball.bounce = [hit.x, hit.z]; rebuild(); commit(); }
     return;
   }
-  const hit = ray.intersectObjects(handles, false)[0];
+  const hit = ray.intersectObjects(handles.filter((h) => groupOf(h.userData.kind) === U.group), false)[0];
   select(hit ? { kind: hit.object.userData.kind, idx: hit.object.userData.idx } : null);
 });
+
+// ---------- selector: Camera / Ball / Racket, with fine nudging ----------
+const GROUPS = [['camera', 'Camera'], ['ball', 'Ball'], ['racket', 'Racket']];
+function groupOf(k) { return k === 'cam' || k === 'target' ? 'camera' : k === 'shoulder' ? 'racket' : 'ball'; }
+if (!GROUPS.some((g) => g[0] === U.group)) U.group = 'ball';
+if (!U.nudge) U.nudge = 0.05;
+const AXES = { contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', target: 'xyz', shoulder: 'xyz' };
+function groupItems(g) {
+  if (g === 'ball') return [{ kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'At net' }, { kind: 'bounce', idx: 0, label: 'Bounce' }];
+  if (g === 'camera') return [...S.camera.points.map((_, i) => ({ kind: 'cam', idx: i, label: 'P' + (i + 1) })), { kind: 'target', idx: 0, label: 'Target' }];
+  return [{ kind: 'shoulder', idx: 0, label: 'Shoulder' }];
+}
+function getPos(sel) {
+  const k = sel.kind;
+  if (k === 'contact') return S.ball.contact.slice();
+  if (k === 'net') return [sol ? sol.netX : 0, S.ball.netY, 0];
+  if (k === 'bounce') return [S.ball.bounce[0], 0, S.ball.bounce[1]];
+  if (k === 'cam') return S.camera.points[sel.idx].p.slice();
+  if (k === 'target') return S.camera.target.slice();
+  return S.ball.contact.map((v, i) => v + S.racket.shoulder[i]);
+}
+function setAxis(sel, i, v) {
+  const k = sel.kind;
+  if (k === 'contact') S.ball.contact[i] = i === 1 ? Math.max(0.05, v) : v;
+  else if (k === 'net') S.ball.netY = Math.max(0.2, v);
+  else if (k === 'bounce') S.ball.bounce[i === 0 ? 0 : 1] = v;
+  else if (k === 'cam') S.camera.points[sel.idx].p[i] = v;
+  else if (k === 'target') S.camera.target[i] = v;
+  else S.racket.shoulder[i] = v - S.ball.contact[i];
+}
+function nudge(axis, dir, mult = 1) {
+  if (!U.sel || !AXES[U.sel.kind].includes(axis)) return;
+  const i = 'xyz'.indexOf(axis);
+  setAxis(U.sel, i, getPos(U.sel)[i] + dir * U.nudge * mult);
+  rebuild(); commit();
+}
+function dimGroups() {
+  for (const h of handles) {
+    const on = groupOf(h.userData.kind) === U.group;
+    h.material.opacity = on ? 0.95 : 0.15;
+  }
+}
+const selbar = $('#selbar');
+let selbarCount = -1, selInputs = [];
+function renderSelbar() {
+  selbar.innerHTML = '';
+  selInputs = [];
+  selbarCount = S.camera.points.length;
+  const g = el('div', 'seg', selbar);
+  for (const [k, label] of GROUPS) {
+    const b = el('button', U.group === k ? 'on' : '', g, label);
+    b.addEventListener('click', () => {
+      U.group = k;
+      select(U.sel && groupOf(U.sel.kind) === k ? U.sel : (k === 'racket' ? { kind: 'shoulder', idx: 0 } : null));
+    });
+  }
+  const it = el('div', 'items', selbar);
+  for (const item of groupItems(U.group)) {
+    const on = U.sel && U.sel.kind === item.kind && U.sel.idx === item.idx;
+    const b = el('button', on ? 'on' : '', it, item.label);
+    b.addEventListener('click', () => select(on ? null : { kind: item.kind, idx: item.idx }));
+  }
+  if (!U.sel) { el('div', 'hint', selbar, 'Pick one, or click its dot · Tab steps through'); return; }
+  const box = el('div', 'nudge', selbar);
+  const st = el('select', 'step', box);
+  for (const [v, l] of [[0.01, '1 cm'], [0.05, '5 cm'], [0.1, '10 cm'], [0.5, '50 cm'], [1, '1 m']]) {
+    const o = el('option', null, st, l); o.value = v; if (Math.abs(v - U.nudge) < 1e-9) o.selected = true;
+  }
+  st.addEventListener('change', () => { U.nudge = parseFloat(st.value); });
+  st.title = 'Nudge step';
+  for (const axis of AXES[U.sel.kind]) {
+    const i = 'xyz'.indexOf(axis), row = el('div', 'ax', box);
+    el('span', 'axl', row, axis === 'y' ? 'height' : axis);
+    el('button', 'nb', row, '−').addEventListener('click', (e) => nudge(axis, -1, e.shiftKey ? 0.1 : 1));
+    const inp = el('input', 'num', row);
+    inp.type = 'text'; inp.spellcheck = false;
+    el('button', 'nb', row, '+').addEventListener('click', (e) => nudge(axis, 1, e.shiftKey ? 0.1 : 1));
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') inp.blur();
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(axis, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey ? 0.1 : 1); }
+    });
+    inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (isFinite(v)) { setAxis(U.sel, i, v); rebuild(); commit(); } });
+    selInputs.push({ inp, i });
+  }
+  el('div', 'hint', selbar, '⌥ arrows: x and z · ⌥⇧ ↑↓: height · Shift on − + steps a tenth');
+  refreshSelbar();
+}
+function refreshSelbar() {
+  if (!U.sel) return;
+  const p = getPos(U.sel);
+  for (const { inp, i } of selInputs) if (document.activeElement !== inp) inp.value = p[i].toFixed(3);
+}
+function cycleItem(dir) {
+  const list = groupItems(U.group);
+  let j = U.sel ? list.findIndex((x) => x.kind === U.sel.kind && x.idx === U.sel.idx) : -1;
+  j = (j + dir + list.length) % list.length;
+  select({ kind: list[j].kind, idx: list[j].idx });
+}
 
 // ---------- evaluation ----------
 const tmpA = new V3(), tmpB = new V3();
@@ -263,9 +427,12 @@ function rebuild() {
   hNet.position.set(sol.netX, S.ball.netY, 0);
   netRing.position.copy(hNet.position);
   hTarget.position.fromArray(S.camera.target);
+  hShoulder.position.fromArray(S.ball.contact).add(tmpA.fromArray(S.racket.shoulder));
   S.camera.points.forEach((p, i) => camHandles[i].position.fromArray(p.p));
   if (U.sel && !handleFor(U.sel)) select(null);
   panel.refresh(); camPanel.refresh();
+  if (selbarCount !== S.camera.points.length) renderSelbar(); else refreshSelbar();
+  dimGroups();
   $('#err').textContent = sol.ok ? '' : sol.err;
 }
 
@@ -441,6 +608,14 @@ window.addEventListener('keydown', (e) => {
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
+  if (e.key === 'Tab') { e.preventDefault(); cycleItem(e.shiftKey ? -1 : 1); return; }
+  if (e.altKey && U.sel && e.key.startsWith('Arrow')) {
+    e.preventDefault();
+    if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) nudge('y', e.key === 'ArrowUp' ? 1 : -1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') nudge('x', e.key === 'ArrowRight' ? 1 : -1);
+    else nudge('z', e.key === 'ArrowUp' ? -1 : 1);
+    return;
+  }
   if (e.key === ' ') { e.preventDefault(); playBtn.click(); }
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const d = (e.shiftKey ? 0.1 : 1 / 60) * (e.key === 'ArrowRight' ? 1 : -1); const [a, b] = range(); U.t = clamp(U.t + d, a, b); }
   else if (e.key === 'Home') U.t = range()[0];
@@ -453,7 +628,11 @@ function layout() {
   $('#views').dataset.solo = U.solo || '';
   document.querySelectorAll('[data-solo]').forEach((b) => b.classList.toggle('on', U.solo === b.dataset.solo));
   const d = $('#dirView'), s = $('#shotView'), fr = $('#shotFrame');
-  if (d.offsetParent) { rDir.setSize(d.clientWidth, d.clientHeight, false); dirCam.aspect = d.clientWidth / Math.max(1, d.clientHeight); dirCam.updateProjectionMatrix(); }
+  if (d.offsetParent) {
+    rDir.setSize(d.clientWidth, d.clientHeight, false);
+    dirPersp.aspect = dirAspect(); dirPersp.updateProjectionMatrix(); updateOrtho();
+    if (U.view) setView(U.view); // keep the preset framed when the view changes size
+  }
   if (s.offsetParent) {
     const W = s.clientWidth - 16, H = s.clientHeight - 16;
     const w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
@@ -475,8 +654,8 @@ function tick(now) {
   }
   U.t = clamp(U.t, a, b);
   setFrame(U.t);
-  const s = dirCam.position;
-  for (const h of handles) h.scale.setScalar(Math.max(0.03, s.distanceTo(h.position) * 0.011));
+  const s = dirCam.position, px = dirCanvas.clientHeight || 500;
+  for (const h of handles) h.scale.setScalar(dirCam === dirOrtho ? (orthoHalf * 2 / dirOrtho.zoom) / px * 6 : Math.max(0.03, s.distanceTo(h.position) * 0.011));
   if ($('#dirView').offsetParent) {
     ballMesh.scale.setScalar(U.dirBall); editor.visible = true; tcHelper.visible = !!tc.object;
     rDir.render(scene, dirCam);
@@ -510,6 +689,7 @@ function tick(now) {
   committed = JSON.stringify(S);
   rebuild();
   select(U.sel);
+  markView();
   updateTransport();
   layout();
   requestAnimationFrame(tick);

@@ -20,10 +20,11 @@
         <canvas id="dirCanvas"></canvas>
         <div class="vbar">
           <span class="vlabel">Director</span>
-          <button data-view="persp">Persp</button><button data-view="top">Top</button><button data-view="side">Side</button><button data-view="behind">Behind</button>
+          <button data-view="persp">Persp</button><button data-view="top">Top</button><button data-view="side">Side</button><button data-view="back">Back</button>
           <button data-solo="dir" title="Fill the space">⤢</button>
         </div>
-        <div class="tips">Click a dot to move it · Alt-click the court to drop the bounce mark · drag to orbit, right-drag to pan</div>
+        <div class="selbar" id="selbar"></div>
+        <div class="tips">Click a dot to move it · ⌥-click court: bounce mark · drag: orbit · right-drag: pan</div>
       </section>
       <section class="view" id="shotView">
         <div id="shotFrame"><canvas id="shotCanvas"></canvas><div class="hud" id="hudT"></div></div>
