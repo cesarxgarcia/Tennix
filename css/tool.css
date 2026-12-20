@@ -74,3 +74,5 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .selbar .nb { padding: 0; height: 20px; font-family: var(--mono); }
 .selbar .step { width: 74px; justify-self: start; padding: 1px 4px; font-size: 11px; margin-left: 47px; }
 .selbar .hint { color: var(--dim); font-size: 11px; background: #0d0f12aa; padding: 1px 4px; border-radius: 3px; }
+.selbar .selrow { display: flex; gap: 10px; align-items: center; }
+.selbar .sync { display: flex; gap: 5px; align-items: center; color: #b3b9c2; font-size: 11px; background: #0d0f12aa; padding: 2px 6px; border-radius: 4px; cursor: pointer; }

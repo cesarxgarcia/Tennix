@@ -223,6 +223,7 @@ function select(sel) {
   dimGroups();
   rebuildCamPanel();
   renderSelbar();
+  syncShot();
 }
 
 let down = null;
@@ -250,6 +251,29 @@ const GROUPS = [['camera', 'Camera'], ['ball', 'Ball'], ['racket', 'Racket']];
 function groupOf(k) { return k === 'cam' || k === 'target' ? 'camera' : k === 'shoulder' ? 'racket' : 'ball'; }
 if (!GROUPS.some((g) => g[0] === U.group)) U.group = 'ball';
 if (!U.nudge) U.nudge = 0.05;
+if (U.syncShot === undefined) U.syncShot = true;
+// The moment in the sequence that a stop belongs to (null: it has none, like the look target).
+function momentOf(sel) {
+  if (!sel) return null;
+  const T = S.timing;
+  if (sel.kind === 'contact' || sel.kind === 'shoulder') return 0;
+  if (sel.kind === 'net') return M.ballNet;
+  if (sel.kind === 'bounce') return T.ballBounce;
+  if (sel.kind === 'cam') {
+    const n = S.camera.points.length - 1, L = rig.curve.getLengths(600);
+    const u = L[Math.round(600 * sel.idx / n)] / L[600];
+    return T.camStart + invertCurve(S.curves.cam, u) * (T.camEnd - T.camStart);
+  }
+  return null;
+}
+function syncShot() {
+  if (!U.syncShot || !U.sel) return;
+  const t = momentOf(U.sel);
+  if (t == null) return;
+  U.playing = false; updateTransport();
+  const [a, b] = range();
+  U.t = clamp(t, a, b);
+}
 const AXES = { contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', target: 'xyz', shoulder: 'xyz' };
 function groupItems(g) {
   if (g === 'ball') return [{ kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'At net' }, { kind: 'bounce', idx: 0, label: 'Bounce' }];
@@ -292,7 +316,12 @@ function renderSelbar() {
   selbar.innerHTML = '';
   selInputs = [];
   selbarCount = S.camera.points.length;
-  const g = el('div', 'seg', selbar);
+  const top = el('div', 'selrow', selbar);
+  const g = el('div', 'seg', top);
+  const sync = el('label', 'sync', top), cb = el('input', null, sync);
+  cb.type = 'checkbox'; cb.checked = U.syncShot;
+  el('span', null, sync, 'Shot follows selection');
+  cb.addEventListener('change', () => { U.syncShot = cb.checked; syncShot(); });
   for (const [k, label] of GROUPS) {
     const b = el('button', U.group === k ? 'on' : '', g, label);
     b.addEventListener('click', () => {
@@ -433,6 +462,7 @@ function rebuild() {
   panel.refresh(); camPanel.refresh();
   if (selbarCount !== S.camera.points.length) renderSelbar(); else refreshSelbar();
   dimGroups();
+  if (!U.playing) syncShot();
   $('#err').textContent = sol.ok ? '' : sol.err;
 }
 
