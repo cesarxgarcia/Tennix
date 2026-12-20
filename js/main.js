@@ -226,7 +226,21 @@ function select(sel) {
   dimGroups();
   rebuildCamPanel();
   renderSelbar();
+  showDelBtn();
   syncShot();
+}
+// Delete button, bottom right of the Director view, while a camera shot is selected.
+const delBtn = el('button', 'delbtn', $('#dirView'));
+delBtn.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg>';
+delBtn.addEventListener('click', () => deleteShot());
+function showDelBtn() {
+  const on = !!(U.sel && U.sel.kind === 'cam' && S.shots[U.sel.idx]);
+  delBtn.style.display = on ? '' : 'none';
+  if (on) { delBtn.disabled = S.shots.length <= 1; delBtn.title = S.shots.length <= 1 ? 'The last shot stays' : 'Delete shot ' + shotLabel(S.shots[U.sel.idx]) + ' (Delete key)'; }
+}
+function deleteShot() {
+  if (!U.sel || U.sel.kind !== 'cam' || S.shots.length <= 1) return;
+  S.shots.splice(U.sel.idx, 1); select(null); rebuild(); commit();
 }
 
 let down = null;
@@ -800,10 +814,7 @@ function rebuildCamPanel() {
   const acts = el('div', 'btns', camPanelWrap);
   P.btn(acts, 'Smooth', smoothShots);
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
-  P.btn(acts, 'Delete shot', () => {
-    if (sel == null || S.shots.length <= 1) return;
-    S.shots.splice(sel, 1); select(null); rebuild(); commit();
-  });
+  P.btn(acts, 'Delete shot', () => deleteShot());
   P.btn(acts, 'Birdseye end', () => {
     const sh = S.shots.find((x) => x.at === 'end') || S.shots[S.shots.length - 1];
     const zc = -COURT.half / 2, half = COURT.half / 2 * (1 + U.margin);
@@ -921,7 +932,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const d = (e.shiftKey ? 0.1 : 1 / 60) * (e.key === 'ArrowRight' ? 1 : -1); const [a, b] = range(); U.t = clamp(U.t + d, a, b); }
   else if (e.key === 'Home') U.t = range()[0];
   else if (e.key === 'Escape') select(null);
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && U.sel && U.sel.kind === 'cam') { if (S.shots.length > 1) { S.shots.splice(U.sel.idx, 1); select(null); rebuild(); commit(); } }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && U.sel && U.sel.kind === 'cam') deleteShot();
 });
 
 // ---------- layout ----------
