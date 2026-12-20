@@ -503,23 +503,7 @@ function renderShotpad() {
   for (const [v, l] of [[0.01, '1 cm'], [0.05, '5 cm'], [0.1, '10 cm'], [0.5, '50 cm'], [1, '1 m']]) { const o = el('option', null, ds, l); o.value = v; if (Math.abs(v - U.nudge) < 1e-9) o.selected = true; }
   ds.addEventListener('change', () => { U.nudge = parseFloat(ds.value); renderSelbar(); });
   ds.title = 'Step for Move and Slide';
-  // the wheel: roll it (or drag it) to move the camera in and out
-  const wh = el('div', 'wheel', steps);
-  wh.title = 'Roll or drag: camera in and out';
-  let acc = 0, wTimer = null;
-  const roll = (m) => {
-    camMove('fwd', m); acc += m;
-    wh.style.backgroundPosition = '0 0, ' + (acc * 150).toFixed(1) + 'px 0';
-    clearTimeout(wTimer); wTimer = setTimeout(commit, 300);
-  };
-  wh.addEventListener('wheel', (e) => { e.preventDefault(); roll(-(e.deltaY + e.deltaX) * 0.01); }, { passive: false });
-  wh.addEventListener('pointerdown', (e) => {
-    wh.setPointerCapture(e.pointerId);
-    let x = e.clientX, y = e.clientY;
-    const mv = (ev) => { const d = (ev.clientX - x) - (ev.clientY - y); x = ev.clientX; y = ev.clientY; if (d) roll(d * 0.02); };
-    const up = () => { wh.removeEventListener('pointermove', mv); wh.removeEventListener('pointerup', up); commit(); };
-    wh.addEventListener('pointermove', mv); wh.addEventListener('pointerup', up);
-  });
+  wheel(steps, 'fwd', false, 'Roll or drag: camera in and out');
   const as = el('select', null, steps);
   for (const v of [0.1, 0.5, 1, 2, 5]) { const o = el('option', null, as, v + '°'); o.value = v; if (Math.abs(v - U.angStep) < 1e-9) o.selected = true; }
   as.addEventListener('change', () => { U.angStep = parseFloat(as.value); });
@@ -527,17 +511,40 @@ function renderShotpad() {
   const row = (label, a, b, kind, ang) => {
     const r = el('div', 'padrow', shotpad);
     el('span', 'axl', r, label);
-    for (const [txt, dir] of [[a, -1], [b, 1]]) {
-      el('button', 'nb', r, txt).addEventListener('click', (e) => {
-        camMove(kind, dir * (ang ? U.angStep : U.nudge) * (e.shiftKey ? 0.1 : 1)); commit();
-      });
-    }
+    const btn = (txt, dir) => el('button', 'nb', r, txt).addEventListener('click', (e) => {
+      camMove(kind, dir * (ang ? U.angStep : U.nudge) * (e.shiftKey ? 0.1 : 1)); commit();
+    });
+    btn(a, -1);
+    wheel(r, kind, ang, 'Roll or drag: ' + label.toLowerCase() + ' (up or right goes toward ' + b + ')');
+    btn(b, 1);
   };
   row('Move', 'back', 'closer', 'fwd', false);
   row('Slide', 'left', 'right', 'side', false);
   row('Tilt', 'up', 'down', 'tilt', true);
   row('Pan', 'left', 'right', 'pan', true);
   el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to move closer · Shift-drag to slide');
+}
+// A scroll wheel for one control: roll it, or drag it sideways. Rolling up or dragging right
+// goes toward the control's right-hand button (closer, right, down, right).
+const WHEEL_RATE = { m: { roll: 0.01, drag: 0.02 }, deg: { roll: 0.02, drag: 0.1 } }; // per pixel
+function wheel(parent, kind, ang, title) {
+  const wh = el('div', 'wheel', parent), rate = ang ? WHEEL_RATE.deg : WHEEL_RATE.m;
+  wh.title = title;
+  let acc = 0, wTimer = null;
+  const roll = (px, r) => {
+    camMove(kind, px * r); acc += px;
+    wh.style.backgroundPosition = '0 0, ' + (acc * 1.5).toFixed(1) + 'px 0';
+    clearTimeout(wTimer); wTimer = setTimeout(commit, 300);
+  };
+  wh.addEventListener('wheel', (e) => { e.preventDefault(); roll(e.deltaX - e.deltaY, rate.roll); }, { passive: false });
+  wh.addEventListener('pointerdown', (e) => {
+    wh.setPointerCapture(e.pointerId);
+    let x = e.clientX;
+    const mv = (ev) => { const d = ev.clientX - x; x = ev.clientX; if (d) roll(d, rate.drag * (ev.shiftKey ? 0.1 : 1)); };
+    const up = () => { wh.removeEventListener('pointermove', mv); wh.removeEventListener('pointerup', up); commit(); };
+    wh.addEventListener('pointermove', mv); wh.addEventListener('pointerup', up);
+  });
+  return wh;
 }
 function refreshShotpad() {
   if (!shotpad._where) return;
