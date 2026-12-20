@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { COURT, DEFAULTS, clone, merge } from './state.js';
+import { COURT, DEFAULTS, LEGACY, clone, merge } from './state.js';
 import { solve, netYForSpeed, R } from './ball.js';
-import { CamRig, wobble } from './camera.js';
-import { evalCurve, invertCurve, slopeAt, CurveEditor } from './curve.js';
+import { ShotRig, LegacyRig, forwardOf, rightOf, wobble } from './camera.js';
+import { evalCurve, invertCurve, slopeAt, CurveEditor, SpeedPlot } from './curve.js';
 import { Timeline } from './timeline.js';
 import { buildCourt, buildNet } from './court.js';
 import { Racket } from './racket.js';
@@ -15,6 +15,8 @@ const V3 = THREE.Vector3;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const clamp01 = (x) => clamp(x, 0, 1);
 const rad = (d) => d * Math.PI / 180;
+const deg = (r) => r * 180 / Math.PI;
+const r3 = (v) => Math.round(v * 1000) / 1000;
 const BALL_C = 0xd8ff3c, CAM_C = 0x5aa9ff, SEL_C = 0xffffff, TGT_C = 0xb48cff;
 const HEX = { ball: '#d8ff3c', cam: '#5aa9ff', racket: '#ff9f5a', white: '#e9ecef', tgt: '#b48cff' };
 
@@ -30,7 +32,8 @@ let uiSaved = '';
 setInterval(() => { const s = JSON.stringify(U); if (s !== uiSaved) { try { localStorage.setItem(UI_KEY, s); uiSaved = s; } catch {} } }, 800);
 
 let sol = null;
-const rig = new CamRig();
+const rig = new ShotRig();
+let keys = []; // shots resolved to their moments, in time order
 const M = {}; // markers
 window.__tennix = { U, M, get S() { return S; }, get sol() { return sol; } }; // console access while tuning
 
@@ -43,7 +46,7 @@ function commit() {
   if (undo.length > 300) undo.shift();
   redo = []; committed = s; scheduleSave();
 }
-function restore(s) { S = merge(DEFAULTS, JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); }
+function restore(s) { loadSetup(JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); }
 function doUndo() { if (!undo.length) return; redo.push(committed); restore(undo.pop()); }
 function doRedo() { if (!redo.length) return; undo.push(committed); restore(redo.pop()); }
 
@@ -148,10 +151,11 @@ scene.add(editor);
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 16, 12), new THREE.MeshBasicMaterial({ color: BALL_C, wireframe: true }));
 scene.add(ballMesh);
 const traj = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: BALL_C, transparent: true, opacity: 0.5 }));
+const aimTicks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C }));
 const camPath = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C, transparent: true, opacity: 0.75 }));
 const frus = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C }));
 const lookLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3(0, 0, -1)]), new THREE.LineDashedMaterial({ color: CAM_C, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.5 }));
-editor.add(traj, camPath, frus, lookLine);
+editor.add(traj, camPath, frus, lookLine, aimTicks);
 
 function ringGeo(r, n = 48) { const p = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; p.push(new V3(Math.cos(a) * r, 0, Math.sin(a) * r)); } return new THREE.BufferGeometry().setFromPoints(p); }
 const bounceRing = new THREE.Line(ringGeo(0.22), new THREE.LineBasicMaterial({ color: BALL_C }));
@@ -176,14 +180,13 @@ function makeHandle(kind, idx, color) {
 const hContact = makeHandle('contact', 0, BALL_C);
 const hNet = makeHandle('net', 0, BALL_C);
 const hBounce = makeHandle('bounce', 0, BALL_C);
-const hTarget = makeHandle('target', 0, TGT_C);
 const hShoulder = makeHandle('shoulder', 0, 0xff9f5a);
 let camHandles = [];
 function syncCamHandles() {
-  while (camHandles.length > S.camera.points.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
-  while (camHandles.length < S.camera.points.length) camHandles.push(makeHandle('cam', camHandles.length, CAM_C));
+  while (camHandles.length > S.shots.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
+  while (camHandles.length < S.shots.length) camHandles.push(makeHandle('cam', camHandles.length, CAM_C));
 }
-const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { contact: hContact, net: hNet, bounce: hBounce, target: hTarget, shoulder: hShoulder }[sel.kind];
+const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
 
 const tc = new TransformControls(dirCam, dirCanvas);
 // restore the last director view
@@ -204,8 +207,7 @@ function writeHandle(h) {
   if (d.kind === 'contact') S.ball.contact = [p.x, Math.max(0.05, p.y), p.z];
   else if (d.kind === 'bounce') S.ball.bounce = [p.x, p.z];
   else if (d.kind === 'net') S.ball.netY = Math.max(0.2, p.y);
-  else if (d.kind === 'target') S.camera.target = [p.x, p.y, p.z];
-  else if (d.kind === 'cam') S.camera.points[d.idx].p = [p.x, p.y, p.z];
+  else if (d.kind === 'cam') S.shots[d.idx].p = [p.x, p.y, p.z];
   else if (d.kind === 'shoulder') S.racket.shoulder = [p.x - S.ball.contact[0], p.y - S.ball.contact[1], p.z - S.ball.contact[2]];
 }
 
@@ -248,36 +250,33 @@ dirCanvas.addEventListener('pointerup', (e) => {
 
 // ---------- selector: Camera / Ball / Racket, with fine nudging ----------
 const GROUPS = [['camera', 'Camera'], ['ball', 'Ball'], ['racket', 'Racket']];
-function groupOf(k) { return k === 'cam' || k === 'target' ? 'camera' : k === 'shoulder' ? 'racket' : 'ball'; }
+function groupOf(k) { return k === 'cam' ? 'camera' : k === 'shoulder' ? 'racket' : 'ball'; }
 if (!GROUPS.some((g) => g[0] === U.group)) U.group = 'ball';
 if (!U.nudge) U.nudge = 0.05;
 if (U.syncShot === undefined) U.syncShot = true;
-// The moment in the sequence that a stop belongs to (null: it has none, like the look target).
+// The moment in the sequence that a stop belongs to.
 function momentOf(sel) {
   if (!sel) return null;
   const T = S.timing;
   if (sel.kind === 'contact' || sel.kind === 'shoulder') return 0;
   if (sel.kind === 'net') return M.ballNet;
   if (sel.kind === 'bounce') return T.ballBounce;
-  if (sel.kind === 'cam') {
-    const n = S.camera.points.length - 1, L = rig.curve.getLengths(600);
-    const u = L[Math.round(600 * sel.idx / n)] / L[600];
-    return T.camStart + invertCurve(S.curves.cam, u) * (T.camEnd - T.camStart);
-  }
+  if (sel.kind === 'cam') return keys[sel.idx] ? keys[sel.idx].t : null;
   return null;
 }
+let holdPlayhead = false; // set while a shot edit selects its shot: the playhead stays put
 function syncShot() {
-  if (!U.syncShot || !U.sel) return;
+  if (!U.syncShot || !U.sel || holdPlayhead) return;
   const t = momentOf(U.sel);
   if (t == null) return;
   U.playing = false; updateTransport();
   const [a, b] = range();
   U.t = clamp(t, a, b);
 }
-const AXES = { contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', target: 'xyz', shoulder: 'xyz' };
+const AXES = { contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', shoulder: 'xyz' };
 function groupItems(g) {
   if (g === 'ball') return [{ kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'At net' }, { kind: 'bounce', idx: 0, label: 'Bounce' }];
-  if (g === 'camera') return [...S.camera.points.map((_, i) => ({ kind: 'cam', idx: i, label: 'P' + (i + 1) })), { kind: 'target', idx: 0, label: 'Target' }];
+  if (g === 'camera') return S.shots.map((sh, i) => ({ kind: 'cam', idx: i, label: shotLabel(sh) }));
   return [{ kind: 'shoulder', idx: 0, label: 'Shoulder' }];
 }
 function getPos(sel) {
@@ -285,8 +284,7 @@ function getPos(sel) {
   if (k === 'contact') return S.ball.contact.slice();
   if (k === 'net') return [sol ? sol.netX : 0, S.ball.netY, 0];
   if (k === 'bounce') return [S.ball.bounce[0], 0, S.ball.bounce[1]];
-  if (k === 'cam') return S.camera.points[sel.idx].p.slice();
-  if (k === 'target') return S.camera.target.slice();
+  if (k === 'cam') return S.shots[sel.idx].p.slice();
   return S.ball.contact.map((v, i) => v + S.racket.shoulder[i]);
 }
 function setAxis(sel, i, v) {
@@ -294,8 +292,7 @@ function setAxis(sel, i, v) {
   if (k === 'contact') S.ball.contact[i] = i === 1 ? Math.max(0.05, v) : v;
   else if (k === 'net') S.ball.netY = Math.max(0.2, v);
   else if (k === 'bounce') S.ball.bounce[i === 0 ? 0 : 1] = v;
-  else if (k === 'cam') S.camera.points[sel.idx].p[i] = v;
-  else if (k === 'target') S.camera.target[i] = v;
+  else if (k === 'cam') S.shots[sel.idx].p[i] = v;
   else S.racket.shoulder[i] = v - S.ball.contact[i];
 }
 function nudge(axis, dir, mult = 1) {
@@ -315,7 +312,7 @@ let selbarCount = -1, selInputs = [];
 function renderSelbar() {
   selbar.innerHTML = '';
   selInputs = [];
-  selbarCount = S.camera.points.length;
+  selbarCount = S.shots.length;
   const top = el('div', 'selrow', selbar);
   const g = el('div', 'seg', top);
   const sync = el('label', 'sync', top), cb = el('input', null, sync);
@@ -373,51 +370,120 @@ function cycleItem(dir) {
   select({ kind: list[j].kind, idx: list[j].idx });
 }
 
-// ---------- shot camera controls: edit the camera at the playhead's moment ----------
+// ---------- shots: framings set at moments of the ball's flight ----------
+// A shot's moment comes from where it sits on the flight, so it stays with the ball when
+// the ball's timing changes: Start, At net, Bounce, a % of the flight (real flight time),
+// a time before contact, a time after the bounce, or the End of the sequence.
+const AT = [['start', 'Start'], ['flight', '% of flight'], ['net', 'At net'], ['bounce', 'Bounce'], ['before', 'Before contact'], ['after', 'After bounce'], ['end', 'End']];
+function shotTime(sh) {
+  const T = S.timing, span = Math.max(1e-3, T.ballBounce - T.ballStart);
+  switch (sh.at) {
+    case 'start': return T.ballStart;
+    case 'net': return M.ballNet ?? T.ballStart + 0.4 * span;
+    case 'bounce': return T.ballBounce;
+    case 'end': return T.duration;
+    case 'before': return T.ballStart - (sh.s || 0);
+    case 'after': return T.ballBounce + (sh.s || 0);
+    default: return T.ballStart + invertCurve(S.curves.ball, clamp01(sh.f || 0)) * span;
+  }
+}
+function shotLabel(sh) {
+  switch (sh.at) {
+    case 'start': return 'Start';
+    case 'net': return 'At net';
+    case 'bounce': return 'Bounce';
+    case 'end': return 'End';
+    case 'before': return 'Start −' + (sh.s || 0).toFixed(2);
+    case 'after': return 'Bounce +' + (sh.s || 0).toFixed(2);
+    default: return (sh.f * 100).toFixed(sh.f * 100 % 1 ? 1 : 0) + '%';
+  }
+}
+// Where a moment sits on the flight; within 0.02 s of a mark it takes the mark.
+const SNAP = 0.02;
+function anchorFor(t) {
+  const T = S.timing, span = Math.max(1e-3, T.ballBounce - T.ballStart);
+  if (Math.abs(t - T.duration) < SNAP) return { at: 'end' };
+  if (Math.abs(t - T.ballStart) < SNAP) return { at: 'start' };
+  if (M.ballNet != null && Math.abs(t - M.ballNet) < SNAP) return { at: 'net' };
+  if (Math.abs(t - T.ballBounce) < SNAP) return { at: 'bounce' };
+  if (t < T.ballStart) return { at: 'before', s: r3(T.ballStart - t) };
+  if (t > T.ballBounce) return { at: 'after', s: r3(t - T.ballBounce) };
+  return { at: 'flight', f: Math.round(evalCurve(S.curves.ball, (t - T.ballStart) / span) * 10000) / 10000 };
+}
+function setAnchor(sh, a) { delete sh.f; delete sh.s; Object.assign(sh, a); }
+
+function solveBall() {
+  sol = solve(S.ball);
+  const T = S.timing, span = T.ballBounce - T.ballStart;
+  M.ballNet = sol.ok ? T.ballStart + invertCurve(S.curves.ball, sol.tNet / sol.tLand) * span : null;
+}
+// Load a setup. One from the first camera model (a path) becomes shots: one per old point,
+// at the old point's moment, framed as the old camera framed it there.
+function loadSetup(raw) {
+  raw = raw || {};
+  S = merge(DEFAULTS, raw);
+  if (Array.isArray(S.shots) && S.shots.length) return false;
+  solveBall();
+  S.shots = legacyShots(raw);
+  return true;
+}
+function legacyShots(raw) {
+  const rc = raw.camera || {}, rt = raw.timing || {}, rcv = raw.curves || {};
+  const camStart = rt.camStart ?? LEGACY.timing.camStart, camEnd = rt.camEnd ?? LEGACY.timing.camEnd;
+  const cam = rcv.cam || LEGACY.curves.cam, target = rc.target || LEGACY.camera.target, lag = rc.lag ?? LEGACY.camera.lag;
+  const points = rc.points && rc.points.length >= 2 ? rc.points : LEGACY.camera.points;
+  const lr = new LegacyRig(); lr.rebuild(points);
+  const lens = lr.curve.getLengths(600), n = points.length - 1;
+  const c = new THREE.PerspectiveCamera(), o = { pos: new V3() }, b = new V3(), lk = new V3();
+  return points.map((pt, i) => {
+    const u = lens[Math.round(600 * i / n)] / lens[600];
+    const t = camStart + invertCurve(cam, u) * (camEnd - camStart);
+    lr.at(u, o);
+    ballAt(t - lag, b);
+    lk.fromArray(target).lerp(b, o.follow);
+    c.position.fromArray(pt.p);
+    const fwd = lk.clone().sub(c.position).normalize(), pitch = Math.max(0, Math.asin(clamp(-fwd.y, -1, 1)));
+    c.up.set(0, Math.cos(pitch), -Math.sin(pitch));
+    c.lookAt(lk);
+    if (o.pan) c.rotateOnWorldAxis(new V3(0, 1, 0), rad(-o.pan));
+    if (o.tilt) c.rotateX(rad(-o.tilt));
+    if (o.roll) c.rotateZ(rad(o.roll));
+    const e = new THREE.Euler().setFromQuaternion(c.quaternion, 'YXZ');
+    let yaw = -deg(e.y), roll = deg(e.z);
+    const tilt = -deg(e.x);
+    if (tilt > 80) { yaw -= roll; roll = 0; } // looking down, pan and roll turn the same way: keep it all in pan
+    return { ...anchorFor(t), p: pt.p.slice(), yaw: r3(yaw), pitch: r3(tilt), roll: r3(roll), fov: r3(o.fov), ease: 0 };
+  });
+}
+
+// ---------- shot camera controls: frame the camera at the playhead's moment ----------
 if (!U.angStep) U.angStep = 1;
-// The camera point that sits at time t. If none does, one is added there (a key), on the
-// path, with the in-between follow, lens, roll, tilt and pan, so the shot doesn't jump.
-function camPointAt(t, add) {
-  const T = S.timing, pts = S.camera.points, n = pts.length;
-  const uc = (t - T.camStart) / Math.max(1e-3, T.camEnd - T.camStart);
-  if (uc <= 0) return 0;
-  if (uc >= 1) return n - 1;
-  for (let i = 0; i < n; i++) if (Math.abs(momentOf({ kind: 'cam', idx: i }) - t) < 0.02) return i;
+// The shot at time t. If none is there, one is added (framed as the camera is now, so
+// nothing jumps), placed on the flight at that moment.
+function shotAt(t, add) {
+  for (let i = 0; i < keys.length; i++) if (Math.abs(keys[i].t - t) < SNAP) return i;
   if (!add) return null;
-  const u = clamp01(evalCurve(S.curves.cam, uc));
-  const o = rig.at(u, { pos: new V3() });
-  const seg = Math.min(n - 2, Math.floor(rig.curve.getUtoTmapping(u) * (n - 1)));
-  const r3 = (v) => Math.round(v * 1000) / 1000;
-  pts.splice(seg + 1, 0, { p: o.pos.toArray().map(r3), follow: r3(o.follow), fov: r3(o.fov), roll: r3(o.roll), tilt: r3(o.tilt), pan: r3(o.pan) });
+  const o = rig.at(t, { pos: new V3() });
+  const sh = { ...anchorFor(t), p: o.pos.toArray(), yaw: r3(o.yaw), pitch: r3(o.pitch), roll: r3(o.roll), fov: r3(o.fov), ease: 0 };
+  S.shots.push(sh);
   rebuild();
-  return seg + 1;
+  return S.shots.indexOf(sh);
 }
 function keyHere() {
-  const n0 = S.camera.points.length, i = camPointAt(U.t, true), added = S.camera.points.length > n0;
+  const n0 = S.shots.length, i = shotAt(U.t, true), added = S.shots.length > n0;
   if (!(U.sel && U.sel.kind === 'cam' && U.sel.idx === i)) {
-    const sync = U.syncShot; U.syncShot = false; // editing never moves the playhead...
-    select({ kind: 'cam', idx: i });
-    U.syncShot = sync;
+    holdPlayhead = true; select({ kind: 'cam', idx: i }); holdPlayhead = false; // editing never moves the playhead...
   }
-  if (added) U.t = momentOf({ kind: 'cam', idx: i }); // ...except onto a new key, a hair away
+  if (added) U.t = keys[i].t; // ...except onto a new shot that took a mark a hair away
   return i;
 }
-// Camera axes at the current frame, without shake.
-function camAxes() {
-  camAt(U.t, false);
-  const f = new V3(); shotCam.getWorldDirection(f);
-  const r = new V3().crossVectors(f, new V3(0, 1, 0));
-  if (r.lengthSq() < 1e-6) r.set(1, 0, 0).applyQuaternion(shotCam.quaternion); // looking straight down
-  r.y = 0; r.normalize();
-  return { f, r };
-}
 function camMove(kind, amt) {
-  const i = keyHere(), pt = S.camera.points[i];
+  const i = keyHere(), sh = S.shots[i];
   if (kind === 'fwd' || kind === 'side') {
-    const { f, r } = camAxes(), d = kind === 'fwd' ? f : r;
-    pt.p = pt.p.map((v, k) => v + d.getComponent(k) * amt);
-  } else if (kind === 'tilt') pt.tilt = (pt.tilt || 0) + amt;
-  else if (kind === 'pan') pt.pan = (pt.pan || 0) + amt;
+    const d = kind === 'fwd' ? forwardOf(sh.yaw, sh.pitch) : rightOf(sh.yaw);
+    sh.p = sh.p.map((v, k) => v + d.getComponent(k) * amt);
+  } else if (kind === 'tilt') sh.pitch = clamp(sh.pitch + amt, -89, 90);
+  else if (kind === 'pan') sh.yaw += amt;
   rebuild();
 }
 const shotpad = $('#shotpad');
@@ -436,28 +502,47 @@ function renderShotpad() {
   const ds = el('select', null, steps);
   for (const [v, l] of [[0.01, '1 cm'], [0.05, '5 cm'], [0.1, '10 cm'], [0.5, '50 cm'], [1, '1 m']]) { const o = el('option', null, ds, l); o.value = v; if (Math.abs(v - U.nudge) < 1e-9) o.selected = true; }
   ds.addEventListener('change', () => { U.nudge = parseFloat(ds.value); renderSelbar(); });
+  ds.title = 'Step for Move and Slide';
+  // the wheel: roll it (or drag it) to move the camera in and out
+  const wh = el('div', 'wheel', steps);
+  wh.title = 'Roll or drag: camera in and out';
+  let acc = 0, wTimer = null;
+  const roll = (m) => {
+    camMove('fwd', m); acc += m;
+    wh.style.backgroundPosition = '0 0, ' + (acc * 150).toFixed(1) + 'px 0';
+    clearTimeout(wTimer); wTimer = setTimeout(commit, 300);
+  };
+  wh.addEventListener('wheel', (e) => { e.preventDefault(); roll(-(e.deltaY + e.deltaX) * 0.01); }, { passive: false });
+  wh.addEventListener('pointerdown', (e) => {
+    wh.setPointerCapture(e.pointerId);
+    let x = e.clientX, y = e.clientY;
+    const mv = (ev) => { const d = (ev.clientX - x) - (ev.clientY - y); x = ev.clientX; y = ev.clientY; if (d) roll(d * 0.02); };
+    const up = () => { wh.removeEventListener('pointermove', mv); wh.removeEventListener('pointerup', up); commit(); };
+    wh.addEventListener('pointermove', mv); wh.addEventListener('pointerup', up);
+  });
   const as = el('select', null, steps);
   for (const v of [0.1, 0.5, 1, 2, 5]) { const o = el('option', null, as, v + '°'); o.value = v; if (Math.abs(v - U.angStep) < 1e-9) o.selected = true; }
   as.addEventListener('change', () => { U.angStep = parseFloat(as.value); });
-  const row = (label, a, b, kind, sign, ang) => {
+  as.title = 'Step for Tilt and Pan';
+  const row = (label, a, b, kind, ang) => {
     const r = el('div', 'padrow', shotpad);
     el('span', 'axl', r, label);
     for (const [txt, dir] of [[a, -1], [b, 1]]) {
       el('button', 'nb', r, txt).addEventListener('click', (e) => {
-        camMove(kind, dir * sign * (ang ? U.angStep : U.nudge) * (e.shiftKey ? 0.1 : 1)); commit();
+        camMove(kind, dir * (ang ? U.angStep : U.nudge) * (e.shiftKey ? 0.1 : 1)); commit();
       });
     }
   };
-  row('Move', 'back', 'closer', 'fwd', 1, false);
-  row('Slide', 'left', 'right', 'side', 1, false);
-  row('Tilt', 'up', 'down', 'tilt', 1, true);
-  row('Pan', 'left', 'right', 'pan', 1, true);
+  row('Move', 'back', 'closer', 'fwd', false);
+  row('Slide', 'left', 'right', 'side', false);
+  row('Tilt', 'up', 'down', 'tilt', true);
+  row('Pan', 'left', 'right', 'pan', true);
   el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to move closer · Shift-drag to slide');
 }
 function refreshShotpad() {
   if (!shotpad._where) return;
-  const i = camPointAt(U.t, false);
-  shotpad._where.textContent = 'Camera at ' + U.t.toFixed(2) + ' s · ' + (i == null ? 'first change adds a point here' : 'edits P' + (i + 1));
+  const i = shotAt(U.t, false);
+  shotpad._where.textContent = 'Camera at ' + U.t.toFixed(2) + ' s · ' + (i == null ? 'first change adds a shot here' : 'edits shot ' + shotLabel(S.shots[i]));
 }
 { // mouse on the shot view
   let drag = null, wheelTimer = null;
@@ -490,26 +575,17 @@ function ballAt(t, out) {
   else tau = sol.tLand + (t - T.ballBounce) * slopeAt(S.curves.ball, 1) * sol.tLand / span;
   return sol.posAt(Math.min(tau, sol.tEnd), out);
 }
-const camOut = { pos: new V3(), follow: 0, fov: 50, roll: 0, tilt: 0, pan: 0 };
+const camOut = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 };
 const look = new V3();
 function camAt(t, withShake = true) {
-  const T = S.timing;
-  const uc = clamp01((t - T.camStart) / Math.max(1e-3, T.camEnd - T.camStart));
-  rig.at(clamp01(evalCurve(S.curves.cam, uc)), camOut);
-  ballAt(t - S.camera.lag, tmpA);
-  look.fromArray(S.camera.target).lerp(tmpA, camOut.follow);
+  rig.at(t, camOut);
   shotCam.position.copy(camOut.pos);
   const sh = S.camera.shake, ph = t * sh.freq * Math.PI * 2;
   if (withShake && sh.amp) shotCam.position.add(tmpB.set(wobble(ph, 1), wobble(ph, 2), wobble(ph, 3)).multiplyScalar(sh.amp / 100));
-  const fwd = tmpB.copy(look).sub(shotCam.position).normalize();
-  const pitch = Math.max(0, Math.asin(clamp(-fwd.y, -1, 1)));
-  shotCam.up.set(0, Math.cos(pitch), -Math.sin(pitch));
-  shotCam.lookAt(look);
-  if (camOut.pan) shotCam.rotateOnWorldAxis(new V3(0, 1, 0), rad(-camOut.pan));
-  if (camOut.tilt) shotCam.rotateX(rad(-camOut.tilt));
   const rr = withShake ? sh.rot : 0;
-  shotCam.rotateZ(rad(camOut.roll + rr * wobble(ph, 4)));
+  shotCam.rotation.set(rad(-camOut.pitch), rad(-camOut.yaw), rad(camOut.roll + rr * wobble(ph, 4)), 'YXZ');
   if (rr) { shotCam.rotateX(rad(rr * 0.6 * wobble(ph, 5))); shotCam.rotateY(rad(rr * 0.6 * wobble(ph, 6))); }
+  look.copy(shotCam.position).add(forwardOf(camOut.yaw, camOut.pitch, tmpB).multiplyScalar(8));
   if (shotCam.fov !== camOut.fov) { shotCam.fov = camOut.fov; shotCam.updateProjectionMatrix(); }
 }
 
@@ -545,32 +621,45 @@ function setFrame(t) {
 
 // ---------- rebuild after any change ----------
 function rebuild() {
-  if (S.camera.points.length < 2) S.camera.points = clone(DEFAULTS.camera.points);
-  sol = solve(S.ball);
-  rig.rebuild(S.camera.points);
+  solveBall();
+  if (!Array.isArray(S.shots) || !S.shots.length) S.shots = legacyShots({});
+  const before = S.shots.slice(), selObj = U.sel && U.sel.kind === 'cam' ? S.shots[U.sel.idx] : null;
+  S.shots.sort((a, b) => shotTime(a) - shotTime(b));
+  const reordered = S.shots.some((sh, i) => sh !== before[i]);
+  if (selObj && S.shots.includes(selObj)) U.sel.idx = S.shots.indexOf(selObj);
+  keys = [];
+  for (const sh of S.shots) {
+    let t = shotTime(sh);
+    if (keys.length && t <= keys[keys.length - 1].t + 1e-3) t = keys[keys.length - 1].t + 1e-3;
+    keys.push({ t, p: sh.p, yaw: sh.yaw || 0, pitch: sh.pitch || 0, roll: sh.roll || 0, fov: sh.fov || 50, ease: sh.ease || 0 });
+  }
+  rig.rebuild(keys);
   syncCamHandles();
-  const T = S.timing, span = T.ballBounce - T.ballStart;
-  M.ballNet = sol.ok ? T.ballStart + invertCurve(S.curves.ball, sol.tNet / sol.tLand) * span : null;
-  M.netU = rig.netU();
-  M.camNet = M.netU == null ? null : T.camStart + invertCurve(S.curves.cam, M.netU) * (T.camEnd - T.camStart);
+  M.camNet = rig.netT();
 
   traj.geometry.dispose();
   traj.geometry = new THREE.BufferGeometry();
   if (sol.ok) traj.geometry.setAttribute('position', new THREE.Float32BufferAttribute(sol.P, 3));
   camPath.geometry.dispose();
-  camPath.geometry = new THREE.BufferGeometry().setFromPoints(rig.curve.getSpacedPoints(300));
+  camPath.geometry = new THREE.BufferGeometry().setFromPoints(rig.curve ? rig.curve.getSpacedPoints(300) : rig.pts);
+  const tick = [];
+  for (const k of keys) { const f = forwardOf(k.yaw, k.pitch).multiplyScalar(1.4); tick.push(...k.p, k.p[0] + f.x, k.p[1] + f.y, k.p[2] + f.z); }
+  aimTicks.geometry.dispose();
+  aimTicks.geometry = new THREE.BufferGeometry();
+  aimTicks.geometry.setAttribute('position', new THREE.Float32BufferAttribute(tick, 3));
 
   hContact.position.fromArray(S.ball.contact);
   hBounce.position.set(S.ball.bounce[0], 0, S.ball.bounce[1]);
   bounceRing.position.set(S.ball.bounce[0], 0.004, S.ball.bounce[1]);
   hNet.position.set(sol.netX, S.ball.netY, 0);
   netRing.position.copy(hNet.position);
-  hTarget.position.fromArray(S.camera.target);
   hShoulder.position.fromArray(S.ball.contact).add(tmpA.fromArray(S.racket.shoulder));
-  S.camera.points.forEach((p, i) => camHandles[i].position.fromArray(p.p));
+  S.shots.forEach((sh, i) => camHandles[i].position.fromArray(sh.p));
   if (U.sel && !handleFor(U.sel)) select(null);
+  if (tc.object) tc.object.updateMatrixWorld();
   panel.refresh(); camPanel.refresh();
-  if (selbarCount !== S.camera.points.length) renderSelbar(); else refreshSelbar();
+  if (reordered) rebuildCamPanel();
+  if (reordered || selbarCount !== S.shots.length) renderSelbar(); else refreshSelbar();
   dimGroups();
   if (!U.playing) syncShot();
   $('#err').textContent = sol.ok ? '' : sol.err;
@@ -610,17 +699,11 @@ const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
   P.num(s, 'Duration', { get: () => T().duration, set: (v) => (T().duration = Math.max(v, 0.2)), unit: 's', min: 0.2, max: 20 });
   P.num(s, 'Ball start', { get: () => T().ballStart, set: (v) => (T().ballStart = Math.min(v, T().ballBounce - 0.05)), unit: 's' });
   P.num(s, 'Ball bounce', { get: () => T().ballBounce, set: (v) => (T().ballBounce = Math.max(v, T().ballStart + 0.05)), unit: 's' });
-  P.num(s, 'Camera start', { get: () => T().camStart, set: (v) => (T().camStart = Math.min(v, T().camEnd - 0.05)), unit: 's' });
-  P.num(s, 'Camera end', { get: () => T().camEnd, set: (v) => (T().camEnd = Math.max(v, T().camStart + 0.05)), unit: 's' });
   P.readout(s, 'Ball over net', () => f2(M.ballNet) + ' s');
   P.readout(s, 'Camera over net', () => f2(M.camNet) + ' s');
   P.readout(s, 'Bounce − camera', () => (M.camNet == null ? '–' : f2(T().ballBounce - M.camNet) + ' s'));
 
   s = P.section('Camera');
-  P.num(s, 'Look lag', { get: () => S.camera.lag, set: (v) => (S.camera.lag = v), unit: 's', step: 0.01 });
-  P.num(s, 'Target x', { get: () => S.camera.target[0], set: (v) => (S.camera.target[0] = v), unit: 'm' });
-  P.num(s, 'Target y', { get: () => S.camera.target[1], set: (v) => (S.camera.target[1] = v), unit: 'm' });
-  P.num(s, 'Target z', { get: () => S.camera.target[2], set: (v) => (S.camera.target[2] = v), unit: 'm' });
   P.num(s, 'Shake', { get: () => S.camera.shake.amp, set: (v) => (S.camera.shake.amp = v), unit: 'cm', min: 0, step: 0.1, digits: 1 });
   P.num(s, 'Shake turn', { get: () => S.camera.shake.rot, set: (v) => (S.camera.shake.rot = v), unit: '°', min: 0, step: 0.05 });
   P.num(s, 'Shake rate', { get: () => S.camera.shake.freq, set: (v) => (S.camera.shake.freq = v), unit: 'Hz', min: 0.05, step: 0.05 });
@@ -644,51 +727,60 @@ const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
   const r = el('div', 'btns', s);
   P.btn(r, 'Undo', doUndo); P.btn(r, 'Redo', doRedo);
   P.btn(r, 'Save now', saveFile);
-  P.btn(r, 'Reset all', () => { if (confirm('Reset every value to the starting defaults? Undo can bring it back.')) { S = clone(DEFAULTS); rebuild(); rebuildCamPanel(); commit(); } });
+  P.btn(r, 'Reset all', () => { if (confirm('Reset every value to the starting defaults? Undo can bring it back.')) { loadSetup(clone(DEFAULTS)); rebuild(); rebuildCamPanel(); commit(); } });
 }
 
 function rebuildCamPanel() {
   camPanelWrap.innerHTML = '';
   camPanel.items = [];
   const P = camPanel, row = el('div', 'pts', camPanelWrap);
-  el('span', 'lab', row, 'Points');
-  S.camera.points.forEach((_, i) => {
-    const b = P.btn(row, String(i + 1), () => select({ kind: 'cam', idx: i }), 'pt');
-    if (U.sel && U.sel.kind === 'cam' && U.sel.idx === i) b.classList.add('on');
-  });
+  el('span', 'lab', row, 'Shots');
   const sel = U.sel && U.sel.kind === 'cam' ? U.sel.idx : null;
-  const acts = el('div', 'btns', camPanelWrap);
-  P.btn(acts, 'Add point', () => {
-    const pts = S.camera.points, i = sel ?? pts.length - 1;
-    let np;
-    if (i < pts.length - 1) { const a = pts[i], b = pts[i + 1]; np = { p: a.p.map((v, k) => (v + b.p[k]) / 2), follow: (a.follow + b.follow) / 2, fov: (a.fov + b.fov) / 2, roll: (a.roll + b.roll) / 2 }; }
-    else { const a = pts[i - 1], b = pts[i]; np = { ...clone(b), p: b.p.map((v, k) => v + (v - a.p[k]) * 0.5) }; }
-    pts.splice(i + 1, 0, np);
-    rebuild(); select({ kind: 'cam', idx: i + 1 }); commit();
+  S.shots.forEach((sh, i) => {
+    const b = P.btn(row, shotLabel(sh), () => select({ kind: 'cam', idx: i }), 'pt');
+    if (i === sel) b.classList.add('on');
   });
-  P.btn(acts, 'Delete point', () => {
-    if (sel == null || S.camera.points.length <= 2) return;
-    S.camera.points.splice(sel, 1); select(null); rebuild(); commit();
+  const acts = el('div', 'btns', camPanelWrap);
+  P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
+  P.btn(acts, 'Delete shot', () => {
+    if (sel == null || S.shots.length <= 1) return;
+    S.shots.splice(sel, 1); select(null); rebuild(); commit();
   });
   P.btn(acts, 'Birdseye end', () => {
-    const pts = S.camera.points, last = pts[pts.length - 1];
+    const sh = S.shots.find((x) => x.at === 'end') || S.shots[S.shots.length - 1];
     const zc = -COURT.half / 2, half = COURT.half / 2 * (1 + U.margin);
-    S.camera.target = [0, 0, zc];
-    last.p = [0, half / Math.tan(rad(last.fov / 2)), zc];
-    last.follow = 0;
+    sh.p = [0, half / Math.tan(rad(sh.fov / 2)), zc];
+    sh.yaw = 0; sh.pitch = 90; sh.roll = 0;
     rebuild(); commit();
   });
-  P.note(camPanelWrap, 'Birdseye end: puts the last point straight above the far half, the net on the bottom edge.');
-  if (sel != null && S.camera.points[sel]) {
-    const pt = () => S.camera.points[sel];
+  P.note(camPanelWrap, 'Birdseye end: the End shot (or the last one) straight above the far half, the net on the bottom edge.');
+  if (sel != null && S.shots[sel]) {
+    const sh = S.shots[sel];
     const box = el('div', 'sub', camPanelWrap);
-    el('h4', null, box, 'Point ' + (sel + 1));
-    ['x', 'y', 'z'].forEach((a, k) => P.num(box, a, { get: () => pt().p[k], set: (v) => (pt().p[k] = v), unit: 'm' }));
-    P.num(box, 'Follow ball', { get: () => pt().follow, set: (v) => (pt().follow = v), min: 0, max: 1, step: 0.01 });
-    P.num(box, 'Lens (fov)', { get: () => pt().fov, set: (v) => (pt().fov = v), unit: '°', min: 5, max: 120, step: 0.5, digits: 1 });
-    P.num(box, 'Roll', { get: () => pt().roll, set: (v) => (pt().roll = v), unit: '°', step: 0.1, digits: 1 });
-    P.num(box, 'Tilt', { get: () => pt().tilt || 0, set: (v) => (pt().tilt = v), unit: '°', step: 0.1, digits: 1 });
-    P.num(box, 'Pan', { get: () => pt().pan || 0, set: (v) => (pt().pan = v), unit: '°', step: 0.1, digits: 1 });
+    el('h4', null, box, 'Shot ' + shotLabel(sh));
+    const ar = el('div', 'row', box);
+    el('span', 'lab', ar, 'At');
+    const as = el('select', 'atsel', ar);
+    for (const [k, l] of AT) { const o = el('option', null, as, l); o.value = k; if (k === sh.at) o.selected = true; }
+    as.addEventListener('change', () => {
+      const T = S.timing, t = shotTime(sh), k = as.value, span = Math.max(1e-3, T.ballBounce - T.ballStart);
+      if (k === 'flight') setAnchor(sh, { at: k, f: r3(clamp01(evalCurve(S.curves.ball, (t - T.ballStart) / span))) || 0.5 });
+      else if (k === 'before') setAnchor(sh, { at: k, s: r3(Math.max(0.05, T.ballStart - t)) });
+      else if (k === 'after') setAnchor(sh, { at: k, s: r3(Math.max(0.05, t - T.ballBounce)) });
+      else setAnchor(sh, { at: k });
+      rebuild(); rebuildCamPanel(); renderSelbar(); syncShot(); commit();
+    });
+    if (sh.at === 'flight') P.num(box, 'Flight', { get: () => sh.f * 100, set: (v) => (sh.f = v / 100), unit: '%', min: 0, max: 100, step: 0.5, digits: 1 });
+    if (sh.at === 'before') P.num(box, 'Before contact', { get: () => sh.s, set: (v) => (sh.s = v), unit: 's', min: 0.01, step: 0.01 });
+    if (sh.at === 'after') P.num(box, 'After bounce', { get: () => sh.s, set: (v) => (sh.s = v), unit: 's', min: 0.01, step: 0.01 });
+    P.readout(box, 'Moment', () => f2(shotTime(sh)) + ' s');
+    ['x', 'y', 'z'].forEach((a, k) => P.num(box, a, { get: () => sh.p[k], set: (v) => (sh.p[k] = v), unit: 'm' }));
+    P.num(box, 'Pan', { get: () => sh.yaw, set: (v) => (sh.yaw = v), unit: '°', step: 0.1, digits: 1 });
+    P.num(box, 'Tilt', { get: () => sh.pitch, set: (v) => (sh.pitch = v), unit: '°', min: -89, max: 90, step: 0.1, digits: 1 });
+    P.num(box, 'Roll', { get: () => sh.roll || 0, set: (v) => (sh.roll = v), unit: '°', step: 0.1, digits: 1 });
+    P.num(box, 'Lens (fov)', { get: () => sh.fov, set: (v) => (sh.fov = v), unit: '°', min: 5, max: 120, step: 0.5, digits: 1 });
+    P.num(box, 'Ease', { get: () => sh.ease || 0, set: (v) => (sh.ease = v), min: 0, max: 1, step: 0.05 });
+    P.note(box, 'Pan + turns right, Tilt + looks down. Ease 0 flows through this shot, 1 comes to rest on it.');
   }
   P.refresh();
 }
@@ -706,7 +798,17 @@ const timeline = new Timeline($('#tl'), {
     return [
       { label: 'Racket', a: S.racket.start, b: S.racket.end, color: HEX.racket, setA: (v) => { S.racket.start = Math.min(-0.01, v); rebuild(); }, setB: (v) => { S.racket.end = Math.max(0.01, v); rebuild(); } },
       { label: 'Ball', a: T.ballStart, b: T.ballBounce, color: HEX.ball, setA: (v) => { T.ballStart = Math.min(v, T.ballBounce - 0.05); rebuild(); }, setB: (v) => { T.ballBounce = Math.max(v, T.ballStart + 0.05); rebuild(); } },
-      { label: 'Camera', a: T.camStart, b: T.camEnd, color: HEX.cam, setA: (v) => { T.camStart = Math.min(v, T.camEnd - 0.05); rebuild(); }, setB: (v) => { T.camEnd = Math.max(v, T.camStart + 0.05); rebuild(); } },
+      {
+        label: 'Camera', a: keys[0].t, b: keys[keys.length - 1].t, color: HEX.cam,
+        keys: keys.map((k, i) => ({ t: k.t, on: !!(U.sel && U.sel.kind === 'cam' && U.sel.idx === i) })),
+        pickKey: (j) => { holdPlayhead = true; select({ kind: 'cam', idx: j }); holdPlayhead = false; },
+        setKey: (j, t) => { // drag a shot along the flight; it keeps its framing
+          const [a, b] = range(), n = keys.length;
+          t = clamp(t, j ? keys[j - 1].t + 0.01 : a, j < n - 1 ? keys[j + 1].t - 0.01 : b);
+          setAnchor(S.shots[j], anchorFor(t));
+          rebuild(); U.t = keys[j].t; rebuildCamPanel(); renderSelbar();
+        },
+      },
     ];
   },
   markers: () => [
@@ -722,17 +824,10 @@ const curveBall = new CurveEditor($('#cvBall'), {
   playX: () => (U.t - S.timing.ballStart) / (S.timing.ballBounce - S.timing.ballStart),
   guides: () => ({ v: [], h: [{ y: sol && sol.ok ? sol.tNet / sol.tLand : null, label: 'over net', color: HEX.ball }] }),
 });
-const curveCam = new CurveEditor($('#cvCam'), {
-  title: 'Camera speed (time → along path)', color: HEX.cam,
-  get: () => S.curves.cam, set: (p) => (S.curves.cam = p), onLive: live, onCommit: commit,
-  playX: () => (U.t - S.timing.camStart) / (S.timing.camEnd - S.timing.camStart),
-  guides: () => {
-    const T = S.timing, w = T.camEnd - T.camStart;
-    return {
-      h: [{ y: M.netU, label: 'over net', color: HEX.cam }],
-      v: [{ x: M.ballNet == null ? null : (M.ballNet - T.camStart) / w, label: 'ball over net', color: HEX.ball }, { x: (T.ballBounce - T.camStart) / w, label: 'bounce', color: HEX.ball }],
-    };
-  },
+const curveCam = new SpeedPlot($('#cvCam'), {
+  title: 'Camera speed, from your shots (m/s)', color: HEX.cam,
+  range, speed: (t) => rig.speed(t), keys: () => keys.map((k) => k.t), playT: () => U.t,
+  guides: () => [{ t: M.ballNet, label: 'ball over net', color: HEX.ball }, { t: S.timing.ballBounce, label: 'bounce', color: HEX.ball }],
 });
 
 // ---------- transport ----------
@@ -742,6 +837,10 @@ playBtn.addEventListener('click', () => { if (!U.playing && U.t >= range()[1] - 
 $('#loop').addEventListener('change', (e) => { U.loop = e.target.checked; });
 $('#rate').addEventListener('change', (e) => { U.rate = parseFloat(e.target.value); });
 $('#toStart').addEventListener('click', () => { U.t = range()[0]; });
+const panelBtn = $('#panelBtn');
+function applyPanel() { $('#app').classList.toggle('nopanel', !!U.panelHidden); panelBtn.textContent = U.panelHidden ? 'Show panel' : 'Hide panel'; }
+panelBtn.addEventListener('click', () => { U.panelHidden = !U.panelHidden; applyPanel(); });
+applyPanel();
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 document.querySelectorAll('[data-solo]').forEach((b) => b.addEventListener('click', () => { U.solo = U.solo === b.dataset.solo ? null : b.dataset.solo; layout(); }));
 
@@ -762,7 +861,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const d = (e.shiftKey ? 0.1 : 1 / 60) * (e.key === 'ArrowRight' ? 1 : -1); const [a, b] = range(); U.t = clamp(U.t + d, a, b); }
   else if (e.key === 'Home') U.t = range()[0];
   else if (e.key === 'Escape') select(null);
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && U.sel && U.sel.kind === 'cam') { if (S.camera.points.length > 2) { S.camera.points.splice(U.sel.idx, 1); select(null); rebuild(); commit(); } }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && U.sel && U.sel.kind === 'cam') { if (S.shots.length > 1) { S.shots.splice(U.sel.idx, 1); select(null); rebuild(); commit(); } }
 });
 
 // ---------- layout ----------
@@ -819,12 +918,12 @@ function tick(now) {
   try { backup = JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch {}
   try {
     const r = await fetch('setup.json', { cache: 'no-store' });
-    if (r.ok) S = merge(DEFAULTS, await r.json());
-    if (backup && !backup.saved && backup.S) { S = merge(DEFAULTS, backup.S); setStatus('restored unsaved changes'); setTimeout(saveFile, 200); }
-    else if (r.ok) setStatus('loaded setup.json');
+    let conv = r.ok ? loadSetup(await r.json()) : loadSetup({});
+    if (backup && !backup.saved && backup.S) { conv = loadSetup(backup.S); setStatus('restored unsaved changes'); setTimeout(saveFile, 200); }
+    else if (r.ok) { setStatus(conv ? 'camera path turned into shots' : 'loaded setup.json'); if (conv) setTimeout(saveFile, 200); }
     else { setStatus('new setup.json'); setTimeout(saveFile, 200); }
   } catch {
-    if (backup && backup.S) S = merge(DEFAULTS, backup.S);
+    loadSetup(backup && backup.S);
     setStatus('server off: kept in browser, retrying', true);
     setTimeout(saveFile, 3000);
   }

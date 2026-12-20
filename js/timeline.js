@@ -1,5 +1,5 @@
 // Timeline: scrub anywhere; drag a bar's end to move that time, drag its middle to move it.
-// Hold Shift while dragging to snap to 0.05 s.
+// Diamonds on a bar are keys (camera shots): drag one to move it. Shift snaps to 0.05 s.
 
 export class Timeline {
   // api: { range(), tracks(): [{label,a,b,color,setA,setB}], markers(): [{t,label,color}], getT(), setT(t), onCommit() }
@@ -21,6 +21,7 @@ export class Timeline {
     for (let i = 0; i < tr.length; i++) {
       const ty = this.rowY(i);
       if (y < ty - 3 || y > ty + 15) continue;
+      if (tr.keys) for (let j = 0; j < tr.keys.length; j++) if (Math.abs(x - g.X(tr.keys[j].t)) < 5) return { k: 'key', i, j };
       const xa = g.X(tr[i].a), xb = g.X(tr[i].b);
       if (tr[i].setA && Math.abs(x - xa) < 6) return { k: 'a', i };
       if (tr[i].setB && Math.abs(x - xb) < 6) return { k: 'b', i };
@@ -34,6 +35,7 @@ export class Timeline {
     const f = this.find(x, y);
     if (f) {
       const tr = this.api.tracks()[f.i];
+      if (f.k === 'key' && tr.pickKey) tr.pickKey(f.j);
       this.drag = { ...f, t0: g.T(x), a0: tr.a, b0: tr.b, moved: false };
       return;
     }
@@ -42,13 +44,14 @@ export class Timeline {
   }
   move(e) {
     const [x, y] = this.local(e), g = this.geom();
-    if (!this.drag) { const f = this.find(x, y); this.c.style.cursor = f ? (f.k === 'm' ? 'grab' : 'ew-resize') : 'pointer'; return; }
+    if (!this.drag) { const f = this.find(x, y); this.c.style.cursor = f ? (f.k === 'm' || f.k === 'key' ? 'grab' : 'ew-resize') : 'pointer'; return; }
     let t = g.T(x);
     const snap = (v) => (e.shiftKey ? Math.round(v / 0.05) * 0.05 : v);
     if (this.drag.k === 'scrub') { this.api.setT(Math.min(g.b, Math.max(g.a, t))); return; }
     const tr = this.api.tracks()[this.drag.i];
     this.drag.moved = true;
-    if (this.drag.k === 'a') tr.setA(snap(t));
+    if (this.drag.k === 'key') tr.setKey(this.drag.j, snap(t));
+    else if (this.drag.k === 'a') tr.setA(snap(t));
     else if (this.drag.k === 'b') tr.setB(snap(t));
     else { const d = snap(t - this.drag.t0); tr.setA(this.drag.a0 + d); this.api.tracks()[this.drag.i].setB(this.drag.b0 + d); }
   }
@@ -70,7 +73,12 @@ export class Timeline {
       const y = this.rowY(i), xa = G.X(tr.a), xb = G.X(tr.b);
       g.fillStyle = '#8a919c'; g.fillText(tr.label, 8, y + 10);
       g.fillStyle = tr.color + '40'; g.fillRect(xa, y, xb - xa, 12);
-      g.fillStyle = tr.color; g.fillRect(xa, y, 3, 12); g.fillRect(xb - 3, y, 3, 12);
+      if (tr.setA) { g.fillStyle = tr.color; g.fillRect(xa, y, 3, 12); g.fillRect(xb - 3, y, 3, 12); }
+      if (tr.keys) for (const k of tr.keys) {
+        const X = G.X(k.t);
+        g.fillStyle = k.on ? '#ffffff' : tr.color;
+        g.beginPath(); g.moveTo(X, y); g.lineTo(X + 5, y + 6); g.lineTo(X, y + 12); g.lineTo(X - 5, y + 6); g.fill();
+      }
     });
     for (const m of this.api.markers()) {
       if (m.t == null) continue;

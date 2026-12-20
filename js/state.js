@@ -33,25 +33,14 @@ export const DEFAULTS = {
     duration: 4.0,   // seconds after contact
     ballStart: 0,
     ballBounce: 2.9, // when the ball lands on the mark
-    camStart: 0.15,
-    camEnd: 4.0,
   },
   curves: {
-    ball: [[0, 0], [1, 1]],                          // sequence time -> real flight time
-    cam: [[0, 0], [0.3, 0.17], [0.69, 0.47], [0.9, 0.93], [1, 1]], // sequence time -> distance along path
+    ball: [[0, 0], [1, 1]], // sequence time -> real flight time
   },
-  camera: {
-    target: [0, 0, -5.9425], // what the camera looks at when it is not following the ball
-    lag: 0.08,               // seconds the look trails the ball
-    shake: { amp: 0, rot: 0, freq: 1.5 },
-    points: [
-      { p: [1.9, 1.7, 12.9], follow: 1, fov: 50, roll: 0, tilt: 0, pan: 0 },
-      { p: [1.0, 2.2, 7.0], follow: 1, fov: 50, roll: 0, tilt: 0, pan: 0 },
-      { p: [0.3, 4.2, 1.0], follow: 1, fov: 48, roll: 0, tilt: 0, pan: 0 },
-      { p: [0.0, 10.5, -3.5], follow: 0.5, fov: 44, roll: 0, tilt: 0, pan: 0 },
-      { p: [0.0, 17.0, -5.9425], follow: 0, fov: 40, roll: 0, tilt: 0, pan: 0 },
-    ],
-  },
+  camera: { shake: { amp: 0, rot: 0, freq: 1.5 } },
+  // The camera is set by shots: each one a framing (position, pan, tilt, roll, lens) at a
+  // mark on the ball's flight. null here = built from the starting path below on first load.
+  shots: null,
   racket: { show: true, start: -0.35, end: 0.3, arc: 240, tilt: 20, shoulder: [-1.0, 0.35, 0.15] },
 };
 
@@ -67,3 +56,21 @@ export function merge(def, got) {
   }
   return got === undefined || got === null ? def : got;
 }
+
+// The first camera model (a path with follow-the-ball), kept only to turn older setups,
+// and the starting values, into shots.
+export const LEGACY = {
+  timing: { camStart: 0.15, camEnd: 4.0 },
+  curves: { cam: [[0, 0], [0.3, 0.17], [0.69, 0.47], [0.9, 0.93], [1, 1]] },
+  camera: {
+    target: [0, 0, -5.9425],
+    lag: 0.08,
+    points: [
+      { p: [1.9, 1.7, 12.9], follow: 1, fov: 50, roll: 0, tilt: 0, pan: 0 },
+      { p: [1.0, 2.2, 7.0], follow: 1, fov: 50, roll: 0, tilt: 0, pan: 0 },
+      { p: [0.3, 4.2, 1.0], follow: 1, fov: 48, roll: 0, tilt: 0, pan: 0 },
+      { p: [0.0, 10.5, -3.5], follow: 0.5, fov: 44, roll: 0, tilt: 0, pan: 0 },
+      { p: [0.0, 17.0, -5.9425], follow: 0, fov: 40, roll: 0, tilt: 0, pan: 0 },
+    ],
+  },
+};

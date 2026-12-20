@@ -1,37 +1,146 @@
-// Camera path: a smooth spline through the control points. Distance along the path is
-// driven by the camera speed curve; follow, lens and roll blend between points.
+// Camera from shots. Each shot is a framing (position, pan, tilt, roll, lens) at a moment.
+// The route is a smooth line through the shot positions; the camera reaches each one at
+// its shot's moment. Distance along the route and every aim value run on a monotone cubic
+// through the shots, so speed flows through them with no overshoot. A shot's ease (0..1)
+// slows the camera into and out of it: 0 flows straight through, 1 comes to rest there.
 import * as THREE from 'three';
 
-export class CamRig {
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const wrap180 = (a) => ((a + 180) % 360 + 360) % 360 - 180;
+
+// Fritsch-Carlson slopes for knots (x, y), scaled by (1 - ease) at each knot.
+function slopes(x, y, ease) {
+  const n = x.length, d = [], m = new Array(n).fill(0);
+  if (n < 2) return m;
+  for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) { m[i] = 0; continue; }
+    const h0 = x[i] - x[i - 1], h1 = x[i + 1] - x[i], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+    m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+  }
+  for (let i = 0; i < n; i++) m[i] *= 1 - clamp01(ease[i] || 0);
+  return m;
+}
+function herm(x0, x1, y0, y1, m0, m1, t) {
+  const h = x1 - x0, s = (t - x0) / h, s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * y0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * y1 + (s3 - s2) * h * m1;
+}
+function hermD(x0, x1, y0, y1, m0, m1, t) {
+  const h = x1 - x0, s = (t - x0) / h, s2 = s * s;
+  return ((6 * s2 - 6 * s) * y0 + (3 * s2 - 4 * s + 1) * h * m0 + (-6 * s2 + 6 * s) * y1 + (3 * s2 - 2 * s) * h * m1) / h;
+}
+
+export class ShotRig {
+  // keys: [{ t, p:[x,y,z], yaw, pitch, roll, fov, ease }], sorted, t strictly rising
+  rebuild(keys) {
+    this.keys = keys;
+    const n = keys.length;
+    this.ts = keys.map((k) => k.t);
+    const pts = [];
+    for (const k of keys) {
+      const v = new THREE.Vector3(...k.p);
+      if (pts.length && v.distanceTo(pts[pts.length - 1]) < 1e-4) v.x += 1e-4; // a spline needs distinct points
+      pts.push(v);
+    }
+    this.pts = pts;
+    this.L = new Array(n).fill(0);
+    this.curve = null;
+    if (n >= 2) {
+      this.curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      this.curve.arcLengthDivisions = 240 * (n - 1);
+      this.curve.updateArcLengths();
+      const lens = this.curve.getLengths();
+      for (let i = 0; i < n; i++) this.L[i] = lens[240 * i];
+    }
+    this.Ltot = this.L[n - 1] || 0;
+    // unwrap pan so it turns the short way between shots
+    const yaw = [];
+    keys.forEach((k, i) => yaw.push(i ? yaw[i - 1] + wrap180(k.yaw - yaw[i - 1]) : k.yaw));
+    const ease = keys.map((k) => k.ease || 0), ch = (y) => ({ y, m: slopes(this.ts, y, ease) });
+    this.ch = {
+      L: ch(this.L),
+      yaw: ch(yaw),
+      pitch: ch(keys.map((k) => k.pitch)),
+      roll: ch(keys.map((k) => k.roll || 0)),
+      fov: ch(keys.map((k) => k.fov)),
+    };
+  }
+  seg(t) {
+    const ts = this.ts, n = ts.length;
+    if (n < 2 || t <= ts[0]) return { i: 0, hold: true, at: 0 };
+    if (t >= ts[n - 1]) return { i: n - 2, hold: true, at: n - 1 };
+    let i = 0;
+    while (i < n - 2 && t > ts[i + 1]) i++;
+    return { i, hold: false };
+  }
+  val(name, t, s) {
+    const c = this.ch[name];
+    if (s.hold) return c.y[s.at];
+    const i = s.i;
+    return herm(this.ts[i], this.ts[i + 1], c.y[i], c.y[i + 1], c.m[i], c.m[i + 1], t);
+  }
+  // pose at sequence time t; before the first shot and after the last, the camera holds
+  at(t, out) {
+    const s = this.seg(t);
+    const L = this.val('L', t, s);
+    if (!this.curve || this.Ltot < 1e-6) out.pos.copy(this.pts[s.hold ? s.at : s.i]);
+    else this.curve.getPointAt(clamp01(L / this.Ltot), out.pos);
+    out.yaw = this.val('yaw', t, s);
+    out.pitch = this.val('pitch', t, s);
+    out.roll = this.val('roll', t, s);
+    out.fov = this.val('fov', t, s);
+    return out;
+  }
+  // camera speed along its route, m/s
+  speed(t) {
+    const s = this.seg(t);
+    if (s.hold) return 0;
+    const c = this.ch.L, i = s.i;
+    return Math.max(0, hermD(this.ts[i], this.ts[i + 1], c.y[i], c.y[i + 1], c.m[i], c.m[i + 1], t));
+  }
+  // first moment the camera crosses the net plane (z = 0), going away from the near end
+  netT() {
+    const n = this.ts.length;
+    if (n < 2) return null;
+    const a = this.ts[0], b = this.ts[n - 1], o = { pos: new THREE.Vector3() };
+    let prevT = a, prev = this.at(a, o).pos.z;
+    for (let k = 1; k <= 800; k++) {
+      const t = a + (b - a) * k / 800, z = this.at(t, o).pos.z;
+      if (prev > 0 && z <= 0) return prevT + (t - prevT) * prev / (prev - z);
+      prev = z; prevT = t;
+    }
+    return null;
+  }
+}
+
+// Aim from pan (yaw, + turns right) and tilt (pitch, + looks down), in degrees.
+export function forwardOf(yaw, pitch, out = new THREE.Vector3()) {
+  const y = yaw * Math.PI / 180, p = pitch * Math.PI / 180;
+  return out.set(Math.sin(y) * Math.cos(p), -Math.sin(p), -Math.cos(y) * Math.cos(p));
+}
+export function rightOf(yaw, out = new THREE.Vector3()) {
+  const y = yaw * Math.PI / 180;
+  return out.set(Math.cos(y), 0, Math.sin(y));
+}
+
+// The first camera model (a path ridden by a speed curve, looking at the ball and a target),
+// kept only to turn older setups into shots.
+export class LegacyRig {
   rebuild(points) {
     this.points = points;
     this.curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p.p)), false, 'centripetal');
     this.curve.arcLengthDivisions = 600;
     this.curve.updateArcLengths();
   }
-  // u = fraction of path length (0..1)
   at(u, out) {
-    const t = this.curve.getUtoTmapping(Math.min(1, Math.max(0, u)));
+    const t = this.curve.getUtoTmapping(clamp01(u));
     this.curve.getPoint(t, out.pos);
     const n = this.points.length - 1;
     const f = Math.min(n - 1e-9, t * n), i = Math.floor(f), s0 = f - i, s = s0 * s0 * (3 - 2 * s0);
-    const A = this.points[i], B = this.points[i + 1];
-    out.follow = A.follow + (B.follow - A.follow) * s;
-    out.fov = A.fov + (B.fov - A.fov) * s;
-    out.roll = A.roll + (B.roll - A.roll) * s;
-    out.tilt = (A.tilt || 0) + ((B.tilt || 0) - (A.tilt || 0)) * s; // + looks further down
-    out.pan = (A.pan || 0) + ((B.pan || 0) - (A.pan || 0)) * s;     // + turns right
+    const A = this.points[i], B = this.points[i + 1], mix = (k) => (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * s;
+    out.follow = mix('follow'); out.fov = mix('fov'); out.roll = mix('roll'); out.tilt = mix('tilt'); out.pan = mix('pan');
     return out;
-  }
-  // fraction of path length where the camera crosses the net plane (z = 0)
-  netU() {
-    let prev = this.curve.getPointAt(0).z;
-    for (let i = 1; i <= 600; i++) {
-      const u = i / 600, z = this.curve.getPointAt(u).z;
-      if (prev > 0 && z <= 0) return u - (z / (z - prev)) / 600;
-      prev = z;
-    }
-    return null;
   }
 }
 

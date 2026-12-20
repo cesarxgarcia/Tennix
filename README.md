@@ -18,11 +18,13 @@ The setup saves itself to `setup.json` on every change (undo with ⌘Z).
 - **Ball:** the contact point (with height), the height where it crosses the net, and the
   bounce mark. Those three fix the flight; strength (km/h) is solved from them, and editing it
   moves the net crossing. Drag: 1 = a real ball, 0 = a pure parabola.
-- **Camera:** a spline through control points (drag them in the Director view). Each point
-  sets how much the look follows the ball versus the fixed target, the lens and the roll.
-  Optional handheld shake.
-- **Timing:** the timeline bars (racket, ball, camera) and two speed curves: ball (sequence
-  time to real flight time) and camera (sequence time to distance along its path).
+- **Camera:** shots. Each shot is a framing (position, pan, tilt, roll, lens) set at a moment
+  of the ball's flight: Start, At net, Bounce, a % of the flight, before contact, after the
+  bounce, or the End. The route and its speed are built from the shots; each shot's ease
+  says whether the camera flows through it or comes to rest on it. Frame a shot on the Shot
+  side (move, slide, tilt, pan, the wheel); the first change at a new moment adds a shot.
+- **Timing:** the timeline bars (racket, ball, camera with its shots as diamonds you can
+  drag) and the ball speed curve (sequence time to real flight time).
 - **Racket:** a short swing through the contact point.
 
 Three.js 0.170 from jsDelivr, no build step.

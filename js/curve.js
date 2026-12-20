@@ -125,3 +125,49 @@ export class CurveEditor {
     }
   }
 }
+
+// Read-only plot of a speed over the sequence, with ticks where the shots sit.
+export class SpeedPlot {
+  // o: { title, color, range(), speed(t), keys(): [t], guides(): [{t,label,color}], playT() }
+  constructor(canvas, o) { this.c = canvas; this.o = o; this.ctx = canvas.getContext('2d'); }
+  draw() {
+    const c = this.c, dpr = devicePixelRatio, w = c.clientWidth, h = c.clientHeight, o = this.o;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = this.ctx, [a, b] = o.range(), pl = 30, pr = 12, pt = 22, pb = 16;
+    const X = (t) => pl + (t - a) / (b - a) * (w - pl - pr);
+    const N = 300, vals = [];
+    let mx = 1;
+    for (let k = 0; k <= N; k++) { const v = o.speed(a + (b - a) * k / N); vals.push(v); mx = Math.max(mx, v); }
+    const stepV = mx > 20 ? 10 : 5, top = Math.ceil(mx / stepV) * stepV;
+    const Y = (v) => h - pb - v / top * (h - pt - pb);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.font = '10px "IBM Plex Mono", ui-monospace, Menlo, monospace';
+    g.strokeStyle = '#252a32'; g.lineWidth = 1;
+    for (let v = 0; v <= top + 1e-9; v += stepV) {
+      g.beginPath(); g.moveTo(pl, Y(v)); g.lineTo(w - pr, Y(v)); g.stroke();
+      g.fillStyle = '#5b626d'; g.fillText(String(v), 4, Y(v) + 3);
+    }
+    g.fillStyle = '#c9ced6'; g.fillText(o.title, 8, 13);
+    g.setLineDash([2, 3]);
+    for (const m of o.guides()) {
+      if (m.t == null) continue;
+      g.strokeStyle = m.color; g.beginPath(); g.moveTo(X(m.t), Y(0)); g.lineTo(X(m.t), Y(top)); g.stroke();
+      g.fillStyle = m.color; g.fillText(m.label, X(m.t) + 3, Y(top) + 9);
+    }
+    g.setLineDash([]);
+    g.strokeStyle = o.color + '66';
+    for (const t of o.keys()) { g.beginPath(); g.moveTo(X(t), Y(0)); g.lineTo(X(t), Y(0) - 6); g.stroke(); }
+    g.strokeStyle = o.color; g.lineWidth = 1.6; g.beginPath();
+    vals.forEach((v, k) => { const x = X(a + (b - a) * k / N); k ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); });
+    g.stroke(); g.lineWidth = 1;
+    g.fillStyle = o.color;
+    for (const t of o.keys()) { const x = X(t), y = Y(o.speed(t)); g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 4, y); g.lineTo(x, y + 4); g.lineTo(x - 4, y); g.fill(); }
+    const t = o.playT();
+    if (t != null && t >= a && t <= b) {
+      const v = o.speed(t);
+      g.strokeStyle = '#ffffff'; g.beginPath(); g.moveTo(X(t), Y(0)); g.lineTo(X(t), Y(top)); g.stroke();
+      g.fillStyle = '#ffffff'; g.fillText(v.toFixed(1) + ' m/s', Math.min(X(t) + 4, w - pr - 52), Y(v) - 6);
+    }
+  }
+}
