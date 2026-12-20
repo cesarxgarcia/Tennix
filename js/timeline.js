@@ -76,8 +76,9 @@ export class Timeline {
       if (tr.setA) { g.fillStyle = tr.color; g.fillRect(xa, y, 3, 12); g.fillRect(xb - 3, y, 3, 12); }
       if (tr.keys) for (const k of tr.keys) {
         const X = G.X(k.t);
-        g.fillStyle = k.on ? '#ffffff' : tr.color;
-        g.beginPath(); g.moveTo(X, y); g.lineTo(X + 5, y + 6); g.lineTo(X, y + 12); g.lineTo(X - 5, y + 6); g.fill();
+        g.beginPath(); g.moveTo(X, y); g.lineTo(X + 5, y + 6); g.lineTo(X, y + 12); g.lineTo(X - 5, y + 6); g.closePath();
+        if (k.auto && !k.on) { g.fillStyle = '#0d0f12'; g.fill(); g.strokeStyle = tr.color; g.stroke(); } // a shot Smooth made
+        else { g.fillStyle = k.on ? '#ffffff' : tr.color; g.fill(); }
       }
     });
     for (const m of this.api.markers()) {

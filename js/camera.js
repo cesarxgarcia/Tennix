@@ -114,6 +114,24 @@ export class ShotRig {
   }
 }
 
+// A smooth curve through rows of values at times ts (monotone cubic per column); it holds
+// the first and last rows outside them.
+export function smoothSeries(ts, rows) {
+  const n = ts.length, cols = n ? rows[0].length : 0, zero = new Array(n).fill(0);
+  const m = [];
+  for (let c = 0; c < cols; c++) m.push(slopes(ts, rows.map((r) => r[c]), zero));
+  return (t) => {
+    if (!n) return [];
+    if (n === 1 || t <= ts[0]) return rows[0].slice();
+    if (t >= ts[n - 1]) return rows[n - 1].slice();
+    let i = 0;
+    while (i < n - 2 && t > ts[i + 1]) i++;
+    const out = [];
+    for (let c = 0; c < cols; c++) out.push(herm(ts[i], ts[i + 1], rows[i][c], rows[i + 1][c], m[c][i], m[c][i + 1], t));
+    return out;
+  };
+}
+
 // Aim from pan (yaw, + turns right) and tilt (pitch, + looks down), in degrees.
 export function forwardOf(yaw, pitch, out = new THREE.Vector3()) {
   const y = yaw * Math.PI / 180, p = pitch * Math.PI / 180;

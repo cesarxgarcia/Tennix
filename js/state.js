@@ -41,6 +41,9 @@ export const DEFAULTS = {
   // The camera is set by shots: each one a framing (position, pan, tilt, roll, lens) at a
   // mark on the ball's flight. null here = built from the starting path below on first load.
   shots: null,
+  // The original line: the shots the camera was built from. Smooth bends it through the
+  // shots you set (set: true) and rebuilds the others from it.
+  base: null,
   racket: { show: true, start: -0.35, end: 0.3, arc: 240, tilt: 20, shoulder: [-1.0, 0.35, 0.15] },
 };
 

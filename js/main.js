@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { COURT, DEFAULTS, LEGACY, clone, merge } from './state.js';
 import { solve, netYForSpeed, R } from './ball.js';
-import { ShotRig, LegacyRig, forwardOf, rightOf, wobble } from './camera.js';
+import { ShotRig, LegacyRig, smoothSeries, forwardOf, rightOf, wobble } from './camera.js';
 import { evalCurve, invertCurve, slopeAt, CurveEditor, SpeedPlot } from './curve.js';
 import { Timeline } from './timeline.js';
 import { buildCourt, buildNet } from './court.js';
@@ -208,7 +208,7 @@ function writeHandle(h) {
   if (d.kind === 'contact') S.ball.contact = [p.x, Math.max(0.05, p.y), p.z];
   else if (d.kind === 'bounce') S.ball.bounce = [p.x, p.z];
   else if (d.kind === 'net') S.ball.netY = Math.max(0.2, p.y);
-  else if (d.kind === 'cam') S.shots[d.idx].p = [p.x, p.y, p.z];
+  else if (d.kind === 'cam') { S.shots[d.idx].p = [p.x, p.y, p.z]; S.shots[d.idx].set = true; }
   else if (d.kind === 'shoulder') S.racket.shoulder = [p.x - S.ball.contact[0], p.y - S.ball.contact[1], p.z - S.ball.contact[2]];
 }
 
@@ -293,7 +293,7 @@ function setAxis(sel, i, v) {
   if (k === 'contact') S.ball.contact[i] = i === 1 ? Math.max(0.05, v) : v;
   else if (k === 'net') S.ball.netY = Math.max(0.2, v);
   else if (k === 'bounce') S.ball.bounce[i === 0 ? 0 : 1] = v;
-  else if (k === 'cam') S.shots[sel.idx].p[i] = v;
+  else if (k === 'cam') { S.shots[sel.idx].p[i] = v; S.shots[sel.idx].set = true; }
   else S.racket.shoulder[i] = v - S.ball.contact[i];
 }
 function nudge(axis, dir, mult = 1) {
@@ -330,7 +330,7 @@ function renderSelbar() {
   const it = el('div', 'items', selbar);
   for (const item of groupItems(U.group)) {
     const on = U.sel && U.sel.kind === item.kind && U.sel.idx === item.idx;
-    const b = el('button', on ? 'on' : '', it, item.label);
+    const b = el('button', (on ? 'on' : '') + (item.kind === 'cam' && !S.shots[item.idx].set ? ' auto' : ''), it, item.label);
     b.addEventListener('click', () => select(on ? null : { kind: item.kind, idx: item.idx }));
   }
   if (!U.sel) { el('div', 'hint', selbar, 'Pick one, or click its dot · Tab steps through'); return; }
@@ -413,6 +413,52 @@ function anchorFor(t) {
 }
 function setAnchor(sh, a) { delete sh.f; delete sh.s; Object.assign(sh, a); }
 
+// Shots (in time order) resolved to their moments, for a ShotRig.
+function keysOf(list) {
+  const out = [];
+  for (const sh of list) {
+    let t = shotTime(sh);
+    if (out.length && t <= out[out.length - 1].t + 1e-3) t = out[out.length - 1].t + 1e-3;
+    out.push({ t, p: sh.p, yaw: sh.yaw || 0, pitch: sh.pitch || 0, roll: sh.roll || 0, fov: sh.fov || 50, ease: sh.ease || 0 });
+  }
+  return out;
+}
+const wrap180 = (a) => ((a + 180) % 360 + 360) % 360 - 180;
+// Smooth: the original line, bent so it passes through every shot you set. Each of your
+// shots says how far it sits from the original line (place, pan, tilt, roll, lens) at its
+// moment; those offsets blend smoothly in time, and fade back to the original line by the
+// End unless you set the End yourself. The other shots are rebuilt on the bent line, at the
+// original line's moments (skipping any within 0.1 s of one of yours).
+function smoothShots() {
+  if (!Array.isArray(S.base) || !S.base.length) S.base = S.shots.filter((s) => !s.set).map((s) => clone(s));
+  if (!S.base.length) return;
+  const base = S.base.slice().sort((a, b) => shotTime(a) - shotTime(b));
+  const B = new ShotRig(); B.rebuild(keysOf(base));
+  const o = { pos: new V3() }, mine = S.shots.filter((s) => s.set);
+  const knots = mine.map((sh) => {
+    const t = shotTime(sh); B.at(t, o);
+    return { t, d: [sh.p[0] - o.pos.x, sh.p[1] - o.pos.y, sh.p[2] - o.pos.z, wrap180(sh.yaw - o.yaw), sh.pitch - o.pitch, (sh.roll || 0) - o.roll, sh.fov - o.fov] };
+  }).sort((a, b) => a.t - b.t);
+  const tEnd = shotTime(base[base.length - 1]);
+  if (!knots.length || knots[knots.length - 1].t < tEnd - 0.05) knots.push({ t: tEnd, d: [0, 0, 0, 0, 0, 0, 0] });
+  const D = smoothSeries(knots.map((k) => k.t), knots.map((k) => k.d));
+  const out = mine.slice();
+  for (const b of base) {
+    const t = shotTime(b);
+    if (mine.some((m) => Math.abs(shotTime(m) - t) < 0.1)) continue;
+    B.at(t, o);
+    const d = D(t), sh = { at: b.at };
+    if (b.f != null) sh.f = b.f;
+    if (b.s != null) sh.s = b.s;
+    Object.assign(sh, { p: [o.pos.x + d[0], o.pos.y + d[1], o.pos.z + d[2]], yaw: r3(o.yaw + d[3]), pitch: r3(clamp(o.pitch + d[4], -89, 90)), roll: r3(o.roll + d[5]), fov: r3(o.fov + d[6]), ease: b.ease || 0 });
+    out.push(sh);
+  }
+  S.shots = out;
+  if (U.sel && U.sel.kind === 'cam') select(null);
+  rebuild(); rebuildCamPanel(); renderSelbar(); commit();
+  setStatus('smoothed through ' + mine.length + ' of your shots');
+}
+
 function solveBall() {
   sol = solve(S.ball);
   const T = S.timing, span = T.ballBounce - T.ballStart;
@@ -423,10 +469,10 @@ function solveBall() {
 function loadSetup(raw) {
   raw = raw || {};
   S = merge(DEFAULTS, raw);
-  if (Array.isArray(S.shots) && S.shots.length) return false;
-  solveBall();
-  S.shots = legacyShots(raw);
-  return true;
+  let conv = false;
+  if (!Array.isArray(S.shots) || !S.shots.length) { solveBall(); S.shots = legacyShots(raw); conv = true; }
+  if (!Array.isArray(S.base) || !S.base.length) { S.base = S.shots.filter((s) => !s.set).map((s) => clone(s)); conv = true; }
+  return conv;
 }
 function legacyShots(raw) {
   const rc = raw.camera || {}, rt = raw.timing || {}, rcv = raw.curves || {};
@@ -465,7 +511,7 @@ function shotAt(t, add) {
   for (let i = 0; i < keys.length; i++) if (Math.abs(keys[i].t - t) < SNAP) return i;
   if (!add) return null;
   const o = rig.at(t, { pos: new V3() });
-  const sh = { ...anchorFor(t), p: o.pos.toArray(), yaw: r3(o.yaw), pitch: r3(o.pitch), roll: r3(o.roll), fov: r3(o.fov), ease: 0 };
+  const sh = { ...anchorFor(t), p: o.pos.toArray(), yaw: r3(o.yaw), pitch: r3(o.pitch), roll: r3(o.roll), fov: r3(o.fov), ease: 0, set: true };
   S.shots.push(sh);
   rebuild();
   return S.shots.indexOf(sh);
@@ -480,6 +526,7 @@ function keyHere() {
 }
 function camMove(kind, amt, dir) {
   const i = keyHere(), sh = S.shots[i];
+  sh.set = true;
   if (kind === 'fwd' || kind === 'side' || kind === 'ray') {
     const d = kind === 'ray' ? dir : kind === 'fwd' ? forwardOf(sh.yaw, sh.pitch) : rightOf(sh.yaw);
     sh.p = sh.p.map((v, k) => v + d.getComponent(k) * amt);
@@ -498,6 +545,9 @@ function renderShotpad() {
   tog.addEventListener('click', () => { U.padOpen = !U.padOpen; renderShotpad(); });
   const where = el('span', 'where', head);
   shotpad._where = where;
+  const sm = el('button', 'smooth', head, 'Smooth');
+  sm.title = 'Rebuild the other shots from the original line, bent to pass through the shots you set';
+  sm.addEventListener('click', smoothShots);
   if (!U.padOpen) return;
   const steps = el('div', 'padsteps', shotpad);
   const ds = el('select', null, steps);
@@ -634,17 +684,12 @@ function setFrame(t) {
 // ---------- rebuild after any change ----------
 function rebuild() {
   solveBall();
-  if (!Array.isArray(S.shots) || !S.shots.length) S.shots = legacyShots({});
+  if (!Array.isArray(S.shots) || !S.shots.length) { S.shots = legacyShots({}); S.base = S.shots.map((s) => clone(s)); }
   const before = S.shots.slice(), selObj = U.sel && U.sel.kind === 'cam' ? S.shots[U.sel.idx] : null;
   S.shots.sort((a, b) => shotTime(a) - shotTime(b));
   const reordered = S.shots.some((sh, i) => sh !== before[i]);
   if (selObj && S.shots.includes(selObj)) U.sel.idx = S.shots.indexOf(selObj);
-  keys = [];
-  for (const sh of S.shots) {
-    let t = shotTime(sh);
-    if (keys.length && t <= keys[keys.length - 1].t + 1e-3) t = keys[keys.length - 1].t + 1e-3;
-    keys.push({ t, p: sh.p, yaw: sh.yaw || 0, pitch: sh.pitch || 0, roll: sh.roll || 0, fov: sh.fov || 50, ease: sh.ease || 0 });
-  }
+  keys = keysOf(S.shots);
   rig.rebuild(keys);
   syncCamHandles();
   M.camNet = rig.netT();
@@ -749,10 +794,11 @@ function rebuildCamPanel() {
   el('span', 'lab', row, 'Shots');
   const sel = U.sel && U.sel.kind === 'cam' ? U.sel.idx : null;
   S.shots.forEach((sh, i) => {
-    const b = P.btn(row, shotLabel(sh), () => select({ kind: 'cam', idx: i }), 'pt');
+    const b = P.btn(row, shotLabel(sh), () => select({ kind: 'cam', idx: i }), 'pt' + (sh.set ? '' : ' auto'));
     if (i === sel) b.classList.add('on');
   });
   const acts = el('div', 'btns', camPanelWrap);
+  P.btn(acts, 'Smooth', smoothShots);
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => {
     if (sel == null || S.shots.length <= 1) return;
@@ -762,10 +808,10 @@ function rebuildCamPanel() {
     const sh = S.shots.find((x) => x.at === 'end') || S.shots[S.shots.length - 1];
     const zc = -COURT.half / 2, half = COURT.half / 2 * (1 + U.margin);
     sh.p = [0, half / Math.tan(rad(sh.fov / 2)), zc];
-    sh.yaw = 0; sh.pitch = 90; sh.roll = 0;
+    sh.yaw = 0; sh.pitch = 90; sh.roll = 0; sh.set = true;
     rebuild(); commit();
   });
-  P.note(camPanelWrap, 'Birdseye end: the End shot (or the last one) straight above the far half, the net on the bottom edge.');
+  P.note(camPanelWrap, 'Smooth: rebuilds the dashed shots from the original line, bent to pass through the shots you set (solid). Birdseye end: the End shot (or the last one) straight above the far half, the net on the bottom edge.');
   if (sel != null && S.shots[sel]) {
     const sh = S.shots[sel];
     const box = el('div', 'sub', camPanelWrap);
@@ -780,18 +826,20 @@ function rebuildCamPanel() {
       else if (k === 'before') setAnchor(sh, { at: k, s: r3(Math.max(0.05, T.ballStart - t)) });
       else if (k === 'after') setAnchor(sh, { at: k, s: r3(Math.max(0.05, t - T.ballBounce)) });
       else setAnchor(sh, { at: k });
+      sh.set = true;
       rebuild(); rebuildCamPanel(); renderSelbar(); syncShot(); commit();
     });
-    if (sh.at === 'flight') P.num(box, 'Flight', { get: () => sh.f * 100, set: (v) => (sh.f = v / 100), unit: '%', min: 0, max: 100, step: 0.5, digits: 1 });
-    if (sh.at === 'before') P.num(box, 'Before contact', { get: () => sh.s, set: (v) => (sh.s = v), unit: 's', min: 0.01, step: 0.01 });
-    if (sh.at === 'after') P.num(box, 'After bounce', { get: () => sh.s, set: (v) => (sh.s = v), unit: 's', min: 0.01, step: 0.01 });
+    if (sh.at === 'flight') P.num(box, 'Flight', { get: () => sh.f * 100, set: (v) => { sh.f = v / 100; sh.set = true; }, unit: '%', min: 0, max: 100, step: 0.5, digits: 1 });
+    if (sh.at === 'before') P.num(box, 'Before contact', { get: () => sh.s, set: (v) => { sh.s = v; sh.set = true; }, unit: 's', min: 0.01, step: 0.01 });
+    if (sh.at === 'after') P.num(box, 'After bounce', { get: () => sh.s, set: (v) => { sh.s = v; sh.set = true; }, unit: 's', min: 0.01, step: 0.01 });
     P.readout(box, 'Moment', () => f2(shotTime(sh)) + ' s');
-    ['x', 'y', 'z'].forEach((a, k) => P.num(box, a, { get: () => sh.p[k], set: (v) => (sh.p[k] = v), unit: 'm' }));
-    P.num(box, 'Pan', { get: () => sh.yaw, set: (v) => (sh.yaw = v), unit: '°', step: 0.1, digits: 1 });
-    P.num(box, 'Tilt', { get: () => sh.pitch, set: (v) => (sh.pitch = v), unit: '°', min: -89, max: 90, step: 0.1, digits: 1 });
-    P.num(box, 'Roll', { get: () => sh.roll || 0, set: (v) => (sh.roll = v), unit: '°', step: 0.1, digits: 1 });
-    P.num(box, 'Lens (fov)', { get: () => sh.fov, set: (v) => (sh.fov = v), unit: '°', min: 5, max: 120, step: 0.5, digits: 1 });
-    P.num(box, 'Ease', { get: () => sh.ease || 0, set: (v) => (sh.ease = v), min: 0, max: 1, step: 0.05 });
+    P.check(box, 'Set by you (Smooth keeps it)', { get: () => !!sh.set, set: (v) => { if (v) sh.set = true; else delete sh.set; rebuildCamPanel(); renderSelbar(); } });
+    ['x', 'y', 'z'].forEach((a, k) => P.num(box, a, { get: () => sh.p[k], set: (v) => { sh.p[k] = v; sh.set = true; }, unit: 'm' }));
+    P.num(box, 'Pan', { get: () => sh.yaw, set: (v) => { sh.yaw = v; sh.set = true; }, unit: '°', step: 0.1, digits: 1 });
+    P.num(box, 'Tilt', { get: () => sh.pitch, set: (v) => { sh.pitch = v; sh.set = true; }, unit: '°', min: -89, max: 90, step: 0.1, digits: 1 });
+    P.num(box, 'Roll', { get: () => sh.roll || 0, set: (v) => { sh.roll = v; sh.set = true; }, unit: '°', step: 0.1, digits: 1 });
+    P.num(box, 'Lens (fov)', { get: () => sh.fov, set: (v) => { sh.fov = v; sh.set = true; }, unit: '°', min: 5, max: 120, step: 0.5, digits: 1 });
+    P.num(box, 'Ease', { get: () => sh.ease || 0, set: (v) => { sh.ease = v; sh.set = true; }, min: 0, max: 1, step: 0.05 });
     P.note(box, 'Pan + turns right, Tilt + looks down. Ease 0 flows through this shot, 1 comes to rest on it.');
   }
   P.refresh();
@@ -812,12 +860,12 @@ const timeline = new Timeline($('#tl'), {
       { label: 'Ball', a: T.ballStart, b: T.ballBounce, color: HEX.ball, setA: (v) => { T.ballStart = Math.min(v, T.ballBounce - 0.05); rebuild(); }, setB: (v) => { T.ballBounce = Math.max(v, T.ballStart + 0.05); rebuild(); } },
       {
         label: 'Camera', a: keys[0].t, b: keys[keys.length - 1].t, color: HEX.cam,
-        keys: keys.map((k, i) => ({ t: k.t, on: !!(U.sel && U.sel.kind === 'cam' && U.sel.idx === i) })),
+        keys: keys.map((k, i) => ({ t: k.t, on: !!(U.sel && U.sel.kind === 'cam' && U.sel.idx === i), auto: !S.shots[i].set })),
         pickKey: (j) => { holdPlayhead = true; select({ kind: 'cam', idx: j }); holdPlayhead = false; },
         setKey: (j, t) => { // drag a shot along the flight; it keeps its framing
           const [a, b] = range(), n = keys.length;
           t = clamp(t, j ? keys[j - 1].t + 0.01 : a, j < n - 1 ? keys[j + 1].t - 0.01 : b);
-          setAnchor(S.shots[j], anchorFor(t));
+          setAnchor(S.shots[j], anchorFor(t)); S.shots[j].set = true;
           rebuild(); U.t = keys[j].t; rebuildCamPanel(); renderSelbar();
         },
       },
