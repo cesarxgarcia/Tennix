@@ -503,7 +503,6 @@ function renderShotpad() {
   for (const [v, l] of [[0.01, '1 cm'], [0.05, '5 cm'], [0.1, '10 cm'], [0.5, '50 cm'], [1, '1 m']]) { const o = el('option', null, ds, l); o.value = v; if (Math.abs(v - U.nudge) < 1e-9) o.selected = true; }
   ds.addEventListener('change', () => { U.nudge = parseFloat(ds.value); renderSelbar(); });
   ds.title = 'Step for Move and Slide';
-  wheel(steps, 'fwd', false, 'Roll or drag: camera in and out');
   const as = el('select', null, steps);
   for (const v of [0.1, 0.5, 1, 2, 5]) { const o = el('option', null, as, v + '°'); o.value = v; if (Math.abs(v - U.angStep) < 1e-9) o.selected = true; }
   as.addEventListener('change', () => { U.angStep = parseFloat(as.value); });
