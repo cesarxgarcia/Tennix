@@ -83,6 +83,7 @@ const dirOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, -300, 600);
 let dirCam = dirPersp;
 const shotCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.03, 500);
 const orbit = new OrbitControls(dirCam, dirCanvas);
+orbit.zoomToCursor = true; // the wheel zooms on the pointer
 // View presets, each framed to the court for the Director view's current size.
 // Top and Side are orthographic (flat); Persp and Back are perspective.
 let orthoHalf = 15;
@@ -477,10 +478,10 @@ function keyHere() {
   if (added) U.t = keys[i].t; // ...except onto a new shot that took a mark a hair away
   return i;
 }
-function camMove(kind, amt) {
+function camMove(kind, amt, dir) {
   const i = keyHere(), sh = S.shots[i];
-  if (kind === 'fwd' || kind === 'side') {
-    const d = kind === 'fwd' ? forwardOf(sh.yaw, sh.pitch) : rightOf(sh.yaw);
+  if (kind === 'fwd' || kind === 'side' || kind === 'ray') {
+    const d = kind === 'ray' ? dir : kind === 'fwd' ? forwardOf(sh.yaw, sh.pitch) : rightOf(sh.yaw);
     sh.p = sh.p.map((v, k) => v + d.getComponent(k) * amt);
   } else if (kind === 'tilt') sh.pitch = clamp(sh.pitch + amt, -89, 90);
   else if (kind === 'pan') sh.yaw += amt;
@@ -521,7 +522,7 @@ function renderShotpad() {
   row('Slide', 'left', 'right', 'side', false);
   row('Tilt', 'up', 'down', 'tilt', true);
   row('Pan', 'left', 'right', 'pan', true);
-  el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to move closer · Shift-drag to slide');
+  el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to zoom toward the pointer · Shift-drag to slide');
 }
 // A scroll wheel for one control: roll it, or drag it sideways. Rolling up or dragging right
 // goes toward the control's right-hand button (closer, right, down, right).
@@ -566,7 +567,12 @@ function refreshShotpad() {
   shotCanvas.addEventListener('pointercancel', end);
   shotCanvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    camMove('fwd', -e.deltaY * 0.01);
+    // move the camera along the ray under the pointer: what's under it stays under it
+    const r = shotCanvas.getBoundingClientRect();
+    camAt(U.t, false);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), shotCam);
+    camMove('ray', -e.deltaY * 0.01, ray.ray.direction);
     clearTimeout(wheelTimer); wheelTimer = setTimeout(commit, 300);
   }, { passive: false });
 }
