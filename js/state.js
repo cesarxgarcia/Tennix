@@ -45,11 +45,11 @@ export const DEFAULTS = {
     lag: 0.08,               // seconds the look trails the ball
     shake: { amp: 0, rot: 0, freq: 1.5 },
     points: [
-      { p: [1.9, 1.7, 12.9], follow: 1, fov: 50, roll: 0 },
-      { p: [1.0, 2.2, 7.0], follow: 1, fov: 50, roll: 0 },
-      { p: [0.3, 4.2, 1.0], follow: 1, fov: 48, roll: 0 },
-      { p: [0.0, 10.5, -3.5], follow: 0.5, fov: 44, roll: 0 },
-      { p: [0.0, 17.0, -5.9425], follow: 0, fov: 40, roll: 0 },
+      { p: [1.9, 1.7, 12.9], follow: 1, fov: 50, roll: 0, tilt: 0, pan: 0 },
+      { p: [1.0, 2.2, 7.0], follow: 1, fov: 50, roll: 0, tilt: 0, pan: 0 },
+      { p: [0.3, 4.2, 1.0], follow: 1, fov: 48, roll: 0, tilt: 0, pan: 0 },
+      { p: [0.0, 10.5, -3.5], follow: 0.5, fov: 44, roll: 0, tilt: 0, pan: 0 },
+      { p: [0.0, 17.0, -5.9425], follow: 0, fov: 40, roll: 0, tilt: 0, pan: 0 },
     ],
   },
   racket: { show: true, start: -0.35, end: 0.3, arc: 240, tilt: 20, shoulder: [-1.0, 0.35, 0.15] },

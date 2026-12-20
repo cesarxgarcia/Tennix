@@ -76,3 +76,16 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .selbar .hint { color: var(--dim); font-size: 11px; background: #0d0f12aa; padding: 1px 4px; border-radius: 3px; }
 .selbar .selrow { display: flex; gap: 10px; align-items: center; }
 .selbar .sync { display: flex; gap: 5px; align-items: center; color: #b3b9c2; font-size: 11px; background: #0d0f12aa; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+
+.shotpad { position: absolute; top: 40px; left: 8px; display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; background: #121418e6; border: 1px solid #2a2f37; border-radius: 6px; z-index: 2; }
+.shotpad .where { font-family: var(--mono); font-size: 11px; color: #fff; }
+.shotpad .padsteps { display: flex; gap: 4px; margin: 2px 0 3px; }
+.shotpad select { padding: 1px 4px; font-size: 11px; }
+.shotpad .padrow { display: grid; grid-template-columns: 38px 56px 56px; gap: 3px; align-items: center; }
+.shotpad .axl { color: #b3b9c2; font-size: 11px; }
+.shotpad .nb { padding: 1px 0; font-size: 11px; }
+.shotpad .hint { color: var(--dim); font-size: 10px; max-width: 160px; margin-top: 2px; }
+#shotCanvas { cursor: grab; }
+.shotpad .padhead { display: flex; gap: 6px; align-items: center; }
+.shotpad .tog { padding: 0 5px; font-size: 10px; line-height: 16px; }
+.shotpad.closed { padding: 3px 6px; }

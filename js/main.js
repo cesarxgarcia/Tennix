@@ -373,6 +373,113 @@ function cycleItem(dir) {
   select({ kind: list[j].kind, idx: list[j].idx });
 }
 
+// ---------- shot camera controls: edit the camera at the playhead's moment ----------
+if (!U.angStep) U.angStep = 1;
+// The camera point that sits at time t. If none does, one is added there (a key), on the
+// path, with the in-between follow, lens, roll, tilt and pan, so the shot doesn't jump.
+function camPointAt(t, add) {
+  const T = S.timing, pts = S.camera.points, n = pts.length;
+  const uc = (t - T.camStart) / Math.max(1e-3, T.camEnd - T.camStart);
+  if (uc <= 0) return 0;
+  if (uc >= 1) return n - 1;
+  for (let i = 0; i < n; i++) if (Math.abs(momentOf({ kind: 'cam', idx: i }) - t) < 0.02) return i;
+  if (!add) return null;
+  const u = clamp01(evalCurve(S.curves.cam, uc));
+  const o = rig.at(u, { pos: new V3() });
+  const seg = Math.min(n - 2, Math.floor(rig.curve.getUtoTmapping(u) * (n - 1)));
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  pts.splice(seg + 1, 0, { p: o.pos.toArray().map(r3), follow: r3(o.follow), fov: r3(o.fov), roll: r3(o.roll), tilt: r3(o.tilt), pan: r3(o.pan) });
+  rebuild();
+  return seg + 1;
+}
+function keyHere() {
+  const n0 = S.camera.points.length, i = camPointAt(U.t, true), added = S.camera.points.length > n0;
+  if (!(U.sel && U.sel.kind === 'cam' && U.sel.idx === i)) {
+    const sync = U.syncShot; U.syncShot = false; // editing never moves the playhead...
+    select({ kind: 'cam', idx: i });
+    U.syncShot = sync;
+  }
+  if (added) U.t = momentOf({ kind: 'cam', idx: i }); // ...except onto a new key, a hair away
+  return i;
+}
+// Camera axes at the current frame, without shake.
+function camAxes() {
+  camAt(U.t, false);
+  const f = new V3(); shotCam.getWorldDirection(f);
+  const r = new V3().crossVectors(f, new V3(0, 1, 0));
+  if (r.lengthSq() < 1e-6) r.set(1, 0, 0).applyQuaternion(shotCam.quaternion); // looking straight down
+  r.y = 0; r.normalize();
+  return { f, r };
+}
+function camMove(kind, amt) {
+  const i = keyHere(), pt = S.camera.points[i];
+  if (kind === 'fwd' || kind === 'side') {
+    const { f, r } = camAxes(), d = kind === 'fwd' ? f : r;
+    pt.p = pt.p.map((v, k) => v + d.getComponent(k) * amt);
+  } else if (kind === 'tilt') pt.tilt = (pt.tilt || 0) + amt;
+  else if (kind === 'pan') pt.pan = (pt.pan || 0) + amt;
+  rebuild();
+}
+const shotpad = $('#shotpad');
+function renderShotpad() {
+  shotpad.innerHTML = '';
+  if (U.padOpen === undefined) U.padOpen = true;
+  shotpad.classList.toggle('closed', !U.padOpen);
+  const head = el('div', 'padhead', shotpad);
+  const tog = el('button', 'tog', head, U.padOpen ? '▾' : '▸');
+  tog.title = U.padOpen ? 'Fold the camera controls' : 'Open the camera controls';
+  tog.addEventListener('click', () => { U.padOpen = !U.padOpen; renderShotpad(); });
+  const where = el('span', 'where', head);
+  shotpad._where = where;
+  if (!U.padOpen) return;
+  const steps = el('div', 'padsteps', shotpad);
+  const ds = el('select', null, steps);
+  for (const [v, l] of [[0.01, '1 cm'], [0.05, '5 cm'], [0.1, '10 cm'], [0.5, '50 cm'], [1, '1 m']]) { const o = el('option', null, ds, l); o.value = v; if (Math.abs(v - U.nudge) < 1e-9) o.selected = true; }
+  ds.addEventListener('change', () => { U.nudge = parseFloat(ds.value); renderSelbar(); });
+  const as = el('select', null, steps);
+  for (const v of [0.1, 0.5, 1, 2, 5]) { const o = el('option', null, as, v + '°'); o.value = v; if (Math.abs(v - U.angStep) < 1e-9) o.selected = true; }
+  as.addEventListener('change', () => { U.angStep = parseFloat(as.value); });
+  const row = (label, a, b, kind, sign, ang) => {
+    const r = el('div', 'padrow', shotpad);
+    el('span', 'axl', r, label);
+    for (const [txt, dir] of [[a, -1], [b, 1]]) {
+      el('button', 'nb', r, txt).addEventListener('click', (e) => {
+        camMove(kind, dir * sign * (ang ? U.angStep : U.nudge) * (e.shiftKey ? 0.1 : 1)); commit();
+      });
+    }
+  };
+  row('Move', 'back', 'closer', 'fwd', 1, false);
+  row('Slide', 'left', 'right', 'side', 1, false);
+  row('Tilt', 'up', 'down', 'tilt', 1, true);
+  row('Pan', 'left', 'right', 'pan', 1, true);
+  el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to move closer · Shift-drag to slide');
+}
+function refreshShotpad() {
+  if (!shotpad._where) return;
+  const i = camPointAt(U.t, false);
+  shotpad._where.textContent = 'Camera at ' + U.t.toFixed(2) + ' s · ' + (i == null ? 'first change adds a point here' : 'edits P' + (i + 1));
+}
+{ // mouse on the shot view
+  let drag = null, wheelTimer = null;
+  shotCanvas.addEventListener('pointerdown', (e) => { shotCanvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false }; });
+  shotCanvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!dx && !dy) return;
+    drag.x = e.clientX; drag.y = e.clientY; drag.moved = true;
+    if (e.shiftKey) camMove('side', dx * 0.01);
+    else { camMove('pan', dx * 0.08); camMove('tilt', dy * 0.08); }
+  });
+  const end = () => { if (drag && drag.moved) commit(); drag = null; };
+  shotCanvas.addEventListener('pointerup', end);
+  shotCanvas.addEventListener('pointercancel', end);
+  shotCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camMove('fwd', -e.deltaY * 0.01);
+    clearTimeout(wheelTimer); wheelTimer = setTimeout(commit, 300);
+  }, { passive: false });
+}
+
 // ---------- evaluation ----------
 const tmpA = new V3(), tmpB = new V3();
 function ballAt(t, out) {
@@ -383,7 +490,7 @@ function ballAt(t, out) {
   else tau = sol.tLand + (t - T.ballBounce) * slopeAt(S.curves.ball, 1) * sol.tLand / span;
   return sol.posAt(Math.min(tau, sol.tEnd), out);
 }
-const camOut = { pos: new V3(), follow: 0, fov: 50, roll: 0 };
+const camOut = { pos: new V3(), follow: 0, fov: 50, roll: 0, tilt: 0, pan: 0 };
 const look = new V3();
 function camAt(t, withShake = true) {
   const T = S.timing;
@@ -398,6 +505,8 @@ function camAt(t, withShake = true) {
   const pitch = Math.max(0, Math.asin(clamp(-fwd.y, -1, 1)));
   shotCam.up.set(0, Math.cos(pitch), -Math.sin(pitch));
   shotCam.lookAt(look);
+  if (camOut.pan) shotCam.rotateOnWorldAxis(new V3(0, 1, 0), rad(-camOut.pan));
+  if (camOut.tilt) shotCam.rotateX(rad(-camOut.tilt));
   const rr = withShake ? sh.rot : 0;
   shotCam.rotateZ(rad(camOut.roll + rr * wobble(ph, 4)));
   if (rr) { shotCam.rotateX(rad(rr * 0.6 * wobble(ph, 5))); shotCam.rotateY(rad(rr * 0.6 * wobble(ph, 6))); }
@@ -431,6 +540,7 @@ function setFrame(t) {
   racket.update(S, t, sol);
   updateFrustum();
   $('#hudT').textContent = (t >= 0 ? ' ' : '') + t.toFixed(2) + ' s';
+  refreshShotpad();
 }
 
 // ---------- rebuild after any change ----------
@@ -577,6 +687,8 @@ function rebuildCamPanel() {
     P.num(box, 'Follow ball', { get: () => pt().follow, set: (v) => (pt().follow = v), min: 0, max: 1, step: 0.01 });
     P.num(box, 'Lens (fov)', { get: () => pt().fov, set: (v) => (pt().fov = v), unit: '°', min: 5, max: 120, step: 0.5, digits: 1 });
     P.num(box, 'Roll', { get: () => pt().roll, set: (v) => (pt().roll = v), unit: '°', step: 0.1, digits: 1 });
+    P.num(box, 'Tilt', { get: () => pt().tilt || 0, set: (v) => (pt().tilt = v), unit: '°', step: 0.1, digits: 1 });
+    P.num(box, 'Pan', { get: () => pt().pan || 0, set: (v) => (pt().pan = v), unit: '°', step: 0.1, digits: 1 });
   }
   P.refresh();
 }
@@ -718,6 +830,7 @@ function tick(now) {
   }
   committed = JSON.stringify(S);
   rebuild();
+  renderShotpad();
   select(U.sel);
   markView();
   updateTransport();

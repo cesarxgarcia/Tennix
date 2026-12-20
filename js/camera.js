@@ -19,6 +19,8 @@ export class CamRig {
     out.follow = A.follow + (B.follow - A.follow) * s;
     out.fov = A.fov + (B.fov - A.fov) * s;
     out.roll = A.roll + (B.roll - A.roll) * s;
+    out.tilt = (A.tilt || 0) + ((B.tilt || 0) - (A.tilt || 0)) * s; // + looks further down
+    out.pan = (A.pan || 0) + ((B.pan || 0) - (A.pan || 0)) * s;     // + turns right
     return out;
   }
   // fraction of path length where the camera crosses the net plane (z = 0)
