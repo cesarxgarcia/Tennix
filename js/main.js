@@ -50,7 +50,7 @@ function commit() {
   redo = []; committed = s; scheduleSave();
   if (window.__logReady) renderLog();
 }
-function restore(s) { loadSetup(JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); if (window.__logReady) { renderLog(); markTrack(); } }
+function restore(s) { loadSetup(JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); markTrack(); if (window.__logReady) renderLog(); }
 function doUndo() { if (!undo.length) return; redo.push(committed); restore(undo.pop()); }
 function doRedo() { if (!redo.length) return; undo.push(committed); restore(redo.pop()); }
 
