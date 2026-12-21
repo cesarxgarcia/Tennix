@@ -879,8 +879,45 @@ function aimAtBall(t, o) {
   o.yaw += (yaw - o.yaw) * w;
   o.pitch += (pitch - o.pitch) * w;
 }
+// ---------- follow ----------
+const fTmp = new V3(), fTmp2 = new V3(), rigTmp = { pos: new V3() };
+function followDir() { // the flight's direction on the ground, and the right of it
+  const c = S.ball.contact, b = S.ball.bounce, dx = b[0] - c[0], dz = b[1] - c[2], L = Math.hypot(dx, dz) || 1;
+  return { x: dx / L, z: dz / L, rx: -dz / L, rz: dx / L };
+}
+function followAt(t, out) { // the ball plus the delta
+  const F = S.camera.follow, d = followDir();
+  ballAt(t, out);
+  out.x += -d.x * F.back + d.rx * F.side; out.y += F.up; out.z += -d.z * F.back + d.rz * F.side;
+  return out;
+}
+function followTimes() {
+  const F = S.camera.follow, t0 = S.timing.ballStart, tE = keys.length ? keys[keys.length - 1].t : S.timing.duration;
+  const tc = t0 + Math.max(0.01, F.catch);
+  const tR = clamp(F.release == null ? M.ballNet : F.release, tc + 0.01, tE - 0.05);
+  return { t0, tc, tR, tE };
+}
+// where the camera is at t: the shots' line, or, with Follow on, the follow then the pull
+function camPos(t, out) {
+  const F = S.camera.follow;
+  rig.at(t, rigTmp);
+  if (!F || !F.on || !keys.length || !sol || !sol.ok) return out.copy(rigTmp.pos);
+  const { t0, tc, tR, tE } = followTimes();
+  if (t <= t0) return out.copy(rigTmp.pos);
+  if (t < tc) { const u = (t - t0) / (tc - t0), w = u * u * (3 - 2 * u); return out.copy(rigTmp.pos).lerp(followAt(t, fTmp), w); }
+  if (t <= tR) return followAt(t, out);
+  if (t >= tE) return out.fromArray(S.shots[S.shots.length - 1].p);
+  // pulled: from the follow (keeping its speed) into the End shot, coming to rest there
+  const h = 0.01, P0 = followAt(tR, fTmp), V0 = followAt(tR + h, fTmp2).sub(followAt(tR - h, out)).multiplyScalar(1 / (2 * h));
+  const P1 = S.shots[S.shots.length - 1].p, D = tE - tR, s = (t - tR) / D, s2 = s * s, s3 = s2 * s;
+  const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2;
+  return out.set(h00 * P0.x + h10 * D * V0.x + h01 * P1[0], h00 * P0.y + h10 * D * V0.y + h01 * P1[1], h00 * P0.z + h10 * D * V0.z + h01 * P1[2]);
+}
+const spA = new V3(), spB = new V3();
+function camSpeed(t) { const h = 0.005; return camPos(t + h, spA).distanceTo(camPos(t - h, spB)) / (2 * h); }
 function camAt(t, withShake = true) {
   rig.at(t, camOut);
+  camPos(t, camOut.pos);
   aimAtBall(t, camOut);
   shotCam.position.copy(camOut.pos);
   const sh = S.camera.shake, ph = t * sh.freq * Math.PI * 2;
@@ -936,12 +973,13 @@ function rebuild() {
   rig.rebuild(keys);
   syncCamHandles();
   M.camNet = rig.netT();
+  if (S.camera.follow && S.camera.follow.on) { let prev = null; M.camNet = null; const [ra, rb] = range(); for (let k = 0; k <= 800; k++) { const t = ra + (rb - ra) * k / 800, z = camPos(t, spA).z; if (prev && prev.z > 0 && z <= 0) { M.camNet = prev.t + (t - prev.t) * prev.z / (prev.z - z); break; } prev = { t, z }; } }
 
   traj.geometry.dispose();
   traj.geometry = new THREE.BufferGeometry();
   if (sol.ok) { const pts = [], a = S.timing.ballStart, b2 = S.timing.duration; for (let k = 0; k <= 240; k++) pts.push(ballAt(a + (b2 - a) * k / 240, new V3())); traj.geometry.setFromPoints(pts); }
   camPath.geometry.dispose();
-  camPath.geometry = new THREE.BufferGeometry().setFromPoints(rig.curve ? rig.curve.getSpacedPoints(300) : rig.pts);
+  { const [ra, rb] = range(), pts = []; for (let k = 0; k <= 400; k++) pts.push(camPos(ra + (rb - ra) * k / 400, new V3())); camPath.geometry = new THREE.BufferGeometry().setFromPoints(pts); }
   const tick = [];
   for (const k of keys) { const f = forwardOf(k.yaw, k.pitch).multiplyScalar(1.4); tick.push(...k.p, k.p[0] + f.x, k.p[1] + f.y, k.p[2] + f.z); }
   aimTicks.geometry.dispose();
@@ -1053,6 +1091,15 @@ function rebuildCamPanel() {
   });
   const acts = el('div', 'btns', camPanelWrap);
   P.btn(acts, 'Smooth', smoothLine);
+  { const F = S.camera.follow, fb = el('div', 'sub', camPanelWrap);
+    el('h4', null, fb, 'Follow the ball');
+    P.check(fb, 'On: from contact, ride behind the ball, then get pulled into End', { get: () => F.on, set: (v) => { F.on = !!v; rebuild(); } });
+    P.num(fb, 'Behind', { get: () => F.back, set: (v) => { F.back = v; rebuild(); }, unit: 'm', step: 0.1 });
+    P.num(fb, 'Above', { get: () => F.up, set: (v) => { F.up = v; rebuild(); }, unit: 'm', step: 0.1 });
+    P.num(fb, 'Right', { get: () => F.side, set: (v) => { F.side = v; rebuild(); }, unit: 'm', step: 0.1 });
+    P.num(fb, 'Reach it in', { get: () => F.catch, set: (v) => { F.catch = Math.max(0.01, v); rebuild(); }, unit: 's', min: 0.01, step: 0.05 });
+    P.num(fb, 'Pulled at', { get: () => followTimes().tR, set: (v) => { F.release = v; rebuild(); }, unit: 's', step: 0.05 });
+    P.note(fb, 'While it follows, the shots between Start and End are not used; End is where the pull lands. Pulled at starts as the ball crosses the net until you set it.'); }
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => deleteShot());
   P.btn(acts, 'Birdseye end', () => {
@@ -1108,7 +1155,7 @@ const curveBall = new CurveEditor($('#cvBall'), {
 });
 const curveCam = new SpeedPlot($('#cvCam'), {
   title: 'Camera speed, from your shots (m/s)', get color() { return C.cam; },
-  range, speed: (t) => rig.speed(t), keys: () => keys.map((k) => k.t), playT: () => U.t,
+  range, speed: (t) => camSpeed(t), keys: () => keys.map((k) => k.t), playT: () => U.t,
   guides: () => [{ t: M.ballNet, label: 'ball over net', color: HEX.ball }, { t: S.timing.ballBounce, label: 'bounce', color: HEX.ball }],
 });
 
@@ -1150,8 +1197,8 @@ const LOG = {
   },
   cam: {
     title: 'Camera lines', word: 'Camera line',
-    take: () => ({ shots: clone(S.shots), base: clone(S.base) }),
-    put: (e) => { S.shots = clone(e.shots); S.base = clone(e.base); },
+    take: () => ({ shots: clone(S.shots), base: clone(S.base), track: S.camera.track, follow: clone(S.camera.follow) }),
+    put: (e) => { S.shots = clone(e.shots); S.base = clone(e.base); if (e.track) S.camera.track = e.track; S.camera.follow = e.follow ? clone(e.follow) : { ...S.camera.follow, on: false }; markTrack(); },
   },
 };
 const sameLine = (k, e) => { const a = LOG[k].take(); return Object.keys(a).every((f) => JSON.stringify(a[f]) === JSON.stringify(e[f])); };

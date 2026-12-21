@@ -44,7 +44,15 @@
       "rot": 0,
       "freq": 1.5
     },
-    "track": "landing"
+    "track": "ball",
+    "follow": {
+      "on": true,
+      "back": 2.5,
+      "up": 0.6,
+      "side": 0,
+      "catch": 0.35,
+      "release": null
+    }
   },
   "shots": [
     {
@@ -95,7 +103,7 @@
       "f": 0.714,
       "p": [
         -0.24447743802227573,
-        1.1999994728562071,
+        1.9335657979482206,
         -1.4094814803207758
       ],
       "yaw": -14.971,
@@ -238,7 +246,177 @@
     ],
     "cam": [
       {
-        "name": "Before loading “Your line before Move 4 (as it was on screen)”",
+        "name": "Move 5: same start, beelines onto the ball at contact, rides behind it, pulled after the net",
+        "at": "2026-12-21T20:07:18+00:00",
+        "shots": [
+          {
+            "at": "before",
+            "s": 0.5,
+            "p": [
+              1.9,
+              1.15,
+              13.9
+            ],
+            "yaw": 3.366,
+            "pitch": 0,
+            "roll": 2.31,
+            "fov": 50,
+            "ease": 0
+          },
+          {
+            "at": "flight",
+            "f": 0.159,
+            "p": [
+              3.874139189557167,
+              1.0701139220137619,
+              10.240864510089287
+            ],
+            "yaw": -50.272,
+            "pitch": -4.221,
+            "roll": 1.2,
+            "fov": 50,
+            "ease": 0,
+            "set": true
+          },
+          {
+            "at": "net",
+            "p": [
+              1.8052684786435154,
+              1.6817528053609405,
+              4.196679791079514
+            ],
+            "yaw": -8.856843750000005,
+            "pitch": 2.7350468750000014,
+            "roll": 0.137,
+            "fov": 50,
+            "ease": 0,
+            "set": true
+          },
+          {
+            "at": "flight",
+            "f": 0.714,
+            "p": [
+              -0.24447743802227573,
+              1.9335657979482206,
+              -1.4094814803207758
+            ],
+            "yaw": -14.971,
+            "pitch": 2.308,
+            "roll": 0,
+            "fov": 50,
+            "ease": 0,
+            "set": true
+          },
+          {
+            "at": "end",
+            "p": [
+              0,
+              16,
+              -8
+            ],
+            "yaw": 0,
+            "pitch": 90,
+            "roll": 0,
+            "fov": 32,
+            "ease": 1,
+            "set": true
+          }
+        ],
+        "base": [
+          {
+            "at": "before",
+            "s": 0.5,
+            "p": [
+              1.9,
+              1.15,
+              13.9
+            ],
+            "yaw": 3.366,
+            "pitch": 0,
+            "roll": 2.31,
+            "fov": 50,
+            "ease": 0
+          },
+          {
+            "at": "start",
+            "p": [
+              3.55,
+              1,
+              10.6
+            ],
+            "yaw": -10.19,
+            "pitch": 2.054,
+            "roll": 2.31,
+            "fov": 50,
+            "ease": 0
+          },
+          {
+            "at": "flight",
+            "f": 0.159,
+            "p": [
+              4.8,
+              1.05,
+              7.6
+            ],
+            "yaw": -50.272,
+            "pitch": -4.221,
+            "roll": 1.2,
+            "fov": 50,
+            "ease": 0
+          },
+          {
+            "at": "net",
+            "p": [
+              1.1782263485489508,
+              1.1174862939742443,
+              4.353175530845153
+            ],
+            "yaw": -8.856843750000005,
+            "pitch": 2.7350468750000014,
+            "roll": 0.137,
+            "fov": 50,
+            "ease": 0
+          },
+          {
+            "at": "flight",
+            "f": 0.714,
+            "p": [
+              -0.6,
+              1.2,
+              -2
+            ],
+            "yaw": -14.971,
+            "pitch": 2.308,
+            "roll": 0,
+            "fov": 50,
+            "ease": 0
+          },
+          {
+            "at": "end",
+            "p": [
+              0,
+              16,
+              -8
+            ],
+            "yaw": 0,
+            "pitch": 90,
+            "roll": 0,
+            "fov": 32,
+            "ease": 1
+          }
+        ],
+        "track": "ball",
+        "follow": {
+          "on": true,
+          "back": 2.5,
+          "up": 0.6,
+          "side": 0,
+          "catch": 0.35,
+          "release": null
+        }
+      },
+      {
+        "name": "Before loading \u201cYour line before Move 4 (as it was on screen)\u201d",
         "at": "2026-12-21T19:59:39.211Z",
         "shots": [
           {
