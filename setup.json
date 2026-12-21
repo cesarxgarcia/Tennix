@@ -135,7 +135,7 @@
       "pitch": 90,
       "roll": 0,
       "fov": 32,
-      "ease": 0,
+      "ease": 1,
       "set": true
     }
   ],
@@ -233,7 +233,7 @@
       "pitch": 90,
       "roll": 0,
       "fov": 32,
-      "ease": 0
+      "ease": 1
     }
   ],
   "racket": {
