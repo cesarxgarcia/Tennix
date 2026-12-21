@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { COURT, netHeightAt } from './state.js';
 import { C } from './theme.js';
 
@@ -10,6 +13,17 @@ function segs(arr, tone, opacity = 1) {
   m.userData.tone = tone;
   return new THREE.LineSegments(g, m);
 }
+// Court lines and the net draw wider than the guide lines (plain 3D lines are always 1 px).
+// width in screen px; main.js sets each view's size on these before it draws.
+export const WIDE = { court: 1.75, net: 1.75 };
+export const wideMats = [];
+function wide(arr, tone, width, opacity = 1) {
+  const g = new LineSegmentsGeometry(); g.setPositions(arr);
+  const m = new LineMaterial({ color: C[tone], linewidth: width, transparent: opacity < 1, opacity });
+  m.userData.tone = tone; wideMats.push(m);
+  return new LineSegments2(g, m);
+}
+export function setLineView(w, h) { for (const m of wideMats) m.resolution.set(w, h); }
 export function retone(root) {
   root.traverse((o) => { const m = o.material; if (m && m.userData && m.userData.tone) m.color.set(C[m.userData.tone]); });
 }
@@ -25,7 +39,7 @@ export function buildCourt() {
   line(a, -Ws, -S, Ws, -S); line(a, -Ws, S, Ws, S);
   line(a, 0, -S, 0, S);
   line(a, 0, -L, 0, -L + 0.1); line(a, 0, L, 0, L - 0.1);
-  g.add(segs(a, 'court'));
+  g.add(wide(a, 'court', WIDE.court));
   const b = [], RW = W + 3.66, RL = L + 6.4;
   line(b, -RW, -RL, RW, -RL); line(b, -RW, RL, RW, RL); line(b, -RW, -RL, -RW, RL); line(b, RW, -RL, RW, RL);
   g.add(segs(b, 'runoff', 0.8));
@@ -46,6 +60,6 @@ export function buildNet() {
   for (let x = -P + 0.25; x < P; x += 0.25) a.push(x, 0, 0, x, netHeightAt(x), 0);
   top.push(0, 0, 0, 0, COURT.netCenter, 0);
   g.add(segs(a, 'netMesh', 0.55));
-  g.add(segs(top, 'netTop'));
+  g.add(wide(top, 'netTop', WIDE.net));
   return g;
 }

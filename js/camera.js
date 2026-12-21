@@ -1,5 +1,5 @@
 // Camera from shots. Each shot is a framing (position, pan, tilt, roll, lens) at a moment.
-// The route is a smooth line through the shot positions; the camera reaches each one at
+// The route is a smooth line through the shot positions that never swings past one; the camera reaches each one at
 // its shot's moment. Distance along the route and every aim value run on a monotone cubic
 // through the shots, so speed flows through them with no overshoot. A shot's ease (0..1)
 // slows the camera into and out of it: 0 flows straight through, 1 comes to rest there.
@@ -31,6 +31,26 @@ function hermD(x0, x1, y0, y1, m0, m1, t) {
   return ((6 * s2 - 6 * s) * y0 + (3 * s2 - 4 * s + 1) * h * m0 + (-6 * s2 + 6 * s) * y1 + (3 * s2 - 2 * s) * h * m1) / h;
 }
 
+// The route through the shot positions: each axis runs on a monotone cubic over distance
+// between shots, so the line never swings past a shot or bulges out between two of them.
+class Route extends THREE.Curve {
+  constructor(pts) {
+    super();
+    const u = [0];
+    for (let i = 1; i < pts.length; i++) u.push(u[i - 1] + Math.max(1e-4, pts[i].distanceTo(pts[i - 1])));
+    this.u = u; this.U = u[u.length - 1];
+    const z = pts.map(() => 0);
+    this.ax = ['x', 'y', 'z'].map((k) => { const y = pts.map((p) => p[k]); return { y, m: slopes(u, y, z) }; });
+  }
+  getPoint(t, out = new THREE.Vector3()) {
+    const u = this.u, n = u.length, s = Math.min(1, Math.max(0, t)) * this.U;
+    let i = 0;
+    while (i < n - 2 && s > u[i + 1]) i++;
+    const v = this.ax.map((a) => herm(u[i], u[i + 1], a.y[i], a.y[i + 1], a.m[i], a.m[i + 1], s));
+    return out.set(v[0], v[1], v[2]);
+  }
+}
+
 export class ShotRig {
   // keys: [{ t, p:[x,y,z], yaw, pitch, roll, fov, ease }], sorted, t strictly rising
   rebuild(keys) {
@@ -47,11 +67,11 @@ export class ShotRig {
     this.L = new Array(n).fill(0);
     this.curve = null;
     if (n >= 2) {
-      this.curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      this.curve = new Route(pts);
       this.curve.arcLengthDivisions = 240 * (n - 1);
       this.curve.updateArcLengths();
-      const lens = this.curve.getLengths();
-      for (let i = 0; i < n; i++) this.L[i] = lens[240 * i];
+      const lens = this.curve.getLengths(), D = lens.length - 1;
+      for (let i = 0; i < n; i++) { const f = this.curve.u[i] / this.curve.U * D, k = Math.min(D - 1, Math.floor(f)); this.L[i] = lens[k] + (lens[k + 1] - lens[k]) * (f - k); }
     }
     this.Ltot = this.L[n - 1] || 0;
     // unwrap pan so it turns the short way between shots
@@ -116,6 +136,49 @@ export class ShotRig {
 
 // A smooth curve through rows of values at times ts (monotone cubic per column); it holds
 // the first and last rows outside them.
+// Fewest turns: the closest fit to y (weights w) that changes direction at most once.
+// Weighted pool-adjacent-violators for each split, rising then falling or falling then rising.
+function pava(y, w, up) {
+  const B = [];
+  for (let i = 0; i < y.length; i++) {
+    B.push({ v: y[i], w: w[i], n: 1 });
+    while (B.length > 1) {
+      const a = B[B.length - 2], b = B[B.length - 1];
+      if (up ? a.v <= b.v : a.v >= b.v) break;
+      const ww = a.w + b.w;
+      B.splice(-2, 2, { v: (a.v * a.w + b.v * b.w) / ww, w: ww, n: a.n + b.n });
+    }
+  }
+  const out = [];
+  for (const b of B) for (let k = 0; k < b.n; k++) out.push(b.v);
+  return out;
+}
+// The closest fit to y (weights w) that changes direction exactly `turns` times or fewer:
+// alternating rising and falling runs, the best split found by trying them all (n is small).
+export function fewTurns(y, w, turns) {
+  const n = y.length;
+  let best = y.slice(), bestE = Infinity;
+  const err = (f) => { let e = 0; for (let i = 0; i < n; i++) e += w[i] * (f[i] - y[i]) ** 2; return e; };
+  const go = (start, up, left, acc) => {
+    if (start >= n) { const e = err(acc); if (e < bestE - 1e-12) { bestE = e; best = acc; } return; }
+    const ends = left ? Array.from({ length: n - start }, (_, k) => start + 1 + k) : [n];
+    for (const end of ends) go(end, !up, left - 1, acc.concat(pava(y.slice(start, end), w.slice(start, end), up)));
+  };
+  for (const up of [true, false]) go(0, up, turns, []);
+  return best;
+}
+// how many times a row of values changes direction
+export function turnsIn(v) {
+  let n = 0, dir = 0;
+  for (let i = 1; i < v.length; i++) {
+    const d = Math.sign(v[i] - v[i - 1]);
+    if (!d || Math.abs(v[i] - v[i - 1]) < 1e-6) continue;
+    if (dir && d !== dir) n++;
+    dir = d;
+  }
+  return n;
+}
+
 export function smoothSeries(ts, rows) {
   const n = ts.length, cols = n ? rows[0].length : 0, zero = new Array(n).fill(0);
   const m = [];
