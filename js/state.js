@@ -27,7 +27,7 @@ export const DEFAULTS = {
     post: null,                 // Postcontact: where the ball is at the last frame, after the bounce (null = where the flight takes it)
     bounce: [-3.6, -10.7],      // the one court mark: far deuce corner
     netY: 1.35,                 // ball centre height as it crosses the net
-    rpm: 2500,                  // spin of the ball, real revolutions per minute (topspin), shown in the same slow motion
+    rpm: 2500,                  // topspin, real revolutions per minute: the ball turns in the shot's slow motion and dips (Magnus)
     drag: 1,                    // 1 = a real ball in still air, 0 = pure parabola
     after: 0.8,                 // real seconds simulated after the bounce
   },

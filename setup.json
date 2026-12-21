@@ -17,6 +17,7 @@
       -11.36413384378156
     ],
     "netY": 1.4714519263275352,
+    "rpm": 2500,
     "drag": 1,
     "after": 0.8
   },
@@ -416,7 +417,7 @@
         }
       },
       {
-        "name": "Before loading \u201cYour line before Move 4 (as it was on screen)\u201d",
+        "name": "Before loading “Your line before Move 4 (as it was on screen)”",
         "at": "2026-12-21T19:59:39.211Z",
         "shots": [
           {

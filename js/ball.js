@@ -11,10 +11,17 @@ export const K_REAL = 0.5 * RHO * CD * Math.PI * R * R / M; // quadratic drag, ~
 export const BOUNCE = { e: 0.75, keep: 0.65 };
 const DT = 0.002;
 
+// Topspin lift (Magnus): pushes the ball at right angles to its flight, downward for topspin,
+// so it dips. Lift coefficient 1 / (2 + v / (R w)), a standard fit for tennis balls.
+export const K_LIFT = 0.5 * RHO * Math.PI * R * R / M;
+let SPIN = 0; // R * w, m/s at the ball's surface, set from the ball's rpm by each solve
+const spinOf = (ball) => R * (ball.rpm || 0) * Math.PI * 2 / 60;
 // state: [s, y, vs, vy] with s = distance along the ground line from contact to bounce
 function deriv(st, k) {
   const v = Math.hypot(st[2], st[3]);
-  return [st[2], st[3], -k * v * st[2], -G - k * v * st[3]];
+  let ms = 0, my = 0;
+  if (SPIN && v > 0.1) { const cl = 1 / (2 + v / Math.abs(SPIN)), a = Math.sign(SPIN) * K_LIFT * cl * v; ms = a * st[3]; my = -a * st[2]; }
+  return [st[2], st[3], -k * v * st[2] + ms, -G - k * v * st[3] + my];
 }
 function step(st, k, h) {
   const a = deriv(st, k);
@@ -83,6 +90,7 @@ export function geometry(ball) {
 }
 
 export function solve(ball) {
+  SPIN = spinOf(ball);
   const g = geometry(ball);
   const k = K_REAL * ball.drag;
   const fail = (err) => ({ ...g, ok: false, err });
@@ -147,6 +155,7 @@ export function solve(ball) {
 
 // Net crossing height that a given launch speed gives (flat solution, not the lob).
 export function netYForSpeed(ball, kmh) {
+  SPIN = spinOf(ball);
   const g = geometry(ball);
   if (!g.crosses) return null;
   const k = K_REAL * ball.drag, V = kmh / 3.6;
