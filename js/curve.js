@@ -1,3 +1,4 @@
+import { C } from './theme.js';
 // Speed curves: monotone cubic through draggable points (it never runs backwards).
 // Ends are fixed at (0,0) and (1,1). Double-click adds a point; double-click a point
 // removes it.
@@ -94,13 +95,13 @@ export class CurveEditor {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     g.font = '10px "IBM Plex Mono", ui-monospace, Menlo, monospace';
-    g.strokeStyle = '#252a32'; g.lineWidth = 1;
+    g.strokeStyle = C.grid; g.lineWidth = 1;
     for (let k = 0; k <= 4; k++) {
       g.beginPath(); g.moveTo(b.X(k / 4), b.Y(0)); g.lineTo(b.X(k / 4), b.Y(1)); g.stroke();
       g.beginPath(); g.moveTo(b.X(0), b.Y(k / 4)); g.lineTo(b.X(1), b.Y(k / 4)); g.stroke();
     }
     g.setLineDash([3, 4]); g.beginPath(); g.moveTo(b.X(0), b.Y(0)); g.lineTo(b.X(1), b.Y(1)); g.stroke(); g.setLineDash([]);
-    g.fillStyle = '#c9ced6'; g.fillText(this.o.title, 8, 13);
+    g.fillStyle = C.title; g.fillText(this.o.title, 8, 13);
     // speed (slope), scaled to fit
     const S = [];
     let mx = 1e-6;
@@ -111,17 +112,17 @@ export class CurveEditor {
     g.fillStyle = this.o.color + '88'; g.fillText('speed', b.X(1) - 30, b.Y(0) - (S[100] / mx) * (b.Y(0) - b.Y(1)) * 0.35 - 4);
     const gd = this.o.guides ? this.o.guides() : { v: [], h: [] };
     g.setLineDash([2, 3]);
-    for (const m of gd.h) { if (m.y == null) continue; g.strokeStyle = m.color || '#8a919c'; g.beginPath(); g.moveTo(b.X(0), b.Y(m.y)); g.lineTo(b.X(1), b.Y(m.y)); g.stroke(); g.fillStyle = m.color || '#8a919c'; g.fillText(m.label, b.X(0) + 3, b.Y(m.y) - 3); }
-    for (const m of gd.v) { if (m.x == null || m.x < 0 || m.x > 1) continue; g.strokeStyle = m.color || '#8a919c'; g.beginPath(); g.moveTo(b.X(m.x), b.Y(0)); g.lineTo(b.X(m.x), b.Y(1)); g.stroke(); g.fillStyle = m.color || '#8a919c'; g.fillText(m.label, b.X(m.x) + 3, b.Y(1) + 9); }
+    for (const m of gd.h) { if (m.y == null) continue; g.strokeStyle = m.color || C.guide; g.beginPath(); g.moveTo(b.X(0), b.Y(m.y)); g.lineTo(b.X(1), b.Y(m.y)); g.stroke(); g.fillStyle = m.color || C.guide; g.fillText(m.label, b.X(0) + 3, b.Y(m.y) - 3); }
+    for (const m of gd.v) { if (m.x == null || m.x < 0 || m.x > 1) continue; g.strokeStyle = m.color || C.guide; g.beginPath(); g.moveTo(b.X(m.x), b.Y(0)); g.lineTo(b.X(m.x), b.Y(1)); g.stroke(); g.fillStyle = m.color || C.guide; g.fillText(m.label, b.X(m.x) + 3, b.Y(1) + 9); }
     g.setLineDash([]);
     g.strokeStyle = this.o.color; g.lineWidth = 1.6; g.beginPath();
     for (let k = 0; k <= 200; k++) { const x = k / 200, X = b.X(x), Y = b.Y(evalCurve(p, x)); k ? g.lineTo(X, Y) : g.moveTo(X, Y); }
     g.stroke(); g.lineWidth = 1;
-    p.forEach((q, i) => { g.fillStyle = i === 0 || i === p.length - 1 ? '#5b626d' : '#f2f4f7'; g.beginPath(); g.arc(b.X(q[0]), b.Y(q[1]), 4, 0, Math.PI * 2); g.fill(); });
+    p.forEach((q, i) => { g.fillStyle = i === 0 || i === p.length - 1 ? C.end : C.point; g.beginPath(); g.arc(b.X(q[0]), b.Y(q[1]), 4, 0, Math.PI * 2); g.fill(); });
     const px = this.o.playX ? this.o.playX() : null;
     if (px != null && px >= 0 && px <= 1) {
-      g.strokeStyle = '#ffffff'; g.beginPath(); g.moveTo(b.X(px), b.Y(0)); g.lineTo(b.X(px), b.Y(1)); g.stroke();
-      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(b.X(px), b.Y(evalCurve(p, px)), 3, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = C.play; g.beginPath(); g.moveTo(b.X(px), b.Y(0)); g.lineTo(b.X(px), b.Y(1)); g.stroke();
+      g.fillStyle = C.play; g.beginPath(); g.arc(b.X(px), b.Y(evalCurve(p, px)), 3, 0, Math.PI * 2); g.fill();
     }
   }
 }
@@ -143,12 +144,12 @@ export class SpeedPlot {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     g.font = '10px "IBM Plex Mono", ui-monospace, Menlo, monospace';
-    g.strokeStyle = '#252a32'; g.lineWidth = 1;
+    g.strokeStyle = C.grid; g.lineWidth = 1;
     for (let v = 0; v <= top + 1e-9; v += stepV) {
       g.beginPath(); g.moveTo(pl, Y(v)); g.lineTo(w - pr, Y(v)); g.stroke();
-      g.fillStyle = '#5b626d'; g.fillText(String(v), 4, Y(v) + 3);
+      g.fillStyle = C.axis; g.fillText(String(v), 4, Y(v) + 3);
     }
-    g.fillStyle = '#c9ced6'; g.fillText(o.title, 8, 13);
+    g.fillStyle = C.title; g.fillText(o.title, 8, 13);
     g.setLineDash([2, 3]);
     for (const m of o.guides()) {
       if (m.t == null) continue;
@@ -166,8 +167,8 @@ export class SpeedPlot {
     const t = o.playT();
     if (t != null && t >= a && t <= b) {
       const v = o.speed(t);
-      g.strokeStyle = '#ffffff'; g.beginPath(); g.moveTo(X(t), Y(0)); g.lineTo(X(t), Y(top)); g.stroke();
-      g.fillStyle = '#ffffff'; g.fillText(v.toFixed(1) + ' m/s', Math.min(X(t) + 4, w - pr - 52), Y(v) - 6);
+      g.strokeStyle = C.play; g.beginPath(); g.moveTo(X(t), Y(0)); g.lineTo(X(t), Y(top)); g.stroke();
+      g.fillStyle = C.play; g.fillText(v.toFixed(1) + ' m/s', Math.min(X(t) + 4, w - pr - 52), Y(v) - 6);
     }
   }
 }

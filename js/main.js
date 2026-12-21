@@ -6,7 +6,8 @@ import { solve, netYForSpeed, R } from './ball.js';
 import { ShotRig, LegacyRig, smoothSeries, forwardOf, rightOf, wobble } from './camera.js';
 import { evalCurve, invertCurve, slopeAt, CurveEditor, SpeedPlot } from './curve.js';
 import { Timeline } from './timeline.js';
-import { buildCourt, buildNet } from './court.js';
+import { buildCourt, buildNet, retone } from './court.js';
+import { C, setTheme } from './theme.js';
 import { Racket } from './racket.js';
 import { Panel, el } from './ui.js';
 
@@ -17,8 +18,8 @@ const clamp01 = (x) => clamp(x, 0, 1);
 const rad = (d) => d * Math.PI / 180;
 const deg = (r) => r * 180 / Math.PI;
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const BALL_C = 0xd8ff3c, CAM_C = 0x5aa9ff, SEL_C = 0xffffff, TGT_C = 0xb48cff;
-const HEX = { ball: '#d8ff3c', cam: '#5aa9ff', racket: '#ff9f5a', white: '#e9ecef', tgt: '#b48cff' };
+const HEX = C; // live palette (theme.js)
+const tone = (m, t) => { m.userData.tone = t; m.color.set(C[t]); return m; };
 
 // ---------- state ----------
 let S = clone(DEFAULTS);
@@ -28,6 +29,7 @@ const U = Object.assign(
   (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })(),
 );
 U.playing = false;
+setTheme(U.theme || 'light');
 let uiSaved = '';
 setInterval(() => { const s = JSON.stringify(U); if (s !== uiSaved) { try { localStorage.setItem(UI_KEY, s); uiSaved = s; } catch {} } }, 800);
 
@@ -76,7 +78,7 @@ function setStatus(t, warn) { const e = $('#status'); if (e) { e.textContent = t
 const dirCanvas = $('#dirCanvas'), shotCanvas = $('#shotCanvas');
 const rDir = new THREE.WebGLRenderer({ canvas: dirCanvas, antialias: true });
 const rShot = new THREE.WebGLRenderer({ canvas: shotCanvas, antialias: true });
-for (const r of [rDir, rShot]) { r.setPixelRatio(devicePixelRatio); r.setClearColor(0x0d0f12); }
+for (const r of [rDir, rShot]) { r.setPixelRatio(devicePixelRatio); r.setClearColor(C.clear); }
 const scene = new THREE.Scene();
 const dirPersp = new THREE.PerspectiveCamera(45, 1, 0.05, 500);
 const dirOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, -300, 600);
@@ -149,43 +151,44 @@ scene.add(buildCourt(), buildNet());
 const editor = new THREE.Group();
 scene.add(editor);
 
-const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 16, 12), new THREE.MeshBasicMaterial({ color: BALL_C, wireframe: true }));
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 16, 12), tone(new THREE.MeshBasicMaterial({ wireframe: true }), 'ball'));
 scene.add(ballMesh);
-const traj = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: BALL_C, transparent: true, opacity: 0.5 }));
-const aimTicks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C }));
-const camPath = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C, transparent: true, opacity: 0.75 }));
-const frus = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: CAM_C }));
-const lookLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3(0, 0, -1)]), new THREE.LineDashedMaterial({ color: CAM_C, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.5 }));
+const traj = new THREE.Line(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial({ transparent: true, opacity: 0.5 }), 'ball'));
+const aimTicks = new THREE.LineSegments(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial(), 'cam'));
+const camPath = new THREE.Line(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial({ transparent: true, opacity: 0.75 }), 'cam'));
+const frus = new THREE.LineSegments(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial(), 'cam'));
+const lookLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3(0, 0, -1)]), tone(new THREE.LineDashedMaterial({ dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.5 }), 'cam'));
 editor.add(traj, camPath, frus, lookLine, aimTicks);
 
 function ringGeo(r, n = 48) { const p = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; p.push(new V3(Math.cos(a) * r, 0, Math.sin(a) * r)); } return new THREE.BufferGeometry().setFromPoints(p); }
-const bounceRing = new THREE.Line(ringGeo(0.22), new THREE.LineBasicMaterial({ color: BALL_C }));
+const bounceRing = new THREE.Line(ringGeo(0.22), tone(new THREE.LineBasicMaterial(), 'ball'));
 bounceRing.position.y = 0.004;
-const netRing = new THREE.Line(ringGeo(0.12), new THREE.LineBasicMaterial({ color: BALL_C }));
+const netRing = new THREE.Line(ringGeo(0.12), tone(new THREE.LineBasicMaterial(), 'ball'));
 netRing.rotation.x = Math.PI / 2;
 editor.add(bounceRing, netRing);
 
-const racket = new Racket(0xff9f5a, 0xc9ced6);
+const racket = new Racket(C.racket, C.arm);
+tone(racket.mat, 'racket'); tone(racket.armMat, 'arm');
 scene.add(racket.group);
 
 // ---------- handles ----------
 const handleGeo = new THREE.SphereGeometry(1, 14, 10);
 const handles = [];
 function makeHandle(kind, idx, color) {
-  const m = new THREE.Mesh(handleGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false }));
+  const m = new THREE.Mesh(handleGeo, new THREE.MeshBasicMaterial({ color: C[color], transparent: true, opacity: 0.9, depthTest: false }));
   m.renderOrder = 10;
-  m.userData = { kind, idx, color };
+  m.userData = { kind, idx, tone: color };
   editor.add(m); handles.push(m);
   return m;
 }
-const hContact = makeHandle('contact', 0, BALL_C);
-const hNet = makeHandle('net', 0, BALL_C);
-const hBounce = makeHandle('bounce', 0, BALL_C);
-const hShoulder = makeHandle('shoulder', 0, 0xff9f5a);
+const hContact = makeHandle('contact', 0, 'ball');
+const hNet = makeHandle('net', 0, 'ball');
+const hBounce = makeHandle('bounce', 0, 'ball');
+const hShoulder = makeHandle('shoulder', 0, 'racket');
 let camHandles = [];
 function syncCamHandles() {
   while (camHandles.length > S.shots.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
-  while (camHandles.length < S.shots.length) camHandles.push(makeHandle('cam', camHandles.length, CAM_C));
+  while (camHandles.length < S.shots.length) camHandles.push(makeHandle('cam', camHandles.length, 'cam'));
 }
 const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
 
@@ -222,7 +225,7 @@ function select(sel) {
     const k = sel.kind;
     tc.showX = k !== 'net'; tc.showZ = k !== 'net'; tc.showY = k !== 'bounce';
   }
-  for (const m of handles) m.material.color.set(m === h ? SEL_C : m.userData.color);
+  for (const m of handles) m.material.color.set(m === h ? C.sel : C[m.userData.tone]);
   dimGroups();
   rebuildCamPanel();
   renderSelbar();
@@ -890,13 +893,13 @@ const timeline = new Timeline($('#tl'), {
   ],
 });
 const curveBall = new CurveEditor($('#cvBall'), {
-  title: 'Ball speed (time → real flight)', color: HEX.ball,
+  title: 'Ball speed (time → real flight)', get color() { return C.ball; },
   get: () => S.curves.ball, set: (p) => (S.curves.ball = p), onLive: live, onCommit: commit,
   playX: () => (U.t - S.timing.ballStart) / (S.timing.ballBounce - S.timing.ballStart),
   guides: () => ({ v: [], h: [{ y: sol && sol.ok ? sol.tNet / sol.tLand : null, label: 'over net', color: HEX.ball }] }),
 });
 const curveCam = new SpeedPlot($('#cvCam'), {
-  title: 'Camera speed, from your shots (m/s)', color: HEX.cam,
+  title: 'Camera speed, from your shots (m/s)', get color() { return C.cam; },
   range, speed: (t) => rig.speed(t), keys: () => keys.map((k) => k.t), playT: () => U.t,
   guides: () => [{ t: M.ballNet, label: 'ball over net', color: HEX.ball }, { t: S.timing.ballBounce, label: 'bounce', color: HEX.ball }],
 });
@@ -912,6 +915,17 @@ const panelBtn = $('#panelBtn');
 function applyPanel() { $('#app').classList.toggle('nopanel', !!U.panelHidden); panelBtn.textContent = U.panelHidden ? 'Show panel' : 'Hide panel'; }
 panelBtn.addEventListener('click', () => { U.panelHidden = !U.panelHidden; applyPanel(); });
 applyPanel();
+const themeBtn = $('#themeBtn');
+function applyTheme() {
+  setTheme(U.theme || 'light');
+  for (const r of [rDir, rShot]) r.setClearColor(C.clear);
+  retone(scene);
+  const h = handleFor(U.sel);
+  for (const m of handles) m.material.color.set(m === h ? C.sel : C[m.userData.tone]);
+  themeBtn.textContent = U.theme === 'dark' ? 'Light mode' : 'Dark mode';
+}
+themeBtn.addEventListener('click', () => { U.theme = U.theme === 'dark' ? 'light' : 'dark'; applyTheme(); });
+applyTheme();
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 document.querySelectorAll('[data-solo]').forEach((b) => b.addEventListener('click', () => { U.solo = U.solo === b.dataset.solo ? null : b.dataset.solo; layout(); }));
 

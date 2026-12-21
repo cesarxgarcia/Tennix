@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import { COURT, netHeightAt } from './state.js';
+import { C } from './theme.js';
 
-function segs(arr, color, opacity = 1) {
+// tone: a key of the theme palette; retone() recolours every material that has one
+function segs(arr, tone, opacity = 1) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
+  const m = new THREE.LineBasicMaterial({ color: C[tone], transparent: opacity < 1, opacity });
+  m.userData.tone = tone;
+  return new THREE.LineSegments(g, m);
+}
+export function retone(root) {
+  root.traverse((o) => { const m = o.material; if (m && m.userData && m.userData.tone) m.color.set(C[m.userData.tone]); });
 }
 const line = (a, x1, z1, x2, z2, y = 0.002) => a.push(x1, y, z1, x2, y, z2);
 
@@ -18,13 +25,13 @@ export function buildCourt() {
   line(a, -Ws, -S, Ws, -S); line(a, -Ws, S, Ws, S);
   line(a, 0, -S, 0, S);
   line(a, 0, -L, 0, -L + 0.1); line(a, 0, L, 0, L - 0.1);
-  g.add(segs(a, 0xe9ecef));
+  g.add(segs(a, 'court'));
   const b = [], RW = W + 3.66, RL = L + 6.4;
   line(b, -RW, -RL, RW, -RL); line(b, -RW, RL, RW, RL); line(b, -RW, -RL, -RW, RL); line(b, RW, -RL, RW, RL);
-  g.add(segs(b, 0x59606b, 0.8));
-  const grid = new THREE.GridHelper(48, 48, 0x2a2f37, 0x1b1f25);
-  grid.position.y = -0.001;
-  g.add(grid);
+  g.add(segs(b, 'runoff', 0.8));
+  const g1 = [], g2 = [], y = -0.001; // a 48 m ground grid, 1 m cells, centre lines stronger
+  for (let i = -24; i <= 24; i++) { const t = i ? g2 : g1; t.push(i, y, -24, i, y, 24, -24, y, i, 24, y, i); }
+  g.add(segs(g2, 'grid2'), segs(g1, 'grid1'));
   return g;
 }
 
@@ -38,7 +45,7 @@ export function buildNet() {
   }
   for (let x = -P + 0.25; x < P; x += 0.25) a.push(x, 0, 0, x, netHeightAt(x), 0);
   top.push(0, 0, 0, 0, COURT.netCenter, 0);
-  g.add(segs(a, 0x7d8590, 0.55));
-  g.add(segs(top, 0xd0d5db));
+  g.add(segs(a, 'netMesh', 0.55));
+  g.add(segs(top, 'netTop'));
   return g;
 }

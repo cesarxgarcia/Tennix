@@ -1,3 +1,4 @@
+import { C } from './theme.js';
 // Timeline: scrub anywhere; drag a bar's end to move that time, drag its middle to move it.
 // Diamonds on a bar are keys (camera shots): drag one to move it. Shift snaps to 0.05 s.
 
@@ -65,20 +66,20 @@ export class Timeline {
     g.font = '10px "IBM Plex Mono", ui-monospace, Menlo, monospace';
     for (let t = Math.ceil(G.a * 10) / 10; t <= G.b + 1e-9; t += 0.1) {
       const X = G.X(t), major = Math.abs(t * 2 - Math.round(t * 2)) < 1e-6;
-      g.strokeStyle = major ? '#3a404a' : '#22262d';
+      g.strokeStyle = major ? C.tlMajor : C.tlMinor;
       g.beginPath(); g.moveTo(X, major ? 4 : 10); g.lineTo(X, h); g.stroke();
-      if (major) { g.fillStyle = '#7b828d'; g.fillText(t.toFixed(1), X + 3, 12); }
+      if (major) { g.fillStyle = C.tlNum; g.fillText(t.toFixed(1), X + 3, 12); }
     }
     this.api.tracks().forEach((tr, i) => {
       const y = this.rowY(i), xa = G.X(tr.a), xb = G.X(tr.b);
-      g.fillStyle = '#8a919c'; g.fillText(tr.label, 8, y + 10);
+      g.fillStyle = C.tlLab; g.fillText(tr.label, 8, y + 10);
       g.fillStyle = tr.color + '40'; g.fillRect(xa, y, xb - xa, 12);
       if (tr.setA) { g.fillStyle = tr.color; g.fillRect(xa, y, 3, 12); g.fillRect(xb - 3, y, 3, 12); }
       if (tr.keys) for (const k of tr.keys) {
         const X = G.X(k.t);
         g.beginPath(); g.moveTo(X, y); g.lineTo(X + 5, y + 6); g.lineTo(X, y + 12); g.lineTo(X - 5, y + 6); g.closePath();
-        if (k.auto && !k.on) { g.fillStyle = '#0d0f12'; g.fill(); g.strokeStyle = tr.color; g.stroke(); } // a shot Smooth made
-        else { g.fillStyle = k.on ? '#ffffff' : tr.color; g.fill(); }
+        if (k.auto && !k.on) { g.fillStyle = C.hollow; g.fill(); g.strokeStyle = tr.color; g.stroke(); } // a shot Smooth made
+        else { g.fillStyle = k.on ? C.keyOn : tr.color; g.fill(); }
       }
     });
     for (const m of this.api.markers()) {
@@ -88,6 +89,6 @@ export class Timeline {
       g.fillStyle = m.color; g.fillText(m.label, X + 3, h - 4 - (m.row || 0) * 11);
     }
     const X = G.X(this.api.getT());
-    g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X, 0); g.lineTo(X, h); g.stroke(); g.lineWidth = 1;
+    g.strokeStyle = C.play; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X, 0); g.lineTo(X, h); g.stroke(); g.lineWidth = 1;
   }
 }
