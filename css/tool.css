@@ -98,7 +98,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .shotpad .where { font-family: var(--mono); font-size: 11px; color: var(--strong); }
 .shotpad .padsteps { display: flex; gap: 4px; margin: 2px 0 3px; }
 .shotpad select { padding: 1px 4px; font-size: 11px; }
-.shotpad .padrow { display: grid; grid-template-columns: 38px 52px 64px 52px; gap: 3px; align-items: center; }
+.shotpad .padrow { display: grid; grid-template-columns: 40px 22px 64px 22px 58px 10px; gap: 3px; align-items: center; }
 .shotpad .axl { color: var(--lab); font-size: 11px; }
 .shotpad .nb { padding: 1px 0; font-size: 11px; }
 .shotpad .hint { color: var(--dim); font-size: 10px; max-width: 160px; margin-top: 2px; }
@@ -141,3 +141,10 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .panebtn { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; background: transparent; border-color: transparent; color: var(--strong); }
 .panebtn:hover { background: var(--btnh); }
 .panebtn:not(.on) { color: var(--dim); }
+.shotpad .pnum { width: 58px; font-family: var(--mono); font-size: 11px; text-align: right; color: var(--strong); background: var(--input); border: 1px solid var(--bord); border-radius: 3px; padding: 1px 4px; }
+.shotpad .pnum:focus { outline: none; border-color: var(--cam); }
+.shotpad .unit { color: var(--dim); font-size: 10px; }
+.shotpad .padat { display: flex; gap: 4px; align-items: center; }
+.shotpad .padat .axl { width: 40px; }
+.shotpad .padset { display: flex; gap: 5px; align-items: center; color: var(--lab); font-size: 11px; margin-bottom: 2px; cursor: pointer; }
+.shotpad .hint { max-width: 250px; }

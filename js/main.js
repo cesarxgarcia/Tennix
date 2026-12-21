@@ -574,11 +574,53 @@ function camMove(kind, amt, dir) {
     sh.p = sh.p.map((v, k) => v + d.getComponent(k) * amt);
   } else if (kind === 'tilt') sh.pitch = clamp(sh.pitch + amt, -89, 90);
   else if (kind === 'pan') sh.yaw += amt;
+  else if (kind === 'x' || kind === 'y' || kind === 'z') sh.p['xyz'.indexOf(kind)] += amt;
+  else if (kind === 'roll') sh.roll = (sh.roll || 0) + amt;
+  else if (kind === 'fov') sh.fov = clamp(sh.fov + amt, 5, 120);
+  else if (kind === 'ease') sh.ease = clamp((sh.ease || 0) + amt, 0, 1);
   rebuild();
 }
 const shotpad = $('#shotpad');
+// The camera controls on the shot: every value of the shot at the playhead, each with a
+// number to type, − / + steps and a wheel. The first change where there's no shot adds one.
+const ballTmp = new V3();
+const PAD_ROWS = [ // key, label, unit, step kind, digits, − title, + title
+  ['x', 'x', 'm', 'm', 2, 'left', 'right'],
+  ['y', 'Height', 'm', 'm', 2, 'down', 'up'],
+  ['z', 'z', 'm', 'm', 2, 'toward the far end', 'toward the near end'],
+  ['fwd', 'Dist', 'm', 'm', 2, 'closer to the ball', 'back from the ball'],
+  ['side', 'Side', 'm', 'm', 2, 'slide left', 'slide right'],
+  ['pan', 'Pan', '°', 'deg', 1, 'turn left', 'turn right'],
+  ['tilt', 'Tilt', '°', 'deg', 1, 'look up', 'look down'],
+  ['roll', 'Roll', '°', 'deg', 1, 'roll left', 'roll right'],
+  ['fov', 'Lens', '°', 'deg', 1, 'narrower', 'wider'],
+  ['ease', 'Ease', '', 'ease', 2, 'flow through', 'come to rest'],
+];
+const STEP = { m: () => U.nudge, deg: () => U.angStep, ease: () => 0.05 };
+// the pose being edited: the shot at the playhead, else the camera there now
+function padPose() {
+  const i = shotAt(U.t, false);
+  if (i != null) { const sh = S.shots[i]; return { i, sh, p: sh.p, yaw: sh.yaw, pitch: sh.pitch, roll: sh.roll || 0, fov: sh.fov, ease: sh.ease || 0 }; }
+  const o = rig.at(U.t, { pos: new V3() });
+  return { i: null, sh: null, p: o.pos.toArray(), yaw: o.yaw, pitch: o.pitch, roll: o.roll, fov: o.fov, ease: 0 };
+}
+function padValue(k, q) {
+  if (k === 'x' || k === 'y' || k === 'z') return q.p['xyz'.indexOf(k)];
+  if (k === 'pan') return q.yaw;
+  if (k === 'tilt') return q.pitch;
+  if (k === 'fwd' || k === 'side') { // distance to the ball, and how far the camera sits to its right
+    ballAt(U.t, ballTmp);
+    const d = [q.p[0] - ballTmp.x, q.p[1] - ballTmp.y, q.p[2] - ballTmp.z];
+    if (k === 'fwd') return Math.hypot(...d);
+    const r = rightOf(q.yaw); return d[0] * r.x + d[2] * r.z;
+  }
+  return q[k];
+}
+// change amount for a control, signed the way its number reads (+ grows the number)
+function padMove(k, amt) { camMove(k, k === 'fwd' ? -amt : amt); }
 function renderShotpad() {
   shotpad.innerHTML = '';
+  shotpad._inputs = [];
   if (U.padOpen === undefined) U.padOpen = true;
   shotpad.classList.toggle('closed', !U.padOpen);
   const head = el('div', 'padhead', shotpad);
@@ -590,41 +632,75 @@ function renderShotpad() {
   const sm = el('button', 'smooth', head, 'Smooth');
   sm.title = 'Rebuild the other shots from the original line, bent to pass through the shots you set';
   sm.addEventListener('click', smoothShots);
+  const q = padPose();
+  shotpad._sig = q.i == null ? 'none' : q.i + ':' + q.sh.at;
   if (!U.padOpen) return;
   const steps = el('div', 'padsteps', shotpad);
   const ds = el('select', null, steps);
   for (const [v, l] of [[0.01, '1 cm'], [0.05, '5 cm'], [0.1, '10 cm'], [0.5, '50 cm'], [1, '1 m']]) { const o = el('option', null, ds, l); o.value = v; if (Math.abs(v - U.nudge) < 1e-9) o.selected = true; }
   ds.addEventListener('change', () => { U.nudge = parseFloat(ds.value); renderSelbar(); });
-  ds.title = 'Step for Move and Slide';
+  ds.title = 'Step for x, Height, z, Dist and Side';
   const as = el('select', null, steps);
   for (const v of [0.1, 0.5, 1, 2, 5]) { const o = el('option', null, as, v + '°'); o.value = v; if (Math.abs(v - U.angStep) < 1e-9) o.selected = true; }
   as.addEventListener('change', () => { U.angStep = parseFloat(as.value); });
-  as.title = 'Step for Tilt and Pan';
-  const row = (label, a, b, kind, ang) => {
+  as.title = 'Step for Pan, Tilt, Roll and Lens';
+  if (q.sh) { // when the shot sits on the flight, and whether Smooth keeps it
+    const sh = q.sh, ar = el('div', 'padat', shotpad);
+    el('span', 'axl', ar, 'At');
+    const at = el('select', null, ar);
+    for (const [k, l] of AT) { const o = el('option', null, at, l); o.value = k; if (k === sh.at) o.selected = true; }
+    at.addEventListener('change', () => {
+      const T = S.timing, t = shotTime(sh), k = at.value, span = Math.max(1e-3, T.ballBounce - T.ballStart);
+      if (k === 'flight') setAnchor(sh, { at: k, f: r3(clamp01(evalCurve(S.curves.ball, (t - T.ballStart) / span))) || 0.5 });
+      else if (k === 'before') setAnchor(sh, { at: k, s: r3(Math.max(0.05, T.ballStart - t)) });
+      else if (k === 'after') setAnchor(sh, { at: k, s: r3(Math.max(0.05, t - T.ballBounce)) });
+      else setAnchor(sh, { at: k });
+      sh.set = true;
+      rebuild(); U.t = shotTime(sh); rebuildCamPanel(); renderSelbar(); renderShotpad(); commit();
+    });
+    const fld = sh.at === 'flight' ? ['f', 100, '%', 1] : sh.at === 'before' || sh.at === 'after' ? ['s', 1, 's', 2] : null;
+    if (fld) {
+      const n = el('input', 'pnum', ar); n.spellcheck = false;
+      n.value = (sh[fld[0]] * fld[1]).toFixed(fld[3]);
+      n.title = sh.at === 'flight' ? 'Share of the ball\'s real flight time' : sh.at === 'before' ? 'Seconds before contact' : 'Seconds after the bounce';
+      n.addEventListener('keydown', (e) => e.stopPropagation());
+      n.addEventListener('change', () => { const v = parseFloat(n.value); if (isFinite(v)) { sh[fld[0]] = Math.max(0, v / fld[1]); sh.set = true; rebuild(); U.t = shotTime(sh); commit(); } renderShotpad(); });
+      el('span', 'unit', ar, fld[2]);
+    }
+    const ck = el('label', 'padset', shotpad), cb = el('input', null, ck);
+    cb.type = 'checkbox'; cb.checked = !!sh.set;
+    ck.append(' Set by you (Smooth keeps it)');
+    cb.addEventListener('change', () => { if (cb.checked) sh.set = true; else delete sh.set; rebuild(); rebuildCamPanel(); renderSelbar(); commit(); });
+  }
+  for (const [k, label, unit, sk, dg, lo, hi] of PAD_ROWS) {
     const r = el('div', 'padrow', shotpad);
     el('span', 'axl', r, label);
-    const btn = (txt, dir) => el('button', 'nb', r, txt).addEventListener('click', (e) => {
-      camMove(kind, dir * (ang ? U.angStep : U.nudge) * (e.shiftKey ? 0.1 : 1)); commit();
+    const btn = (txt, dir, t) => { const b = el('button', 'nb', r, txt); b.title = t[0].toUpperCase() + t.slice(1) + ' (Shift: a tenth)'; b.addEventListener('click', (e) => { padMove(k, dir * STEP[sk]() * (e.shiftKey ? 0.1 : 1)); commit(); }); };
+    btn('−', -1, lo);
+    wheel(r, k, sk, 'Roll or drag: ' + label.toLowerCase() + ' (up or right: ' + hi + ')');
+    btn('+', 1, hi);
+    const n = el('input', 'pnum', r); n.spellcheck = false; n.inputMode = 'decimal';
+    n.addEventListener('keydown', (e) => e.stopPropagation());
+    n.addEventListener('change', () => {
+      const v = parseFloat(n.value);
+      if (isFinite(v)) { const cur = padValue(k, padPose()); padMove(k, v - cur); commit(); }
+      n.blur();
     });
-    btn(a, -1);
-    wheel(r, kind, ang, 'Roll or drag: ' + label.toLowerCase() + ' (up or right goes toward ' + b + ')');
-    btn(b, 1);
-  };
-  row('Move', 'back', 'closer', 'fwd', false);
-  row('Slide', 'left', 'right', 'side', false);
-  row('Tilt', 'up', 'down', 'tilt', true);
-  row('Pan', 'left', 'right', 'pan', true);
-  el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to zoom toward the pointer · Shift-drag to slide');
+    el('span', 'unit', r, unit);
+    shotpad._inputs.push([n, k, dg]);
+  }
+  el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to zoom toward the pointer · Shift-drag to slide. Dist is to the ball; Side is how far right of it the camera sits.');
+  refreshShotpad();
 }
 // A scroll wheel for one control: roll it, or drag it sideways. Rolling up or dragging right
 // goes toward the control's right-hand button (closer, right, down, right).
-const WHEEL_RATE = { m: { roll: 0.01, drag: 0.02 }, deg: { roll: 0.02, drag: 0.1 } }; // per pixel
-function wheel(parent, kind, ang, title) {
-  const wh = el('div', 'wheel', parent), rate = ang ? WHEEL_RATE.deg : WHEEL_RATE.m;
+const WHEEL_RATE = { m: { roll: 0.01, drag: 0.02 }, deg: { roll: 0.02, drag: 0.1 }, ease: { roll: 0.002, drag: 0.005 } }; // per pixel
+function wheel(parent, kind, sk, title) {
+  const wh = el('div', 'wheel', parent), rate = WHEEL_RATE[sk] || WHEEL_RATE.m;
   wh.title = title;
   let acc = 0, wTimer = null;
   const roll = (px, r) => {
-    camMove(kind, px * r); acc += px;
+    padMove(kind, px * r); acc += px;
     wh.style.backgroundPosition = '0 0, ' + (acc * 1.5).toFixed(1) + 'px 0';
     clearTimeout(wTimer); wTimer = setTimeout(commit, 300);
   };
@@ -640,8 +716,10 @@ function wheel(parent, kind, ang, title) {
 }
 function refreshShotpad() {
   if (!shotpad._where) return;
-  const i = shotAt(U.t, false);
-  shotpad._where.textContent = 'Camera at ' + U.t.toFixed(2) + ' s · ' + (i == null ? 'first change adds a shot here' : 'edits shot ' + shotLabel(S.shots[i]));
+  const q = padPose(), sig = q.i == null ? 'none' : q.i + ':' + q.sh.at;
+  if (sig !== shotpad._sig && !shotpad.contains(document.activeElement)) { renderShotpad(); return; }
+  shotpad._where.textContent = 'Camera at ' + U.t.toFixed(2) + ' s · ' + (q.i == null ? 'first change adds a shot here' : 'edits shot ' + shotLabel(q.sh));
+  for (const [n, k, dg] of shotpad._inputs || []) if (document.activeElement !== n) { const v = padValue(k, q); n.value = isFinite(v) ? v.toFixed(dg) : '–'; }
 }
 { // mouse on the shot view
   let drag = null, wheelTimer = null;
@@ -851,36 +929,7 @@ function rebuildCamPanel() {
     rebuild(); commit();
   });
   P.note(camPanelWrap, 'Smooth: rebuilds the dashed shots from the original line, bent to pass through the shots you set (solid). Birdseye end: the End shot (or the last one) straight above the far half, the net on the bottom edge.');
-  if (sel != null && S.shots[sel]) {
-    const sh = S.shots[sel];
-    const box = el('div', 'sub', camPanelWrap);
-    el('h4', null, box, 'Shot ' + shotLabel(sh));
-    const ar = el('div', 'row', box);
-    el('span', 'lab', ar, 'At');
-    const as = el('select', 'atsel', ar);
-    for (const [k, l] of AT) { const o = el('option', null, as, l); o.value = k; if (k === sh.at) o.selected = true; }
-    as.addEventListener('change', () => {
-      const T = S.timing, t = shotTime(sh), k = as.value, span = Math.max(1e-3, T.ballBounce - T.ballStart);
-      if (k === 'flight') setAnchor(sh, { at: k, f: r3(clamp01(evalCurve(S.curves.ball, (t - T.ballStart) / span))) || 0.5 });
-      else if (k === 'before') setAnchor(sh, { at: k, s: r3(Math.max(0.05, T.ballStart - t)) });
-      else if (k === 'after') setAnchor(sh, { at: k, s: r3(Math.max(0.05, t - T.ballBounce)) });
-      else setAnchor(sh, { at: k });
-      sh.set = true;
-      rebuild(); rebuildCamPanel(); renderSelbar(); syncShot(); commit();
-    });
-    if (sh.at === 'flight') P.num(box, 'Flight', { get: () => sh.f * 100, set: (v) => { sh.f = v / 100; sh.set = true; }, unit: '%', min: 0, max: 100, step: 0.5, digits: 1 });
-    if (sh.at === 'before') P.num(box, 'Before contact', { get: () => sh.s, set: (v) => { sh.s = v; sh.set = true; }, unit: 's', min: 0.01, step: 0.01 });
-    if (sh.at === 'after') P.num(box, 'After bounce', { get: () => sh.s, set: (v) => { sh.s = v; sh.set = true; }, unit: 's', min: 0.01, step: 0.01 });
-    P.readout(box, 'Moment', () => f2(shotTime(sh)) + ' s');
-    P.check(box, 'Set by you (Smooth keeps it)', { get: () => !!sh.set, set: (v) => { if (v) sh.set = true; else delete sh.set; rebuildCamPanel(); renderSelbar(); } });
-    ['x', 'y', 'z'].forEach((a, k) => P.num(box, a, { get: () => sh.p[k], set: (v) => { sh.p[k] = v; sh.set = true; }, unit: 'm' }));
-    P.num(box, 'Pan', { get: () => sh.yaw, set: (v) => { sh.yaw = v; sh.set = true; }, unit: '°', step: 0.1, digits: 1 });
-    P.num(box, 'Tilt', { get: () => sh.pitch, set: (v) => { sh.pitch = v; sh.set = true; }, unit: '°', min: -89, max: 90, step: 0.1, digits: 1 });
-    P.num(box, 'Roll', { get: () => sh.roll || 0, set: (v) => { sh.roll = v; sh.set = true; }, unit: '°', step: 0.1, digits: 1 });
-    P.num(box, 'Lens (fov)', { get: () => sh.fov, set: (v) => { sh.fov = v; sh.set = true; }, unit: '°', min: 5, max: 120, step: 0.5, digits: 1 });
-    P.num(box, 'Ease', { get: () => sh.ease || 0, set: (v) => { sh.ease = v; sh.set = true; }, min: 0, max: 1, step: 0.05 });
-    P.note(box, 'Pan + turns right, Tilt + looks down. Ease 0 flows through this shot, 1 comes to rest on it.');
-  }
+  if (sel != null && S.shots[sel]) P.note(camPanelWrap, 'Shot ' + shotLabel(S.shots[sel]) + ' is selected: edit it with the controls on the Shot view.');
   P.refresh();
 }
 
