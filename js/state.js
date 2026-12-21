@@ -24,6 +24,7 @@ export const DEFAULTS = {
   ball: {
     contact: [2.9, 0.95, 12.3], // racket contact: near deuce, just behind the baseline
     incoming: [2.4, 1.15, 5.4], // where the ball coming from the other side is at the first frame
+    post: null,                 // Postcontact: where the ball is at the last frame, after the bounce (null = where the flight takes it)
     bounce: [-3.6, -10.7],      // the one court mark: far deuce corner
     netY: 1.35,                 // ball centre height as it crosses the net
     drag: 1,                    // 1 = a real ball in still air, 0 = pure parabola
@@ -38,7 +39,7 @@ export const DEFAULTS = {
   curves: {
     ball: [[0, 0], [1, 1]], // sequence time -> real flight time
   },
-  camera: { shake: { amp: 0, rot: 0, freq: 1.5 } },
+  camera: { shake: { amp: 0, rot: 0, freq: 1.5 }, track: 'ball' }, // track: what the camera keeps centred up to the bounce: ball, landing or off
   // The camera is set by shots: each one a framing (position, pan, tilt, roll, lens) at a
   // mark on the ball's flight. null here = built from the starting path below on first load.
   shots: null,

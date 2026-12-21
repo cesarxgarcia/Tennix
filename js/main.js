@@ -50,7 +50,7 @@ function commit() {
   redo = []; committed = s; scheduleSave();
   if (window.__logReady) renderLog();
 }
-function restore(s) { loadSetup(JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); if (window.__logReady) renderLog(); }
+function restore(s) { loadSetup(JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); if (window.__logReady) { renderLog(); markTrack(); } }
 function doUndo() { if (!undo.length) return; redo.push(committed); restore(undo.pop()); }
 function doRedo() { if (!redo.length) return; undo.push(committed); restore(redo.pop()); }
 
@@ -186,6 +186,7 @@ function makeHandle(kind, idx, color) {
   return m;
 }
 const hIncoming = makeHandle('incoming', 0, 'ball');
+const hPost = makeHandle('post', 0, 'ball');
 const hContact = makeHandle('contact', 0, 'ball');
 const hNet = makeHandle('net', 0, 'ball');
 const hBounce = makeHandle('bounce', 0, 'ball');
@@ -195,7 +196,7 @@ function syncCamHandles() {
   while (camHandles.length > S.shots.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
   while (camHandles.length < S.shots.length) camHandles.push(makeHandle('cam', camHandles.length, 'cam'));
 }
-const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { incoming: hIncoming, contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
+const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { incoming: hIncoming, post: hPost, contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
 
 const tc = new TransformControls(dirCam, dirCanvas);
 // restore the last director view
@@ -215,6 +216,7 @@ function writeHandle(h) {
   const p = h.position, d = h.userData;
   if (d.kind === 'contact') S.ball.contact = [p.x, Math.max(0.05, p.y), p.z];
   else if (d.kind === 'incoming') S.ball.incoming = [p.x, Math.max(0.05, p.y), p.z];
+  else if (d.kind === 'post') S.ball.post = [p.x, Math.max(0.05, p.y), p.z];
   else if (d.kind === 'bounce') S.ball.bounce = [p.x, p.z];
   else if (d.kind === 'net') S.ball.netY = Math.max(0.2, p.y);
   else if (d.kind === 'cam') { S.shots[d.idx].p = [p.x, p.y, p.z]; S.shots[d.idx].set = true; }
@@ -284,6 +286,7 @@ function momentOf(sel) {
   const T = S.timing;
   if (sel.kind === 'contact' || sel.kind === 'shoulder') return 0;
   if (sel.kind === 'incoming') return -T.preroll;
+  if (sel.kind === 'post') return T.duration;
   if (sel.kind === 'net') return M.ballNet;
   if (sel.kind === 'bounce') return T.ballBounce;
   if (sel.kind === 'cam') return keys[sel.idx] ? keys[sel.idx].t : null;
@@ -298,9 +301,9 @@ function syncShot() {
   const [a, b] = range();
   U.t = clamp(t, a, b);
 }
-const AXES = { incoming: 'xyz', contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', shoulder: 'xyz' };
+const AXES = { incoming: 'xyz', post: 'xyz', contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', shoulder: 'xyz' };
 function groupItems(g) {
-  if (g === 'ball') return [{ kind: 'incoming', idx: 0, label: 'Incoming' }, { kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'At net' }, { kind: 'bounce', idx: 0, label: 'Bounce' }];
+  if (g === 'ball') return [{ kind: 'incoming', idx: 0, label: 'Prestart' }, { kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'Net' }, { kind: 'bounce', idx: 0, label: 'End' }, { kind: 'post', idx: 0, label: 'Postcontact' }];
   if (g === 'camera') return S.shots.map((sh, i) => ({ kind: 'cam', idx: i, label: shotLabel(sh) }));
   return [{ kind: 'shoulder', idx: 0, label: 'Shoulder' }];
 }
@@ -308,6 +311,7 @@ function getPos(sel) {
   const k = sel.kind;
   if (k === 'contact') return S.ball.contact.slice();
   if (k === 'incoming') return S.ball.incoming.slice();
+  if (k === 'post') return postPoint().slice();
   if (k === 'net') return [sol ? sol.netX : 0, S.ball.netY, 0];
   if (k === 'bounce') return [S.ball.bounce[0], 0, S.ball.bounce[1]];
   if (k === 'cam') return S.shots[sel.idx].p.slice();
@@ -317,6 +321,7 @@ function setAxis(sel, i, v) {
   const k = sel.kind;
   if (k === 'contact') S.ball.contact[i] = i === 1 ? Math.max(0.05, v) : v;
   else if (k === 'incoming') S.ball.incoming[i] = i === 1 ? Math.max(0.05, v) : v;
+  else if (k === 'post') { S.ball.post = postPoint().slice(); S.ball.post[i] = i === 1 ? Math.max(0.05, v) : v; }
   else if (k === 'net') S.ball.netY = Math.max(0.2, v);
   else if (k === 'bounce') S.ball.bounce[i === 0 ? 0 : 1] = v;
   else if (k === 'cam') { S.shots[sel.idx].p[i] = v; S.shots[sel.idx].set = true; }
@@ -796,9 +801,27 @@ function incomingSpeed() { // real km/h as the ball reaches the racket
   const vx = (Cc[0] - I[0]) / Tr, vz = (Cc[2] - I[2]) / Tr, vy = (Cc[1] - I[1] + 0.5 * 9.81 * Tr * Tr) / Tr;
   return Math.hypot(vx, vy, vz) * 3.6;
 }
+// After the bounce: the flight's own path, or, once Postcontact is set, a free arc from the
+// bounce to the Postcontact mark at the last frame.
+function flightAfter(t, out) {
+  const T = S.timing, span = Math.max(1e-3, T.ballBounce - T.ballStart);
+  const tau = sol.tLand + (t - T.ballBounce) * slopeAt(S.curves.ball, 1) * sol.tLand / span;
+  return sol.posAt(Math.min(tau, sol.tEnd), out);
+}
+const postTmp = new V3();
+function postPoint() { return S.ball.post || (sol && sol.ok ? flightAfter(S.timing.duration, postTmp).toArray() : [0, 0.5, -14]); }
+function postAt(t, out) {
+  const T = S.timing, span = T.duration - T.ballBounce;
+  const L = sol.posAt(sol.tLand, postTmp), P = S.ball.post;
+  if (span <= 1e-3) return out.copy(L);
+  const slow = Math.max(0.05, (T.ballBounce - T.ballStart) / sol.tLand), Tr = span / slow, tr = (t - T.ballBounce) / slow, g = -9.81;
+  const v = [(P[0] - L.x) / Tr, (P[1] - L.y - 0.5 * g * Tr * Tr) / Tr, (P[2] - L.z) / Tr];
+  return out.set(L.x + v[0] * tr, L.y + v[1] * tr + 0.5 * g * tr * tr, L.z + v[2] * tr);
+}
 function ballAt(t, out) {
   if (t <= S.timing.ballStart) return incomingAt(t, out);
   if (!sol || !sol.ok) return out.fromArray(S.ball.contact);
+  if (t > S.timing.ballBounce) return S.ball.post ? postAt(t, out) : flightAfter(t, out);
   const T = S.timing, span = Math.max(1e-3, T.ballBounce - T.ballStart);
   let tau;
   if (t <= T.ballBounce) tau = evalCurve(S.curves.ball, (t - T.ballStart) / span) * sol.tLand;
@@ -811,7 +834,7 @@ const look = new V3();
 // before contact), then eases from that aim into the shots' own aim by the End shot.
 const ballAim = new V3();
 function trackWeight(t) {
-  if (S.camera.track === false || !keys.length) return 0;
+  if (S.camera.track === 'off' || S.camera.track === false || !keys.length) return 0;
   const tb = S.timing.ballBounce, te = keys[keys.length - 1].t;
   if (t <= tb) return 1;
   if (t >= te) return 0;
@@ -821,7 +844,8 @@ function trackWeight(t) {
 function aimAtBall(t, o) {
   const w = trackWeight(t);
   if (w <= 0) return;
-  ballAt(t, ballAim);
+  if (S.camera.track === 'landing') ballAim.set(S.ball.bounce[0], R, S.ball.bounce[1]);
+  else ballAt(t, ballAim);
   const dx = ballAim.x - o.pos.x, dy = ballAim.y - o.pos.y, dz = ballAim.z - o.pos.z, d = Math.hypot(dx, dy, dz);
   if (d < 0.3) return;
   let yaw = Math.atan2(dx, -dz) * 180 / Math.PI;
@@ -889,7 +913,7 @@ function rebuild() {
 
   traj.geometry.dispose();
   traj.geometry = new THREE.BufferGeometry();
-  if (sol.ok) traj.geometry.setAttribute('position', new THREE.Float32BufferAttribute(sol.P, 3));
+  if (sol.ok) { const pts = [], a = S.timing.ballStart, b2 = S.timing.duration; for (let k = 0; k <= 240; k++) pts.push(ballAt(a + (b2 - a) * k / 240, new V3())); traj.geometry.setFromPoints(pts); }
   camPath.geometry.dispose();
   camPath.geometry = new THREE.BufferGeometry().setFromPoints(rig.curve ? rig.curve.getSpacedPoints(300) : rig.pts);
   const tick = [];
@@ -900,6 +924,7 @@ function rebuild() {
 
   hContact.position.fromArray(S.ball.contact);
   hIncoming.position.fromArray(S.ball.incoming);
+  hPost.position.fromArray(postPoint());
   { const pts = [], t0 = -S.timing.preroll, t1 = S.timing.ballStart; for (let k = 0; k <= 40; k++) pts.push(incomingAt(t0 + (t1 - t0) * k / 40, new V3()));
     trajIn.geometry.dispose(); trajIn.geometry = new THREE.BufferGeometry().setFromPoints(pts); trajIn.computeLineDistances(); }
   hBounce.position.set(S.ball.bounce[0], 0, S.ball.bounce[1]);
@@ -927,16 +952,19 @@ const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
 {
   const P = panel;
   let s = P.section('Ball');
-  P.num(s, 'Incoming x', { get: () => S.ball.incoming[0], set: (v) => (S.ball.incoming[0] = v), unit: 'm' });
-  P.num(s, 'Incoming height', { get: () => S.ball.incoming[1], set: (v) => (S.ball.incoming[1] = Math.max(0.05, v)), unit: 'm', min: 0.05 });
-  P.num(s, 'Incoming z', { get: () => S.ball.incoming[2], set: (v) => (S.ball.incoming[2] = v), unit: 'm' });
-  P.readout(s, 'Incoming speed', () => f2(incomingSpeed(), 1) + ' km/h');
+  P.num(s, 'Prestart x', { get: () => S.ball.incoming[0], set: (v) => (S.ball.incoming[0] = v), unit: 'm' });
+  P.num(s, 'Prestart height', { get: () => S.ball.incoming[1], set: (v) => (S.ball.incoming[1] = Math.max(0.05, v)), unit: 'm', min: 0.05 });
+  P.num(s, 'Prestart z', { get: () => S.ball.incoming[2], set: (v) => (S.ball.incoming[2] = v), unit: 'm' });
+  P.readout(s, 'Speed into the racket', () => f2(incomingSpeed(), 1) + ' km/h');
   P.num(s, 'Contact x', { get: () => S.ball.contact[0], set: (v) => (S.ball.contact[0] = v), unit: 'm' });
   P.num(s, 'Contact height', { get: () => S.ball.contact[1], set: (v) => (S.ball.contact[1] = v), unit: 'm', min: 0.05 });
   P.num(s, 'Contact z', { get: () => S.ball.contact[2], set: (v) => (S.ball.contact[2] = v), unit: 'm' });
   P.num(s, 'Net crossing', { get: () => S.ball.netY, set: (v) => (S.ball.netY = v), unit: 'm', min: 0.2 });
-  P.num(s, 'Bounce x', { get: () => S.ball.bounce[0], set: (v) => (S.ball.bounce[0] = v), unit: 'm' });
-  P.num(s, 'Bounce z', { get: () => S.ball.bounce[1], set: (v) => (S.ball.bounce[1] = v), unit: 'm' });
+  P.num(s, 'End x', { get: () => S.ball.bounce[0], set: (v) => (S.ball.bounce[0] = v), unit: 'm' });
+  P.num(s, 'End z', { get: () => S.ball.bounce[1], set: (v) => (S.ball.bounce[1] = v), unit: 'm' });
+  P.num(s, 'Postcontact x', { get: () => postPoint()[0], set: (v) => { S.ball.post = postPoint().slice(); S.ball.post[0] = v; }, unit: 'm' });
+  P.num(s, 'Postcontact height', { get: () => postPoint()[1], set: (v) => { S.ball.post = postPoint().slice(); S.ball.post[1] = Math.max(0.05, v); }, unit: 'm', min: 0.05 });
+  P.num(s, 'Postcontact z', { get: () => postPoint()[2], set: (v) => { S.ball.post = postPoint().slice(); S.ball.post[2] = v; }, unit: 'm' });
   P.num(s, 'Strength', {
     get: () => (sol && sol.ok ? sol.speed * 3.6 : NaN), unit: 'km/h', digits: 1, step: 0.5, min: 20, max: 260,
     set: (v) => { const y = netYForSpeed(S.ball, v); if (y != null) S.ball.netY = y; },
@@ -1000,7 +1028,6 @@ function rebuildCamPanel() {
   const acts = el('div', 'btns', camPanelWrap);
   P.btn(acts, 'Smooth', smoothShots);
   P.btn(acts, 'Even speed', evenSpeed);
-  P.check(camPanelWrap, 'Keep the ball centred (up to the bounce)', { get: () => S.camera.track !== false, set: (v) => { S.camera.track = !!v; rebuild(); } });
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => deleteShot());
   P.btn(acts, 'Birdseye end', () => {
@@ -1152,6 +1179,9 @@ function renderLog() {
 }
 renderLog();
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+// what the Shot camera keeps centred up to the bounce
+function markTrack() { document.querySelectorAll('[data-track]').forEach((b) => b.classList.toggle('on', b.dataset.track === (S.camera.track || 'ball'))); }
+document.querySelectorAll('[data-track]').forEach((b) => b.addEventListener('click', () => { S.camera.track = b.dataset.track; markTrack(); commit(); }));
 // what the Director view shows (the Shot view is never affected)
 if (!U.show) U.show = { racket: true, ball: true, cam: true, stops: true };
 function markShow() { document.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('on', U.show[b.dataset.show] !== false)); }
@@ -1261,6 +1291,7 @@ function tick(now) {
     setTimeout(saveFile, 3000);
   }
   committed = JSON.stringify(S);
+  markTrack();
   renderLog();
   rebuild();
   renderShotpad();
