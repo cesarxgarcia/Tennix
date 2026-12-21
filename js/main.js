@@ -29,7 +29,8 @@ const U = Object.assign(
   (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })(),
 );
 U.playing = false;
-setTheme(U.theme || 'light');
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+setTheme(darkMQ.matches ? 'dark' : 'light'); // follows the system
 let uiSaved = '';
 setInterval(() => { const s = JSON.stringify(U); if (s !== uiSaved) { try { localStorage.setItem(UI_KEY, s); uiSaved = s; } catch {} } }, 800);
 
@@ -47,8 +48,9 @@ function commit() {
   if (committed) undo.push(committed);
   if (undo.length > 300) undo.shift();
   redo = []; committed = s; scheduleSave();
+  if (window.__logReady) renderLog();
 }
-function restore(s) { loadSetup(JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); }
+function restore(s) { loadSetup(JSON.parse(s)); committed = s; rebuild(); rebuildCamPanel(); scheduleSave(); if (window.__logReady) renderLog(); }
 function doUndo() { if (!undo.length) return; redo.push(committed); restore(undo.pop()); }
 function doRedo() { if (!redo.length) return; undo.push(committed); restore(redo.pop()); }
 
@@ -934,21 +936,90 @@ playBtn.addEventListener('click', () => { if (!U.playing && U.t >= range()[1] - 
 $('#loop').addEventListener('change', (e) => { U.loop = e.target.checked; });
 $('#rate').addEventListener('change', (e) => { U.rate = parseFloat(e.target.value); });
 $('#toStart').addEventListener('click', () => { U.t = range()[0]; });
+// pane toggles drawn like Claude's: a rounded box with a short bar on the pane's side
+const paneIcon = (side) => '<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="3" width="14" height="12" rx="2.5"/><path d="M' + (side === 'left' ? 5.75 : 12.25) + ' 6.25v5.5"/></svg>';
 const panelBtn = $('#panelBtn');
-function applyPanel() { $('#app').classList.toggle('nopanel', !!U.panelHidden); panelBtn.textContent = U.panelHidden ? 'Show panel' : 'Hide panel'; }
+panelBtn.innerHTML = paneIcon('right');
+function applyPanel() { $('#app').classList.toggle('nopanel', !!U.panelHidden); panelBtn.title = U.panelHidden ? 'Show the right panel' : 'Hide the right panel'; panelBtn.classList.toggle('on', !U.panelHidden); }
 panelBtn.addEventListener('click', () => { U.panelHidden = !U.panelHidden; applyPanel(); });
 applyPanel();
-const themeBtn = $('#themeBtn');
 function applyTheme() {
-  setTheme(U.theme || 'light');
+  setTheme(darkMQ.matches ? 'dark' : 'light');
   for (const r of [rDir, rShot]) r.setClearColor(C.clear);
   retone(scene);
   const h = handleFor(U.sel);
   for (const m of handles) m.material.color.set(m === h ? C.sel : C[m.userData.tone]);
-  themeBtn.textContent = U.theme === 'dark' ? 'Light mode' : 'Dark mode';
 }
-themeBtn.addEventListener('click', () => { U.theme = U.theme === 'dark' ? 'light' : 'dark'; applyTheme(); });
+darkMQ.addEventListener('change', applyTheme);
 applyTheme();
+
+// ---------- saved lines (left pane) ----------
+const logBtn = $('#logBtn');
+logBtn.innerHTML = paneIcon('left');
+function applyLog() { $('#app').classList.toggle('nolog', !!U.logHidden); logBtn.title = U.logHidden ? 'Show the saved lines' : 'Hide the saved lines'; logBtn.classList.toggle('on', !U.logHidden); }
+logBtn.addEventListener('click', () => { U.logHidden = !U.logHidden; applyLog(); });
+applyLog();
+const LOG = {
+  ball: {
+    title: 'Ball lines', word: 'Ball line',
+    take: () => ({ ball: clone(S.ball), curve: clone(S.curves.ball), ballStart: S.timing.ballStart, ballBounce: S.timing.ballBounce }),
+    put: (e) => { S.ball = clone(e.ball); S.curves.ball = clone(e.curve); S.timing.ballStart = e.ballStart; S.timing.ballBounce = e.ballBounce; },
+  },
+  cam: {
+    title: 'Camera lines', word: 'Camera line',
+    take: () => ({ shots: clone(S.shots), base: clone(S.base) }),
+    put: (e) => { S.shots = clone(e.shots); S.base = clone(e.base); },
+  },
+};
+const sameLine = (k, e) => { const a = LOG[k].take(); return Object.keys(a).every((f) => JSON.stringify(a[f]) === JSON.stringify(e[f])); };
+const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+function saveLine(k, name) {
+  const list = S.log[k];
+  const e = { name: name || LOG[k].word + ' ' + (list.length + 1), at: new Date().toISOString(), ...LOG[k].take() };
+  list.unshift(e); // latest at the top
+  return e;
+}
+function loadLine(k, i) {
+  const e = S.log[k][i];
+  if (!e || sameLine(k, e)) return;
+  if (!S.log[k].some((x) => sameLine(k, x))) saveLine(k, 'Before loading “' + e.name + '”'); // never lose the line on screen
+  LOG[k].put(e);
+  if (U.sel) select(null);
+  rebuild(); rebuildCamPanel(); renderSelbar(); commit(); renderLog();
+  setStatus('loaded ' + LOG[k].word.toLowerCase() + ': ' + e.name);
+}
+function renderLog() {
+  for (const k of ['ball', 'cam']) {
+    const root = $(k === 'ball' ? '#logBall' : '#logCam');
+    root.innerHTML = '';
+    const head = el('div', 'loghead', root);
+    el('h3', null, head, LOG[k].title);
+    const sv = el('button', 'logsave', head, 'Save current');
+    sv.title = 'Add the ' + LOG[k].word.toLowerCase() + ' on screen to the top of this list';
+    sv.addEventListener('click', () => { saveLine(k); commit(); renderLog(); });
+    const list = el('div', 'loglist', root);
+    if (!S.log[k].length) el('div', 'lempty', list, 'Nothing saved yet.');
+    S.log[k].forEach((e, i) => {
+      const row = el('div', 'logrow' + (sameLine(k, e) ? ' cur' : ''), list);
+      row.title = 'Click to load · double-click the name to rename';
+      const nm = el('span', 'lname', row, e.name);
+      if (sameLine(k, e)) el('span', 'ltag', nm, 'on screen');
+      const del = el('button', 'ldel', row, '×');
+      del.title = 'Remove from the list (⌘Z brings it back)';
+      el('span', 'lwhen', row, when(e.at));
+      row.addEventListener('click', (ev) => { if (ev.target === del || nm.isContentEditable) return; loadLine(k, i); });
+      del.addEventListener('click', () => { S.log[k].splice(i, 1); commit(); renderLog(); });
+      nm.addEventListener('dblclick', (ev) => {
+        ev.stopPropagation(); nm.textContent = e.name; nm.contentEditable = 'true'; nm.focus();
+        const r = document.createRange(); r.selectNodeContents(nm); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      });
+      const done = (keep) => { if (nm.isContentEditable) { nm.contentEditable = 'false'; const v = nm.textContent.trim(); if (keep && v) e.name = v; commit(); renderLog(); } };
+      nm.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); done(true); } if (ev.key === 'Escape') done(false); });
+      nm.addEventListener('blur', () => done(true));
+    });
+  }
+}
+renderLog();
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 document.querySelectorAll('[data-solo]').forEach((b) => b.addEventListener('click', () => { U.solo = U.solo === b.dataset.solo ? null : b.dataset.solo; layout(); }));
 
@@ -1040,6 +1111,7 @@ function tick(now) {
     setTimeout(saveFile, 3000);
   }
   committed = JSON.stringify(S);
+  renderLog();
   rebuild();
   renderShotpad();
   select(U.sel);

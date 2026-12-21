@@ -25,7 +25,7 @@ button, select { font: inherit; color: var(--text); background: var(--btn); bord
 button:hover { background: var(--btnh); }
 button.on { border-color: var(--cam); color: var(--strong); }
 
-#app { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: 100vh; overflow: hidden; }
+#app { --logw: 230px; --panw: 300px; display: grid; grid-template-columns: var(--logw) minmax(0, 1fr) var(--panw); height: 100vh; overflow: hidden; }
 main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-width: 0; min-height: 0; height: 100vh; overflow: hidden; }
 
 #views { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 1px; background: var(--line); min-height: 0; }
@@ -106,7 +106,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .shotpad .padhead { display: flex; gap: 6px; align-items: center; }
 .shotpad .tog { padding: 0 5px; font-size: 10px; line-height: 16px; }
 .shotpad.closed { padding: 3px 6px; }
-#app.nopanel { grid-template-columns: minmax(0, 1fr) 0; }
+#app.nopanel { --panw: 0px; }
 #app.nopanel #panel { display: none; }
 .shotpad .padsteps { align-items: center; }
 .shotpad .wheel { width: 64px; height: 20px; border: 1px solid var(--bord); border-radius: 4px; cursor: ew-resize; touch-action: none;
@@ -118,3 +118,26 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .delbtn { position: absolute; right: 8px; bottom: 6px; width: 34px; height: 30px; display: grid; place-items: center; padding: 0; background: var(--glass); color: var(--del); border-color: var(--delb); z-index: 3; }
 .delbtn:hover { background: var(--delh); }
 .delbtn:disabled { color: var(--off); border-color: var(--bord); }
+
+#app.nolog { --logw: 0px; }
+#app.nolog #log { display: none; }
+#log { display: grid; grid-template-rows: 1fr 1fr; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); overflow: hidden; }
+.loghalf { display: flex; flex-direction: column; min-height: 0; padding: 8px 10px; }
+.loghalf + .loghalf { border-top: 1px solid var(--line); }
+.loghalf .loghead { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.loghalf h3 { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--strong); flex: 1; }
+.loghalf .logsave { padding: 1px 8px; font-size: 11px; }
+.loghalf .loglist { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.logrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 5px 7px; border: 1px solid var(--bord); border-radius: 5px; cursor: pointer; }
+.logrow:hover { border-color: var(--btnb); background: var(--btnh); }
+.logrow.cur { border-color: var(--cam); }
+.logrow .lname { color: var(--strong); line-height: 1.3; outline: none; }
+.logrow .lname[contenteditable="true"] { background: var(--input); box-shadow: 0 0 0 1px var(--cam); border-radius: 2px; cursor: text; }
+.logrow .lwhen { grid-column: 1; font-family: var(--mono); font-size: 10px; color: var(--dim); }
+.logrow .ltag { color: var(--cam); font-size: 10px; margin-left: 6px; font-family: inherit; }
+.logrow .ldel { grid-row: 1 / span 2; grid-column: 2; align-self: center; padding: 0 6px; font-size: 12px; line-height: 18px; background: transparent; border-color: transparent; color: var(--dim); }
+.logrow .ldel:hover { color: var(--del); border-color: var(--delb); background: var(--delh); }
+.loghalf .lempty { color: var(--dim); font-size: 11px; }
+.panebtn { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; background: transparent; border-color: transparent; color: var(--strong); }
+.panebtn:hover { background: var(--btnh); }
+.panebtn:not(.on) { color: var(--dim); }

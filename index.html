@@ -14,6 +14,7 @@
 </head>
 <body>
 <div id="app">
+  <aside id="log"><section class="loghalf" id="logBall"></section><section class="loghalf" id="logCam"></section></aside>
   <main>
     <div id="views">
       <section class="view" id="dirView">
@@ -33,13 +34,13 @@
       </section>
     </div>
     <div id="transport">
+      <button id="logBtn" class="panebtn"></button>
       <button id="toStart" title="Start (Home)">⏮</button>
       <button id="play">Play</button>
       <label class="chk"><input type="checkbox" id="loop"> Loop</label>
       <select id="rate"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select>
       <span class="keys">Space play · ←/→ frame (Shift 0.1 s) · ⌘Z undo · drag bar ends and shots, Shift snaps</span>
-      <button id="panelBtn" title="Hide or show the right panel">Hide panel</button>
-      <button id="themeBtn" title="Switch between light and dark">Dark mode</button>
+      <button id="panelBtn" class="panebtn"></button>
     </div>
     <canvas id="tl"></canvas>
     <div id="curves"><canvas id="cvBall"></canvas><canvas id="cvCam"></canvas></div>
