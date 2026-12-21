@@ -875,19 +875,31 @@ function trackWeight(t) {
   const u = (t - tb) / (te - tb);
   return 1 - u * u * (3 - 2 * u);
 }
+// The aim never sweeps through empty angles: it looks at a point that slides from the ball
+// (or the landing) to the spot the End shot looks at on the court, so the camera reels in on
+// the court and arrives exactly on the End framing.
+const endFocus = new V3();
+function endFocusOf(out) {
+  const e = S.shots[S.shots.length - 1], f = forwardOf(e.yaw, e.pitch, tmpB);
+  const d = f.y < -0.05 ? e.p[1] / -f.y : 20; // where its view meets the ground
+  return out.set(e.p[0] + f.x * d, e.p[1] + f.y * d, e.p[2] + f.z * d);
+}
 function aimAtBall(t, o) {
   const w = trackWeight(t);
-  if (w <= 0) return;
+  if (S.camera.track === 'off' || S.camera.track === false || !keys.length) return;
   if (S.camera.track === 'landing') ballAim.set(S.ball.bounce[0], R, S.ball.bounce[1]);
   else ballAt(t, ballAim);
+  if (w < 1) ballAim.lerp(endFocusOf(endFocus), 1 - w);
   const dx = ballAim.x - o.pos.x, dy = ballAim.y - o.pos.y, dz = ballAim.z - o.pos.z, d = Math.hypot(dx, dy, dz);
   if (d < 0.3) return;
-  let yaw = Math.atan2(dx, -dz) * 180 / Math.PI;
-  const pitch = Math.asin(-dy / d) * 180 / Math.PI;
-  while (yaw - o.yaw > 180) yaw -= 360;
-  while (yaw - o.yaw < -180) yaw += 360;
-  o.yaw += (yaw - o.yaw) * w;
-  o.pitch += (pitch - o.pitch) * w;
+  const e = S.shots[S.shots.length - 1], horiz = Math.hypot(dx, dz);
+  let yaw = horiz > 1e-4 ? Math.atan2(dx, -dz) * 180 / Math.PI : e.yaw;
+  while (yaw - e.yaw > 180) yaw -= 360;
+  while (yaw - e.yaw < -180) yaw += 360;
+  const near = clamp01(1 - horiz / 1.5); // looking almost straight down: the heading comes from End
+  yaw += (e.yaw - yaw) * near * near * (3 - 2 * near);
+  o.yaw = yaw;
+  o.pitch = Math.asin(clamp(-dy / d, -1, 1)) * 180 / Math.PI;
 }
 // ---------- follow ----------
 const fTmp = new V3(), fTmp2 = new V3(), rigTmp = { pos: new V3() };
