@@ -1203,6 +1203,11 @@ playBtn.addEventListener('click', () => { if (!U.playing && U.t >= range()[1] - 
 $('#loop').addEventListener('change', (e) => { U.loop = e.target.checked; });
 $('#rate').addEventListener('change', (e) => { U.rate = parseFloat(e.target.value); });
 $('#toStart').addEventListener('click', () => { U.t = range()[0]; });
+$('#copyT').addEventListener('click', async () => {
+  const txt = U.t.toFixed(2) + ' s', b = $('#copyT');
+  try { await navigator.clipboard.writeText(txt); } catch { const ta = el('textarea', null, document.body); ta.value = txt; ta.select(); document.execCommand('copy'); ta.remove(); }
+  b.textContent = 'Copied ' + txt; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'Copy time'; }, 1200);
+});
 // pane toggles drawn like Claude's: a rounded box with a short bar on the pane's side
 const paneIcon = (side) => '<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="3" width="14" height="12" rx="2.5"/><path d="M' + (side === 'left' ? 5.75 : 12.25) + ' 6.25v5.5"/></svg>';
 const panelBtn = $('#panelBtn');
