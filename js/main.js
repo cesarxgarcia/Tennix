@@ -161,7 +161,8 @@ const aimTicks = new THREE.LineSegments(new THREE.BufferGeometry(), tone(new THR
 const camPath = new THREE.Line(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial({ transparent: true, opacity: 0.75 }), 'cam'));
 const frus = new THREE.LineSegments(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial(), 'cam'));
 const lookLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3(0, 0, -1)]), tone(new THREE.LineDashedMaterial({ dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.5 }), 'cam'));
-editor.add(traj, camPath, frus, lookLine, aimTicks);
+const trajIn = new THREE.Line(new THREE.BufferGeometry(), tone(new THREE.LineDashedMaterial({ dashSize: 0.2, gapSize: 0.14, transparent: true, opacity: 0.5 }), 'ball'));
+editor.add(traj, trajIn, camPath, frus, lookLine, aimTicks);
 
 function ringGeo(r, n = 48) { const p = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; p.push(new V3(Math.cos(a) * r, 0, Math.sin(a) * r)); } return new THREE.BufferGeometry().setFromPoints(p); }
 const bounceRing = new THREE.Line(ringGeo(0.22), tone(new THREE.LineBasicMaterial(), 'ball'));
@@ -184,6 +185,7 @@ function makeHandle(kind, idx, color) {
   editor.add(m); handles.push(m);
   return m;
 }
+const hIncoming = makeHandle('incoming', 0, 'ball');
 const hContact = makeHandle('contact', 0, 'ball');
 const hNet = makeHandle('net', 0, 'ball');
 const hBounce = makeHandle('bounce', 0, 'ball');
@@ -193,7 +195,7 @@ function syncCamHandles() {
   while (camHandles.length > S.shots.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
   while (camHandles.length < S.shots.length) camHandles.push(makeHandle('cam', camHandles.length, 'cam'));
 }
-const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
+const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { incoming: hIncoming, contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
 
 const tc = new TransformControls(dirCam, dirCanvas);
 // restore the last director view
@@ -212,6 +214,7 @@ tc.addEventListener('objectChange', () => { writeHandle(tc.object); rebuild(); }
 function writeHandle(h) {
   const p = h.position, d = h.userData;
   if (d.kind === 'contact') S.ball.contact = [p.x, Math.max(0.05, p.y), p.z];
+  else if (d.kind === 'incoming') S.ball.incoming = [p.x, Math.max(0.05, p.y), p.z];
   else if (d.kind === 'bounce') S.ball.bounce = [p.x, p.z];
   else if (d.kind === 'net') S.ball.netY = Math.max(0.2, p.y);
   else if (d.kind === 'cam') { S.shots[d.idx].p = [p.x, p.y, p.z]; S.shots[d.idx].set = true; }
@@ -280,6 +283,7 @@ function momentOf(sel) {
   if (!sel) return null;
   const T = S.timing;
   if (sel.kind === 'contact' || sel.kind === 'shoulder') return 0;
+  if (sel.kind === 'incoming') return -T.preroll;
   if (sel.kind === 'net') return M.ballNet;
   if (sel.kind === 'bounce') return T.ballBounce;
   if (sel.kind === 'cam') return keys[sel.idx] ? keys[sel.idx].t : null;
@@ -294,15 +298,16 @@ function syncShot() {
   const [a, b] = range();
   U.t = clamp(t, a, b);
 }
-const AXES = { contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', shoulder: 'xyz' };
+const AXES = { incoming: 'xyz', contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', shoulder: 'xyz' };
 function groupItems(g) {
-  if (g === 'ball') return [{ kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'At net' }, { kind: 'bounce', idx: 0, label: 'Bounce' }];
+  if (g === 'ball') return [{ kind: 'incoming', idx: 0, label: 'Incoming' }, { kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'At net' }, { kind: 'bounce', idx: 0, label: 'Bounce' }];
   if (g === 'camera') return S.shots.map((sh, i) => ({ kind: 'cam', idx: i, label: shotLabel(sh) }));
   return [{ kind: 'shoulder', idx: 0, label: 'Shoulder' }];
 }
 function getPos(sel) {
   const k = sel.kind;
   if (k === 'contact') return S.ball.contact.slice();
+  if (k === 'incoming') return S.ball.incoming.slice();
   if (k === 'net') return [sol ? sol.netX : 0, S.ball.netY, 0];
   if (k === 'bounce') return [S.ball.bounce[0], 0, S.ball.bounce[1]];
   if (k === 'cam') return S.shots[sel.idx].p.slice();
@@ -311,6 +316,7 @@ function getPos(sel) {
 function setAxis(sel, i, v) {
   const k = sel.kind;
   if (k === 'contact') S.ball.contact[i] = i === 1 ? Math.max(0.05, v) : v;
+  else if (k === 'incoming') S.ball.incoming[i] = i === 1 ? Math.max(0.05, v) : v;
   else if (k === 'net') S.ball.netY = Math.max(0.2, v);
   else if (k === 'bounce') S.ball.bounce[i === 0 ? 0 : 1] = v;
   else if (k === 'cam') { S.shots[sel.idx].p[i] = v; S.shots[sel.idx].set = true; }
@@ -773,8 +779,26 @@ function refreshShotpad() {
 
 // ---------- evaluation ----------
 const tmpA = new V3(), tmpB = new V3();
+// Before contact: the ball coming from the other side, a free arc (gravity, in the same slow
+// motion as the shot) from the Incoming mark at the first frame into the contact point.
+function incomingAt(t, out) {
+  const T = S.timing, t0 = -T.preroll, span = T.ballStart - t0;
+  if (span <= 1e-3 || !S.ball.incoming) return out.fromArray(S.ball.contact);
+  const slow = sol && sol.ok ? Math.max(0.05, (T.ballBounce - T.ballStart) / sol.tLand) : 1;
+  const Tr = span / slow, tr = (t - t0) / slow, I = S.ball.incoming, Cc = S.ball.contact, g = -9.81;
+  const v = [(Cc[0] - I[0]) / Tr, (Cc[1] - I[1] - 0.5 * g * Tr * Tr) / Tr, (Cc[2] - I[2]) / Tr];
+  return out.set(I[0] + v[0] * tr, I[1] + v[1] * tr + 0.5 * g * tr * tr, I[2] + v[2] * tr);
+}
+function incomingSpeed() { // real km/h as the ball reaches the racket
+  const T = S.timing, span = T.ballStart + T.preroll;
+  if (!sol || !sol.ok || span <= 1e-3) return null;
+  const slow = (T.ballBounce - T.ballStart) / sol.tLand, Tr = span / slow, I = S.ball.incoming, Cc = S.ball.contact;
+  const vx = (Cc[0] - I[0]) / Tr, vz = (Cc[2] - I[2]) / Tr, vy = (Cc[1] - I[1] + 0.5 * 9.81 * Tr * Tr) / Tr;
+  return Math.hypot(vx, vy, vz) * 3.6;
+}
 function ballAt(t, out) {
-  if (!sol || !sol.ok || t <= S.timing.ballStart) return out.fromArray(S.ball.contact);
+  if (t <= S.timing.ballStart) return incomingAt(t, out);
+  if (!sol || !sol.ok) return out.fromArray(S.ball.contact);
   const T = S.timing, span = Math.max(1e-3, T.ballBounce - T.ballStart);
   let tau;
   if (t <= T.ballBounce) tau = evalCurve(S.curves.ball, (t - T.ballStart) / span) * sol.tLand;
@@ -875,6 +899,9 @@ function rebuild() {
   aimTicks.geometry.setAttribute('position', new THREE.Float32BufferAttribute(tick, 3));
 
   hContact.position.fromArray(S.ball.contact);
+  hIncoming.position.fromArray(S.ball.incoming);
+  { const pts = [], t0 = -S.timing.preroll, t1 = S.timing.ballStart; for (let k = 0; k <= 40; k++) pts.push(incomingAt(t0 + (t1 - t0) * k / 40, new V3()));
+    trajIn.geometry.dispose(); trajIn.geometry = new THREE.BufferGeometry().setFromPoints(pts); trajIn.computeLineDistances(); }
   hBounce.position.set(S.ball.bounce[0], 0, S.ball.bounce[1]);
   bounceRing.position.set(S.ball.bounce[0], 0.004, S.ball.bounce[1]);
   hNet.position.set(sol.netX, S.ball.netY, 0);
@@ -900,6 +927,10 @@ const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
 {
   const P = panel;
   let s = P.section('Ball');
+  P.num(s, 'Incoming x', { get: () => S.ball.incoming[0], set: (v) => (S.ball.incoming[0] = v), unit: 'm' });
+  P.num(s, 'Incoming height', { get: () => S.ball.incoming[1], set: (v) => (S.ball.incoming[1] = Math.max(0.05, v)), unit: 'm', min: 0.05 });
+  P.num(s, 'Incoming z', { get: () => S.ball.incoming[2], set: (v) => (S.ball.incoming[2] = v), unit: 'm' });
+  P.readout(s, 'Incoming speed', () => f2(incomingSpeed(), 1) + ' km/h');
   P.num(s, 'Contact x', { get: () => S.ball.contact[0], set: (v) => (S.ball.contact[0] = v), unit: 'm' });
   P.num(s, 'Contact height', { get: () => S.ball.contact[1], set: (v) => (S.ball.contact[1] = v), unit: 'm', min: 0.05 });
   P.num(s, 'Contact z', { get: () => S.ball.contact[2], set: (v) => (S.ball.contact[2] = v), unit: 'm' });
@@ -1193,7 +1224,7 @@ function tick(now) {
     ballMesh.scale.setScalar(U.dirBall); editor.visible = true; tcHelper.visible = !!tc.object;
     const sw = U.show, bOn = sw.ball !== false, cOn = sw.cam !== false;
     racket.group.visible = sw.racket !== false;
-    ballMesh.visible = traj.visible = bounceRing.visible = netRing.visible = bOn;
+    ballMesh.visible = traj.visible = trajIn.visible = bounceRing.visible = netRing.visible = bOn;
     camPath.visible = frus.visible = lookLine.visible = aimTicks.visible = cOn;
     for (const h of handles) h.visible = handleShown(h);
     sideDots.visible = dirCam === dirOrtho && Math.abs(dirCam.getWorldDirection(tmpDir).y) < 0.5; // side-on
@@ -1203,7 +1234,7 @@ function tick(now) {
   if ($('#shotView').offsetParent) {
     ballMesh.scale.setScalar(U.shotBall); editor.visible = U.guides; frus.visible = lookLine.visible = false; tcHelper.visible = false;
     for (const h of handles) h.visible = false;
-    racket.group.visible = ballMesh.visible = traj.visible = bounceRing.visible = netRing.visible = camPath.visible = aimTicks.visible = true;
+    racket.group.visible = ballMesh.visible = traj.visible = trajIn.visible = bounceRing.visible = netRing.visible = camPath.visible = aimTicks.visible = true;
     sideDots.visible = false;
     setLineView(shotCanvas.clientWidth, shotCanvas.clientHeight);
     rShot.render(scene, shotCam);

@@ -23,6 +23,7 @@ export const DEFAULTS = {
   version: 1,
   ball: {
     contact: [2.9, 0.95, 12.3], // racket contact: near deuce, just behind the baseline
+    incoming: [2.4, 1.15, 5.4], // where the ball coming from the other side is at the first frame
     bounce: [-3.6, -10.7],      // the one court mark: far deuce corner
     netY: 1.35,                 // ball centre height as it crosses the net
     drag: 1,                    // 1 = a real ball in still air, 0 = pure parabola
