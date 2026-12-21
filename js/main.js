@@ -896,8 +896,9 @@ function aimAtBall(t, o) {
   let yaw = horiz > 1e-4 ? Math.atan2(dx, -dz) * 180 / Math.PI : e.yaw;
   while (yaw - e.yaw > 180) yaw -= 360;
   while (yaw - e.yaw < -180) yaw += 360;
-  const near = clamp01(1 - horiz / 1.5); // looking almost straight down: the heading comes from End
-  yaw += (e.yaw - yaw) * near * near * (3 - 2 * near);
+  // the heading turns to End's as the pull goes (and fully once it looks almost straight down)
+  const near = clamp01(1 - horiz / 1.5), turn = Math.max(1 - w, near * near * (3 - 2 * near));
+  yaw += (e.yaw - yaw) * turn;
   o.yaw = yaw;
   o.pitch = Math.asin(clamp(-dy / d, -1, 1)) * 180 / Math.PI;
 }
