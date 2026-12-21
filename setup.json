@@ -48,7 +48,7 @@
     "follow": {
       "on": true,
       "back": 2.5,
-      "up": 0.6,
+      "up": 0,
       "side": 0,
       "catch": 0.35,
       "release": null
@@ -409,7 +409,7 @@
         "follow": {
           "on": true,
           "back": 2.5,
-          "up": 0.6,
+          "up": 0,
           "side": 0,
           "catch": 0.35,
           "release": null

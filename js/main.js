@@ -885,10 +885,22 @@ function followDir() { // the flight's direction on the ground, and the right of
   const c = S.ball.contact, b = S.ball.bounce, dx = b[0] - c[0], dz = b[1] - c[2], L = Math.hypot(dx, dz) || 1;
   return { x: dx / L, z: dz / L, rx: -dz / L, rz: dx / L };
 }
-function followAt(t, out) { // the ball plus the delta
-  const F = S.camera.follow, d = followDir();
-  ballAt(t, out);
-  out.x += -d.x * F.back + d.rx * F.side; out.y += F.up; out.z += -d.z * F.back + d.rz * F.side;
+// On the ball's own line, Behind metres back along it (so it looks up while the ball climbs);
+// until the ball is that far out, on the line drawn back from the racket.
+const fB = new V3(), fC = new V3(), fQ = new V3();
+function followAt(t, out) {
+  const F = S.camera.follow, d = followDir(), t0 = S.timing.ballStart, back = Math.max(0, F.back);
+  ballAt(t, fB); fC.fromArray(S.ball.contact);
+  const out0 = fB.distanceTo(fC);
+  if (out0 <= back) {
+    const tan = ballAt(t0 + 0.02, fQ).sub(fC).normalize();
+    out.copy(fC).addScaledVector(tan, -(back - out0));
+  } else {
+    let a = t0, b = t; // the moment the ball was Behind metres back
+    for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (ballAt(m, fQ).distanceTo(fB) > back) a = m; else b = m; }
+    ballAt((a + b) / 2, out);
+  }
+  out.x += d.rx * F.side; out.y += F.up; out.z += d.rz * F.side;
   return out;
 }
 function followTimes() {
@@ -1094,8 +1106,8 @@ function rebuildCamPanel() {
   { const F = S.camera.follow, fb = el('div', 'sub', camPanelWrap);
     el('h4', null, fb, 'Follow the ball');
     P.check(fb, 'On: from contact, ride behind the ball, then get pulled into End', { get: () => F.on, set: (v) => { F.on = !!v; rebuild(); } });
-    P.num(fb, 'Behind', { get: () => F.back, set: (v) => { F.back = v; rebuild(); }, unit: 'm', step: 0.1 });
-    P.num(fb, 'Above', { get: () => F.up, set: (v) => { F.up = v; rebuild(); }, unit: 'm', step: 0.1 });
+    P.num(fb, 'Behind, along its line', { get: () => F.back, set: (v) => { F.back = v; rebuild(); }, unit: 'm', step: 0.1 });
+    P.num(fb, 'Above the line', { get: () => F.up, set: (v) => { F.up = v; rebuild(); }, unit: 'm', step: 0.1 });
     P.num(fb, 'Right', { get: () => F.side, set: (v) => { F.side = v; rebuild(); }, unit: 'm', step: 0.1 });
     P.num(fb, 'Reach it in', { get: () => F.catch, set: (v) => { F.catch = Math.max(0.01, v); rebuild(); }, unit: 's', min: 0.01, step: 0.05 });
     P.num(fb, 'Pulled at', { get: () => followTimes().tR, set: (v) => { F.release = v; rebuild(); }, unit: 's', step: 0.05 });
