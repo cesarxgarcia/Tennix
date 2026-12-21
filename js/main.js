@@ -902,29 +902,49 @@ function aimCore(t, o) {
   o.yaw = yaw;
   o.pitch = Math.asin(clamp(-dy / d, -1, 1)) * 180 / Math.PI;
 }
-// Glide: from Hold from on, the spot the camera looks at on the court slides straight and
-// only forward from where it is to the spot the End shot looks at, easing in. The view never
-// runs past the End framing and never comes back.
-const pinO = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 }, gl0 = new V3(), glF = new V3();
-function groundFocus(o, out) { // where the view's centre meets the court
-  const f = forwardOf(o.yaw, o.pitch, tmpB);
-  const d = f.y < -0.02 ? o.pos.y / -f.y : 40;
-  return out.set(o.pos.x + f.x * d, 0, o.pos.z + f.z * d);
+// Glide: from Glide from on, the tilt keeps the far baseline at a steady place near the top
+// edge, easing to where the End shot has it, and the spot the view looks at on the court only
+// ever moves forward: the view never runs past the End framing and never comes back.
+function baselineDrop(pos, yaw) { // angle below level of the far baseline, straight ahead
+  const cy = Math.cos(yaw * Math.PI / 180);
+  const s = cy > 0.05 ? (pos.z + CL) / cy : 1e3;
+  return Math.atan2(pos.y, Math.max(0.01, s)) * 180 / Math.PI;
+}
+const ndcOf = (pitch, drop, fov) => Math.tan((pitch - drop) * Math.PI / 180) / Math.tan(fov * Math.PI / 360);
+const pitchFor = (y, drop, fov) => drop + Math.atan(y * Math.tan(fov * Math.PI / 360)) * 180 / Math.PI;
+const pinO = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 }, glO = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 };
+function holdPitch(t, o, ta, te, y0, yE) { // o already has the core aim at t
+  const u = clamp01((t - ta) / (te - ta)), y = y0 + (yE - y0) * u * u * (3 - 2 * u);
+  const pin = clamp(pitchFor(y, baselineDrop(o.pos, o.yaw), o.fov), -89, 90);
+  const k = clamp01((t - ta) / 0.3), b = k * k * (3 - 2 * k); // eases in, no kink
+  return o.pitch + (pin - o.pitch) * b;
+}
+function focusZ(o, pitch) { // where the view's centre meets the court, along z
+  const f = forwardOf(o.yaw, pitch, tmpB);
+  return f.y < -0.02 ? o.pos.z + f.z * o.pos.y / -f.y : -1e3;
 }
 function aimAtBall(t, o) {
   aimCore(t, o);
-  const H = S.camera.hold;
+  const H = S.camera.hold, e = S.shots[S.shots.length - 1];
   if (!H || !H.on || S.camera.track === 'off' || !keys.length) return;
   const te = keys[keys.length - 1].t, ta = H.from;
   if (t <= ta || ta >= te) return;
-  rig.at(ta, pinO); camPos(ta, pinO.pos); aimCore(ta, pinO); groundFocus(pinO, gl0);
-  const u = clamp01((t - ta) / (te - ta)), e = u * u * (3 - 2 * u);
-  glF.copy(gl0).lerp(endFocusOf(endFocus), e);
-  const hy = o.yaw * Math.PI / 180, dx = glF.x - o.pos.x, dz = glF.z - o.pos.z;
-  const ahead = dx * Math.sin(hy) - dz * Math.cos(hy); // along the heading
-  const pin = clamp(Math.atan2(o.pos.y, ahead) * 180 / Math.PI, -89, 90);
-  const k = clamp01((t - ta) / 0.3), b = k * k * (3 - 2 * k); // eases in, no kink
-  o.pitch += (pin - o.pitch) * b;
+  rig.at(ta, pinO); camPos(ta, pinO.pos); aimCore(ta, pinO);
+  const y0 = ndcOf(pinO.pitch, baselineDrop(pinO.pos, pinO.yaw), pinO.fov);
+  const yE = ndcOf(e.pitch, baselineDrop(tmpA.fromArray(e.p), e.yaw), e.fov);
+  o.pitch = holdPitch(t, o, ta, te, y0, yE);
+  // forward only: never look back at court the view already passed
+  let zmin = focusZ(pinO, pinO.pitch);
+  const n = Math.min(24, Math.ceil((t - ta) / 0.04));
+  for (let k = 1; k < n; k++) {
+    const s = ta + (t - ta) * k / n;
+    rig.at(s, glO); camPos(s, glO.pos); aimCore(s, glO);
+    zmin = Math.min(zmin, focusZ(glO, holdPitch(s, glO, ta, te, y0, yE)));
+  }
+  if (focusZ(o, o.pitch) > zmin) {
+    const cy = Math.cos(o.yaw * Math.PI / 180), ahead = cy > 0.05 ? (o.pos.z - zmin) / cy : 0;
+    o.pitch = clamp(Math.atan2(o.pos.y, ahead) * 180 / Math.PI, -89, 90);
+  }
 }
 // ---------- follow ----------
 const fTmp = new V3(), fTmp2 = new V3(), rigTmp = { pos: new V3() };
