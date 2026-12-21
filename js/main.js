@@ -470,7 +470,7 @@ function smoothShots() {
     Object.assign(sh, { p: [o.pos.x + d[0], o.pos.y + d[1], o.pos.z + d[2]], yaw: r3(o.yaw + d[3]), pitch: r3(clamp(o.pitch + d[4], -89, 90)), roll: r3(o.roll + d[5]), fov: r3(o.fov + d[6]), ease: b.ease || 0 });
     out.push(sh);
   }
-  untwist(out, tEnd);
+  untwist(out, tEnd, base);
   S.shots = out;
   if (U.sel && U.sel.kind === 'cam') select(null);
   rebuild(); rebuildCamPanel(); renderSelbar(); commit();
@@ -478,21 +478,22 @@ function smoothShots() {
 }
 
 // The shots Smooth makes may change direction (left/right, height, along the court, pan,
-// tilt, roll, lens) only where the fixed shots (yours, and the original End) force a turn,
-// so the line can't zigzag between them.
-function untwist(list, tEnd) {
+// tilt, roll, lens) only as often as the original line does, or as your fixed shots (and
+// the original End) force, so the line can't zigzag between them.
+function untwist(list, tEnd, base) {
   list.sort((a, b) => shotTime(a) - shotTime(b));
   const fixed = list.map((sh) => !!sh.set || Math.abs(shotTime(sh) - tEnd) < 1e-3);
   if (fixed.filter(Boolean).length < 2) return;
-  const yaw = []; list.forEach((sh, i) => yaw.push(i ? yaw[i - 1] + wrap180(sh.yaw - yaw[i - 1]) : sh.yaw));
+  const unwrap = (l) => { const y = []; l.forEach((sh, i) => y.push(i ? y[i - 1] + wrap180(sh.yaw - y[i - 1]) : sh.yaw)); return y; };
+  const yaw = unwrap(list), bYaw = unwrap(base);
   const ch = [
     [(sh) => sh.p[0], (sh, v) => (sh.p[0] = v)], [(sh) => sh.p[1], (sh, v) => (sh.p[1] = v)], [(sh) => sh.p[2], (sh, v) => (sh.p[2] = v)],
-    [(sh, i) => yaw[i], (sh, v) => (sh.yaw = r3(wrap180(v)))], [(sh) => sh.pitch, (sh, v) => (sh.pitch = r3(clamp(v, -89, 90)))],
+    [(sh, i, yw = yaw) => yw[i], (sh, v) => (sh.yaw = r3(wrap180(v)))], [(sh) => sh.pitch, (sh, v) => (sh.pitch = r3(clamp(v, -89, 90)))],
     [(sh) => sh.roll || 0, (sh, v) => (sh.roll = r3(v))], [(sh) => sh.fov, (sh, v) => (sh.fov = r3(v))],
   ];
   for (const [get, put] of ch) {
     const y = list.map((sh, i) => get(sh, i)), w = fixed.map((f) => (f ? 1e9 : 1));
-    const f = fewTurns(y, w, turnsIn(y.filter((_, i) => fixed[i])));
+    const f = fewTurns(y, w, Math.max(turnsIn(y.filter((_, i) => fixed[i])), turnsIn(base.map((sh, i) => get(sh, i, bYaw)))));
     list.forEach((sh, i) => { if (!fixed[i]) put(sh, f[i]); });
   }
 }
