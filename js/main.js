@@ -38,7 +38,7 @@ let sol = null;
 const rig = new ShotRig();
 let keys = []; // shots resolved to their moments, in time order
 const M = {}; // markers
-window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; } }; // console access while tuning
+window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; }, get shotCam() { return shotCam; }, camAt: (t) => camAt(t, false), ballAt: (t, o) => ballAt(t, o) }; // console access while tuning
 
 // ---------- history + saving ----------
 let undo = [], redo = [], committed = '';
@@ -783,8 +783,33 @@ function ballAt(t, out) {
 }
 const camOut = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 };
 const look = new V3();
+// Keep the ball in frame: up to the bounce the camera aims at the ball (the contact point
+// before contact), then eases from that aim into the shots' own aim by the End shot.
+const ballAim = new V3();
+function trackWeight(t) {
+  if (S.camera.track === false || !keys.length) return 0;
+  const tb = S.timing.ballBounce, te = keys[keys.length - 1].t;
+  if (t <= tb) return 1;
+  if (t >= te) return 0;
+  const u = (t - tb) / (te - tb);
+  return 1 - u * u * (3 - 2 * u);
+}
+function aimAtBall(t, o) {
+  const w = trackWeight(t);
+  if (w <= 0) return;
+  ballAt(t, ballAim);
+  const dx = ballAim.x - o.pos.x, dy = ballAim.y - o.pos.y, dz = ballAim.z - o.pos.z, d = Math.hypot(dx, dy, dz);
+  if (d < 0.3) return;
+  let yaw = Math.atan2(dx, -dz) * 180 / Math.PI;
+  const pitch = Math.asin(-dy / d) * 180 / Math.PI;
+  while (yaw - o.yaw > 180) yaw -= 360;
+  while (yaw - o.yaw < -180) yaw += 360;
+  o.yaw += (yaw - o.yaw) * w;
+  o.pitch += (pitch - o.pitch) * w;
+}
 function camAt(t, withShake = true) {
   rig.at(t, camOut);
+  aimAtBall(t, camOut);
   shotCam.position.copy(camOut.pos);
   const sh = S.camera.shake, ph = t * sh.freq * Math.PI * 2;
   if (withShake && sh.amp) shotCam.position.add(tmpB.set(wobble(ph, 1), wobble(ph, 2), wobble(ph, 3)).multiplyScalar(sh.amp / 100));
@@ -944,6 +969,7 @@ function rebuildCamPanel() {
   const acts = el('div', 'btns', camPanelWrap);
   P.btn(acts, 'Smooth', smoothShots);
   P.btn(acts, 'Even speed', evenSpeed);
+  P.check(camPanelWrap, 'Keep the ball centred (up to the bounce)', { get: () => S.camera.track !== false, set: (v) => { S.camera.track = !!v; rebuild(); } });
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => deleteShot());
   P.btn(acts, 'Birdseye end', () => {
