@@ -187,6 +187,7 @@ function makeHandle(kind, idx, color) {
 }
 const hIncoming = makeHandle('incoming', 0, 'ball');
 const hPost = makeHandle('post', 0, 'ball');
+const hAim = makeHandle('aim', 0, 'cam'); // the end of the look line: drag it to point the camera
 const hContact = makeHandle('contact', 0, 'ball');
 const hNet = makeHandle('net', 0, 'ball');
 const hBounce = makeHandle('bounce', 0, 'ball');
@@ -196,7 +197,7 @@ function syncCamHandles() {
   while (camHandles.length > S.shots.length) { const h = camHandles.pop(); editor.remove(h); handles.splice(handles.indexOf(h), 1); }
   while (camHandles.length < S.shots.length) camHandles.push(makeHandle('cam', camHandles.length, 'cam'));
 }
-const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { incoming: hIncoming, post: hPost, contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
+const handleFor = (sel) => !sel ? null : sel.kind === 'cam' ? camHandles[sel.idx] : { aim: hAim, incoming: hIncoming, post: hPost, contact: hContact, net: hNet, bounce: hBounce, shoulder: hShoulder }[sel.kind];
 
 const tc = new TransformControls(dirCam, dirCanvas);
 // restore the last director view
@@ -212,9 +213,25 @@ scene.add(tcHelper);
 tc.addEventListener('dragging-changed', (e) => { orbit.enabled = !e.value; if (!e.value) commit(); });
 tc.addEventListener('objectChange', () => { writeHandle(tc.object); rebuild(); });
 
+// Point the camera at a spot: the shot at the playhead (a new one if there is none) turns
+// to face it. Tracking is switched off, so the aim is yours.
+function aimAt(q) {
+  const i = shotAt(U.t, true), sh = S.shots[i];
+  const d = [q[0] - sh.p[0], q[1] - sh.p[1], q[2] - sh.p[2]], L = Math.hypot(...d);
+  if (L < 0.2) return;
+  let yaw = Math.atan2(d[0], -d[2]) * 180 / Math.PI;
+  while (yaw - sh.yaw > 180) yaw -= 360;
+  while (yaw - sh.yaw < -180) yaw += 360;
+  const lock = U.view === 'top' ? 'pan' : U.view === 'side' ? 'tilt' : null; // Top: side to side only; Side: up and down only
+  if (lock !== 'tilt') sh.yaw = r3(yaw);
+  if (lock !== 'pan') sh.pitch = r3(clamp(Math.asin(-d[1] / L) * 180 / Math.PI, -89, 90));
+  sh.set = true;
+  if (S.camera.track !== 'off') { S.camera.track = 'off'; markTrack(); }
+}
 function writeHandle(h) {
   const p = h.position, d = h.userData;
   if (d.kind === 'contact') S.ball.contact = [p.x, Math.max(0.05, p.y), p.z];
+  else if (d.kind === 'aim') aimAt(p.toArray());
   else if (d.kind === 'incoming') S.ball.incoming = [p.x, Math.max(0.05, p.y), p.z];
   else if (d.kind === 'post') S.ball.post = [p.x, Math.max(0.05, p.y), p.z];
   else if (d.kind === 'bounce') S.ball.bounce = [p.x, p.z];
@@ -232,6 +249,7 @@ function select(sel) {
     tc.attach(h);
     const k = sel.kind;
     tc.showX = k !== 'net'; tc.showZ = k !== 'net'; tc.showY = k !== 'bounce';
+    if (k === 'aim') { const top = U.view === 'top', side = U.view === 'side'; tc.showX = !side; tc.showZ = !side; tc.showY = !top; }
   }
   for (const m of handles) m.material.color.set(m === h ? C.sel : C[m.userData.tone]);
   dimGroups();
@@ -276,7 +294,7 @@ dirCanvas.addEventListener('pointerup', (e) => {
 
 // ---------- selector: Camera / Ball / Racket, with fine nudging ----------
 const GROUPS = [['camera', 'Camera'], ['ball', 'Ball'], ['racket', 'Racket']];
-function groupOf(k) { return k === 'cam' ? 'camera' : k === 'shoulder' ? 'racket' : 'ball'; }
+function groupOf(k) { return k === 'cam' || k === 'aim' ? 'camera' : k === 'shoulder' ? 'racket' : 'ball'; }
 if (!GROUPS.some((g) => g[0] === U.group)) U.group = 'ball';
 if (!U.nudge) U.nudge = 0.05;
 if (U.syncShot === undefined) U.syncShot = true;
@@ -285,6 +303,7 @@ function momentOf(sel) {
   if (!sel) return null;
   const T = S.timing;
   if (sel.kind === 'contact' || sel.kind === 'shoulder') return 0;
+  if (sel.kind === 'aim') return null;
   if (sel.kind === 'incoming') return -T.preroll;
   if (sel.kind === 'post') return T.duration;
   if (sel.kind === 'net') return M.ballNet;
@@ -301,16 +320,17 @@ function syncShot() {
   const [a, b] = range();
   U.t = clamp(t, a, b);
 }
-const AXES = { incoming: 'xyz', post: 'xyz', contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', shoulder: 'xyz' };
+const AXES = { aim: 'xyz', incoming: 'xyz', post: 'xyz', contact: 'xyz', net: 'y', bounce: 'xz', cam: 'xyz', shoulder: 'xyz' };
 function groupItems(g) {
   if (g === 'ball') return [{ kind: 'incoming', idx: 0, label: 'Prestart' }, { kind: 'contact', idx: 0, label: 'Start' }, { kind: 'net', idx: 0, label: 'Net' }, { kind: 'bounce', idx: 0, label: 'End' }, { kind: 'post', idx: 0, label: 'Postcontact' }];
-  if (g === 'camera') return S.shots.map((sh, i) => ({ kind: 'cam', idx: i, label: shotLabel(sh) }));
+  if (g === 'camera') return [{ kind: 'aim', idx: 0, label: 'Aim' }, ...S.shots.map((sh, i) => ({ kind: 'cam', idx: i, label: shotLabel(sh) }))];
   return [{ kind: 'shoulder', idx: 0, label: 'Shoulder' }];
 }
 function getPos(sel) {
   const k = sel.kind;
   if (k === 'contact') return S.ball.contact.slice();
   if (k === 'incoming') return S.ball.incoming.slice();
+  if (k === 'aim') return hAim.position.toArray();
   if (k === 'post') return postPoint().slice();
   if (k === 'net') return [sol ? sol.netX : 0, S.ball.netY, 0];
   if (k === 'bounce') return [S.ball.bounce[0], 0, S.ball.bounce[1]];
@@ -320,6 +340,7 @@ function getPos(sel) {
 function setAxis(sel, i, v) {
   const k = sel.kind;
   if (k === 'contact') S.ball.contact[i] = i === 1 ? Math.max(0.05, v) : v;
+  else if (k === 'aim') { const q = hAim.position.toArray(); q[i] = v; aimAt(q); }
   else if (k === 'incoming') S.ball.incoming[i] = i === 1 ? Math.max(0.05, v) : v;
   else if (k === 'post') { S.ball.post = postPoint().slice(); S.ball.post[i] = i === 1 ? Math.max(0.05, v) : v; }
   else if (k === 'net') S.ball.netY = Math.max(0.2, v);
@@ -464,13 +485,13 @@ const wrap180 = (a) => ((a + 180) % 360 + 360) % 360 - 180;
 // shots you set (and the first and last), instead of jumping at every shot. The other shots
 // keep their framing and their place on the line; only their moment moves, to when the
 // camera now passes them. The result becomes the original line.
-function evenSpeed() {
+function evenSpeed(fixed) {
   const n = S.shots.length;
   if (n < 3 || !rig.curve) return;
   S.shots.sort((a, b) => shotTime(a) - shotTime(b));
   rebuild();
   const ts = keys.map((k) => k.t), L = rig.L.slice();
-  const fx = S.shots.map((sh, i) => !!sh.set || i === 0 || i === n - 1);
+  const fx = S.shots.map((sh, i) => (fixed ? fixed(sh) : !!sh.set) || i === 0 || i === n - 1);
   const X = [], Y = [], E = [];
   fx.forEach((f, i) => { if (f) { X.push(ts[i]); Y.push(L[i]); E.push(S.shots[i].ease || 0); } });
   const F = monotone(X, Y, E);
@@ -478,9 +499,14 @@ function evenSpeed() {
   S.base = S.shots.map((sh) => { const c = clone(sh); delete c.set; return c; });
   if (U.sel && U.sel.kind === 'cam') select(null);
   rebuild(); rebuildCamPanel(); renderSelbar(); renderShotpad(); commit();
-  setStatus('camera speed evened between ' + X.length + ' fixed shots');
+  setStatus('smoothed: the camera keeps its stops; ' + (n - X.length) + ' re-timed so the speed flows');
 }
 
+// Smooth: every stop stays where it is and aims where it aims. Stops on the ball's moments
+// (Start, At net, Bounce, End) keep their moment; the others move in time so the camera's
+// speed flows from one stop to the next.
+const MOMENT = { start: 1, net: 1, bounce: 1, end: 1 };
+function smoothLine() { evenSpeed((sh) => !!MOMENT[sh.at]); }
 function smoothShots() {
   if (!Array.isArray(S.base) || !S.base.length) S.base = S.shots.filter((s) => !s.set).map((s) => clone(s));
   if (!S.base.length) return;
@@ -662,11 +688,8 @@ function renderShotpad() {
   const where = el('span', 'where', head);
   shotpad._where = where;
   const sm = el('button', 'smooth', head, 'Smooth');
-  sm.title = 'Rebuild the other shots from the original line, bent to pass through the shots you set';
-  sm.addEventListener('click', smoothShots);
-  const ev = el('button', 'smooth', head, 'Even speed');
-  ev.title = 'Make the camera\'s speed flow: re-time the dashed shots so it speeds up and slows down smoothly between the shots you set';
-  ev.addEventListener('click', evenSpeed);
+  sm.title = 'Smooth the movement between your stops: they stay put; stops not on a ball moment move in time so the speed flows';
+  sm.addEventListener('click', smoothLine);
   const q = padPose();
   shotpad._sig = q.i == null ? 'none' : q.i + ':' + q.sh.at;
   if (!U.padOpen) return;
@@ -726,6 +749,7 @@ function renderShotpad() {
   }
   el('div', 'hint', shotpad, 'Or on the shot: drag to aim · scroll to zoom toward the pointer · Shift-drag to slide. Dist is to the ball; Side is how far right of it the camera sits.');
   refreshShotpad();
+  if (U.sel && U.sel.kind === 'aim') refreshSelbar();
 }
 // A scroll wheel for one control: roll it, or drag it sideways. Rolling up or dragging right
 // goes toward the control's right-hand button (closer, right, down, right).
@@ -864,7 +888,9 @@ function camAt(t, withShake = true) {
   const rr = withShake ? sh.rot : 0;
   shotCam.rotation.set(rad(-camOut.pitch), rad(-camOut.yaw), rad(camOut.roll + rr * wobble(ph, 4)), 'YXZ');
   if (rr) { shotCam.rotateX(rad(rr * 0.6 * wobble(ph, 5))); shotCam.rotateY(rad(rr * 0.6 * wobble(ph, 6))); }
-  look.copy(shotCam.position).add(forwardOf(camOut.yaw, camOut.pitch, tmpB).multiplyScalar(8));
+  ballAt(t, ballAim); const aimLen = clamp(shotCam.position.distanceTo(ballAim), 2, 30);
+  look.copy(shotCam.position).add(forwardOf(camOut.yaw, camOut.pitch, tmpB).multiplyScalar(aimLen));
+  if (!(tc.object === hAim && tc.dragging)) hAim.position.copy(look);
   if (shotCam.fov !== camOut.fov) { shotCam.fov = camOut.fov; shotCam.updateProjectionMatrix(); }
 }
 
@@ -1026,8 +1052,7 @@ function rebuildCamPanel() {
     if (i === sel) b.classList.add('on');
   });
   const acts = el('div', 'btns', camPanelWrap);
-  P.btn(acts, 'Smooth', smoothShots);
-  P.btn(acts, 'Even speed', evenSpeed);
+  P.btn(acts, 'Smooth', smoothLine);
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => deleteShot());
   P.btn(acts, 'Birdseye end', () => {
@@ -1037,7 +1062,7 @@ function rebuildCamPanel() {
     sh.yaw = 0; sh.pitch = 90; sh.roll = 0; sh.set = true;
     rebuild(); commit();
   });
-  P.note(camPanelWrap, 'Smooth: rebuilds the dashed shots from the original line, bent to pass through the shots you set (solid). Birdseye end: the End shot (or the last one) straight above the far half, the net on the bottom edge.');
+  P.note(camPanelWrap, 'Smooth: your stops stay put; the ones not on a ball moment move in time so the camera\'s speed flows. Birdseye end: the End shot (or the last one) straight above the far half, the net on the bottom edge.');
   if (sel != null && S.shots[sel]) P.note(camPanelWrap, 'Shot ' + shotLabel(S.shots[sel]) + ' is selected: edit it with the controls on the Shot view.');
   P.refresh();
 }
@@ -1178,7 +1203,7 @@ function renderLog() {
   }
 }
 renderLog();
-document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { setView(b.dataset.view); if (U.sel && U.sel.kind === 'aim') select(U.sel); }));
 // what the Shot camera keeps centred up to the bounce
 function markTrack() { document.querySelectorAll('[data-track]').forEach((b) => b.classList.toggle('on', b.dataset.track === (S.camera.track || 'ball'))); }
 document.querySelectorAll('[data-track]').forEach((b) => b.addEventListener('click', () => { S.camera.track = b.dataset.track; markTrack(); commit(); }));
@@ -1191,7 +1216,7 @@ markShow();
 function handleShown(h) {
   const sh = U.show, k = h.userData.kind;
   if (sh.stops === false) return false;
-  if (k === 'cam') return sh.cam !== false;
+  if (k === 'cam' || k === 'aim') return sh.cam !== false;
   if (k === 'shoulder') return sh.racket !== false;
   return sh.ball !== false;
 }
