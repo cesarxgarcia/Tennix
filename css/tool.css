@@ -149,3 +149,8 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .shotpad .padset { display: flex; gap: 5px; align-items: center; color: var(--lab); font-size: 11px; margin-bottom: 2px; cursor: pointer; }
 .shotpad .hint { max-width: 250px; }
 .shotpad .smooth + .smooth { margin-left: 0; }
+.vbar .vsep { width: 1px; height: 16px; background: var(--bord); margin: 0 3px; }
+.showbar button:not(.on) { color: var(--dim); text-decoration: line-through; }
+.showbar { position: absolute; left: 8px; bottom: 30px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: calc(100% - 16px); z-index: 2; }
+.showbar button { padding: 2px 7px; background: var(--glass); }
+.showbar .vlabel { color: var(--lab); font-size: 11px; margin-right: 2px; }

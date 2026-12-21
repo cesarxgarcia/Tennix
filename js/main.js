@@ -265,7 +265,7 @@ dirCanvas.addEventListener('pointerup', (e) => {
     if (ray.ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), 0), hit)) { S.ball.bounce = [hit.x, hit.z]; rebuild(); commit(); }
     return;
   }
-  const hit = ray.intersectObjects(handles.filter((h) => groupOf(h.userData.kind) === U.group), false)[0];
+  const hit = ray.intersectObjects(handles.filter((h) => groupOf(h.userData.kind) === U.group && handleShown(h)), false)[0];
   select(hit ? { kind: hit.object.userData.kind, idx: hit.object.userData.idx } : null);
 });
 
@@ -1121,6 +1121,19 @@ function renderLog() {
 }
 renderLog();
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+// what the Director view shows (the Shot view is never affected)
+if (!U.show) U.show = { racket: true, ball: true, cam: true, stops: true };
+function markShow() { document.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('on', U.show[b.dataset.show] !== false)); }
+document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.show; U.show[k] = U.show[k] === false; if (!U.show.stops || !U.show[k]) { if (tc.object) deselectIfHidden(); } markShow(); }));
+function deselectIfHidden() { const h = handleFor(U.sel); if (h && !handleShown(h)) select(null); }
+markShow();
+function handleShown(h) {
+  const sh = U.show, k = h.userData.kind;
+  if (sh.stops === false) return false;
+  if (k === 'cam') return sh.cam !== false;
+  if (k === 'shoulder') return sh.racket !== false;
+  return sh.ball !== false;
+}
 document.querySelectorAll('[data-solo]').forEach((b) => b.addEventListener('click', () => { U.solo = U.solo === b.dataset.solo ? null : b.dataset.solo; layout(); }));
 
 window.addEventListener('keydown', (e) => {
@@ -1178,6 +1191,11 @@ function tick(now) {
   for (const h of handles) h.scale.setScalar(dirCam === dirOrtho ? (orthoHalf * 2 / dirOrtho.zoom) / px * 6 : Math.max(0.03, s.distanceTo(h.position) * 0.011));
   if ($('#dirView').offsetParent) {
     ballMesh.scale.setScalar(U.dirBall); editor.visible = true; tcHelper.visible = !!tc.object;
+    const sw = U.show, bOn = sw.ball !== false, cOn = sw.cam !== false;
+    racket.group.visible = sw.racket !== false;
+    ballMesh.visible = traj.visible = bounceRing.visible = netRing.visible = bOn;
+    camPath.visible = frus.visible = lookLine.visible = aimTicks.visible = cOn;
+    for (const h of handles) h.visible = handleShown(h);
     sideDots.visible = dirCam === dirOrtho && Math.abs(dirCam.getWorldDirection(tmpDir).y) < 0.5; // side-on
     setLineView(dirCanvas.clientWidth, dirCanvas.clientHeight);
     rDir.render(scene, dirCam);
@@ -1185,6 +1203,7 @@ function tick(now) {
   if ($('#shotView').offsetParent) {
     ballMesh.scale.setScalar(U.shotBall); editor.visible = U.guides; frus.visible = lookLine.visible = false; tcHelper.visible = false;
     for (const h of handles) h.visible = false;
+    racket.group.visible = ballMesh.visible = traj.visible = bounceRing.visible = netRing.visible = camPath.visible = aimTicks.visible = true;
     sideDots.visible = false;
     setLineView(shotCanvas.clientWidth, shotCanvas.clientHeight);
     rShot.render(scene, shotCam);
