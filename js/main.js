@@ -964,13 +964,19 @@ function camPos(t, out) {
   const { t0, tc, tR, tE } = followTimes();
   if (t <= t0) return out.copy(rigTmp.pos);
   if (t < tc) { const u = (t - t0) / (tc - t0), w = u * u * (3 - 2 * u); return out.copy(rigTmp.pos).lerp(followAt(t, fTmp), w); }
-  if (t <= tR) return followAt(t, out);
+  // the pull starts Ease-in seconds before Pulled at, so it has longer to build; the aim keeps
+  // the ball framed while it does
+  const lead = clamp(F.lead ?? 0.3, 0, Math.max(0, tR - tc)), tP = tR - lead;
+  if (t <= tP) return followAt(t, out);
   if (t >= tE) return out.fromArray(S.shots[S.shots.length - 1].p);
-  // pulled: from the follow (keeping its speed) into the End shot, coming to rest there
-  const h = 0.01, P0 = followAt(tR, fTmp), V0 = followAt(tR + h, fTmp2).sub(followAt(tR - h, out)).multiplyScalar(1 / (2 * h));
-  const P1 = S.shots[S.shots.length - 1].p, D = tE - tR, s = (t - tR) / D, s2 = s * s, s3 = s2 * s;
-  const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2;
-  return out.set(h00 * P0.x + h10 * D * V0.x + h01 * P1[0], h00 * P0.y + h10 * D * V0.y + h01 * P1[1], h00 * P0.z + h10 * D * V0.z + h01 * P1[2]);
+  // pulled: one quintic from the follow (same place, speed and acceleration, so no jolt)
+  // into the End shot, arriving at rest
+  const h = 0.02, Pm = followAt(tP - h, fTmp).clone(), P0 = followAt(tP, fTmp2).clone(), Pp = followAt(tP + h, fTmp);
+  const V0 = Pp.clone().sub(Pm).multiplyScalar(1 / (2 * h)), A0 = Pp.clone().add(Pm).sub(P0.clone().multiplyScalar(2)).multiplyScalar(1 / (h * h));
+  const P1 = S.shots[S.shots.length - 1].p, D = tE - tP, u = (t - tP) / D, u2 = u * u, u3 = u2 * u, u4 = u3 * u, u5 = u4 * u;
+  const H0 = 1 - 10 * u3 + 15 * u4 - 6 * u5, H1 = (u - 6 * u3 + 8 * u4 - 3 * u5) * D, H2 = (0.5 * u2 - 1.5 * u3 + 1.5 * u4 - 0.5 * u5) * D * D, H5 = 10 * u3 - 15 * u4 + 6 * u5;
+  out.set(H0 * P0.x + H1 * V0.x + H2 * A0.x + H5 * P1[0], H0 * P0.y + H1 * V0.y + H2 * A0.y + H5 * P1[1], H0 * P0.z + H1 * V0.z + H2 * A0.z + H5 * P1[2]);
+  return out;
 }
 const spA = new V3(), spB = new V3();
 function camSpeed(t) { const h = 0.005; return camPos(t + h, spA).distanceTo(camPos(t - h, spB)) / (2 * h); }
@@ -1159,6 +1165,7 @@ function rebuildCamPanel() {
     P.num(fb, 'Above the line', { get: () => F.up, set: (v) => { F.up = v; rebuild(); }, unit: 'm', step: 0.1 });
     P.num(fb, 'Right', { get: () => F.side, set: (v) => { F.side = v; rebuild(); }, unit: 'm', step: 0.1 });
     P.num(fb, 'Reach it in', { get: () => F.catch, set: (v) => { F.catch = Math.max(0.01, v); rebuild(); }, unit: 's', min: 0.01, step: 0.05 });
+    P.num(fb, 'Ease into the pull', { get: () => F.lead ?? 0.3, set: (v) => { F.lead = Math.max(0, v); rebuild(); }, unit: 's', min: 0, step: 0.05 });
     P.num(fb, 'Pulled at', { get: () => followTimes().tR, set: (v) => { F.release = v; rebuild(); }, unit: 's', step: 0.05 });
     const H = S.camera.hold;
     P.check(fb, 'Hold the far baseline near the top edge', { get: () => H.on, set: (v) => { H.on = !!v; rebuild(); } });
