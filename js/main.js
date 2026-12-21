@@ -868,7 +868,8 @@ const look = new V3();
 const ballAim = new V3();
 function trackWeight(t) {
   if (S.camera.track === 'off' || S.camera.track === false || !keys.length) return 0;
-  const tb = S.timing.ballBounce, te = keys[keys.length - 1].t;
+  const F = S.camera.follow, te = keys[keys.length - 1].t;
+  const tb = F && F.on ? followTimes().tR : S.timing.ballBounce; // with Follow, the turn to the End view starts with the pull
   if (t <= tb) return 1;
   if (t >= te) return 0;
   const u = (t - tb) / (te - tb);
