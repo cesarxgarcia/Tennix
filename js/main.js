@@ -884,7 +884,7 @@ function endFocusOf(out) {
   const d = f.y < -0.05 ? e.p[1] / -f.y : 20; // where its view meets the ground
   return out.set(e.p[0] + f.x * d, e.p[1] + f.y * d, e.p[2] + f.z * d);
 }
-function aimAtBall(t, o) {
+function aimCore(t, o) {
   const w = trackWeight(t);
   if (S.camera.track === 'off' || S.camera.track === false || !keys.length) return;
   if (S.camera.track === 'landing') ballAim.set(S.ball.bounce[0], R, S.ball.bounce[1]);
@@ -901,6 +901,30 @@ function aimAtBall(t, o) {
   yaw += (e.yaw - yaw) * turn;
   o.yaw = yaw;
   o.pitch = Math.asin(clamp(-dy / d, -1, 1)) * 180 / Math.PI;
+}
+// Hold the far baseline: from Hold from on, the tilt keeps the far baseline at a steady place
+// near the top edge, easing to where the End shot has it, so the view never runs past it.
+function baselineDrop(pos, yaw) { // angle below level of the far baseline, straight ahead
+  const cy = Math.cos(yaw * Math.PI / 180);
+  const s = cy > 0.05 ? (pos.z + CL) / cy : 1e3;
+  return Math.atan2(pos.y, Math.max(0.01, s)) * 180 / Math.PI;
+}
+const ndcOf = (pitch, drop, fov) => Math.tan((pitch - drop) * Math.PI / 180) / Math.tan(fov * Math.PI / 360);
+const pitchFor = (y, drop, fov) => drop + Math.atan(y * Math.tan(fov * Math.PI / 360)) * 180 / Math.PI;
+const pinO = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 };
+function aimAtBall(t, o) {
+  aimCore(t, o);
+  const H = S.camera.hold, e = S.shots[S.shots.length - 1];
+  if (!H || !H.on || S.camera.track === 'off' || !keys.length) return;
+  const te = keys[keys.length - 1].t, ta = H.from;
+  if (t <= ta || ta >= te) return;
+  rig.at(ta, pinO); camPos(ta, pinO.pos); aimCore(ta, pinO);
+  const y0 = ndcOf(pinO.pitch, baselineDrop(pinO.pos, pinO.yaw), pinO.fov);
+  const yE = ndcOf(e.pitch, baselineDrop(tmpA.fromArray(e.p), e.yaw), e.fov);
+  const u = clamp01((t - ta) / (te - ta)), y = y0 + (yE - y0) * u * u * (3 - 2 * u);
+  const pin = clamp(pitchFor(y, baselineDrop(o.pos, o.yaw), o.fov), -89, 90);
+  const k = clamp01((t - ta) / 0.3), b = k * k * (3 - 2 * k); // eases in, no kink
+  o.pitch += (pin - o.pitch) * b;
 }
 // ---------- follow ----------
 const fTmp = new V3(), fTmp2 = new V3(), rigTmp = { pos: new V3() };
@@ -1136,6 +1160,9 @@ function rebuildCamPanel() {
     P.num(fb, 'Right', { get: () => F.side, set: (v) => { F.side = v; rebuild(); }, unit: 'm', step: 0.1 });
     P.num(fb, 'Reach it in', { get: () => F.catch, set: (v) => { F.catch = Math.max(0.01, v); rebuild(); }, unit: 's', min: 0.01, step: 0.05 });
     P.num(fb, 'Pulled at', { get: () => followTimes().tR, set: (v) => { F.release = v; rebuild(); }, unit: 's', step: 0.05 });
+    const H = S.camera.hold;
+    P.check(fb, 'Hold the far baseline near the top edge', { get: () => H.on, set: (v) => { H.on = !!v; rebuild(); } });
+    P.num(fb, 'Hold from', { get: () => H.from, set: (v) => { H.from = v; rebuild(); }, unit: 's', step: 0.05 });
     P.note(fb, 'While it follows, the shots between Start and End are not used; End is where the pull lands. Pulled at starts as the ball crosses the net until you set it.'); }
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => deleteShot());
@@ -1239,8 +1266,8 @@ const LOG = {
   },
   cam: {
     title: 'Camera lines', word: 'Camera line',
-    take: () => ({ shots: clone(S.shots), base: clone(S.base), track: S.camera.track, follow: clone(S.camera.follow) }),
-    put: (e) => { S.shots = clone(e.shots); S.base = clone(e.base); if (e.track) S.camera.track = e.track; S.camera.follow = e.follow ? clone(e.follow) : { ...S.camera.follow, on: false }; markTrack(); },
+    take: () => ({ shots: clone(S.shots), base: clone(S.base), track: S.camera.track, follow: clone(S.camera.follow), hold: clone(S.camera.hold) }),
+    put: (e) => { S.shots = clone(e.shots); S.base = clone(e.base); if (e.track) S.camera.track = e.track; S.camera.follow = e.follow ? clone(e.follow) : { ...S.camera.follow, on: false }; if (e.hold) S.camera.hold = clone(e.hold); markTrack(); },
   },
 };
 const sameLine = (k, e) => { const a = LOG[k].take(); return Object.keys(a).every((f) => JSON.stringify(a[f]) === JSON.stringify(e[f])); };
