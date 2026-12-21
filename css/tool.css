@@ -148,3 +148,4 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto 92px 170px; min-wi
 .shotpad .padat .axl { width: 40px; }
 .shotpad .padset { display: flex; gap: 5px; align-items: center; color: var(--lab); font-size: 11px; margin-bottom: 2px; cursor: pointer; }
 .shotpad .hint { max-width: 250px; }
+.shotpad .smooth + .smooth { margin-left: 0; }

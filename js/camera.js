@@ -22,6 +22,20 @@ function slopes(x, y, ease) {
   for (let i = 0; i < n; i++) m[i] *= 1 - clamp01(ease[i] || 0);
   return m;
 }
+// Smoother slopes for a rising series (distance along the line): the three-point slope,
+// held inside the monotone limits, so speed flows across a shot instead of rippling.
+function riseSlopes(x, y, ease) {
+  const n = x.length, d = [], m = new Array(n).fill(0);
+  if (n < 2) return m;
+  for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    const h0 = x[i] - x[i - 1], h1 = x[i + 1] - x[i];
+    m[i] = Math.max(0, Math.min((h1 * d[i - 1] + h0 * d[i]) / (h0 + h1), 3 * Math.min(d[i - 1], d[i])));
+  }
+  for (let i = 0; i < n; i++) m[i] *= 1 - clamp01(ease[i] || 0);
+  return m;
+}
 function herm(x0, x1, y0, y1, m0, m1, t) {
   const h = x1 - x0, s = (t - x0) / h, s2 = s * s, s3 = s2 * s;
   return (2 * s3 - 3 * s2 + 1) * y0 + (s3 - 2 * s2 + s) * h * m0 + (-2 * s3 + 3 * s2) * y1 + (s3 - s2) * h * m1;
@@ -79,7 +93,7 @@ export class ShotRig {
     keys.forEach((k, i) => yaw.push(i ? yaw[i - 1] + wrap180(k.yaw - yaw[i - 1]) : k.yaw));
     const ease = keys.map((k) => k.ease || 0), ch = (y) => ({ y, m: slopes(this.ts, y, ease) });
     this.ch = {
-      L: ch(this.L),
+      L: { y: this.L, m: riseSlopes(this.ts, this.L, ease) },
       yaw: ch(yaw),
       pitch: ch(keys.map((k) => k.pitch)),
       roll: ch(keys.map((k) => k.roll || 0)),
@@ -177,6 +191,19 @@ export function turnsIn(v) {
     dir = d;
   }
   return n;
+}
+
+// A monotone cubic through (x, y) with ease per knot; at(x) and its inverse inv(y).
+export function monotone(x, y, ease) {
+  const m = slopes(x, y, ease || x.map(() => 0)), n = x.length;
+  const at = (t) => {
+    if (t <= x[0]) return y[0];
+    if (t >= x[n - 1]) return y[n - 1];
+    let i = 0; while (i < n - 2 && t > x[i + 1]) i++;
+    return herm(x[i], x[i + 1], y[i], y[i + 1], m[i], m[i + 1], t);
+  };
+  const inv = (v) => { let a = x[0], b = x[n - 1]; for (let k = 0; k < 60; k++) { const c = (a + b) / 2; if (at(c) < v) a = c; else b = c; } return (a + b) / 2; };
+  return { at, inv };
 }
 
 export function smoothSeries(ts, rows) {

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { COURT, DEFAULTS, LEGACY, clone, merge } from './state.js';
 import { solve, netYForSpeed, R } from './ball.js';
-import { ShotRig, LegacyRig, smoothSeries, fewTurns, turnsIn, forwardOf, rightOf, wobble } from './camera.js';
+import { ShotRig, LegacyRig, smoothSeries, monotone, fewTurns, turnsIn, forwardOf, rightOf, wobble } from './camera.js';
 import { evalCurve, invertCurve, slopeAt, CurveEditor, SpeedPlot } from './curve.js';
 import { Timeline } from './timeline.js';
 import { buildCourt, buildNet, buildSideDots, retone, setLineView } from './court.js';
@@ -449,6 +449,27 @@ const wrap180 = (a) => ((a + 180) % 360 + 360) % 360 - 180;
 // moment; those offsets blend smoothly in time, and fade back to the original line by the
 // End unless you set the End yourself. The other shots are rebuilt on the bent line, at the
 // original line's moments (skipping any within 0.1 s of one of yours).
+// Even speed: the camera's distance along its line runs on one smooth curve through the
+// shots you set (and the first and last), instead of jumping at every shot. The other shots
+// keep their framing and their place on the line; only their moment moves, to when the
+// camera now passes them. The result becomes the original line.
+function evenSpeed() {
+  const n = S.shots.length;
+  if (n < 3 || !rig.curve) return;
+  S.shots.sort((a, b) => shotTime(a) - shotTime(b));
+  rebuild();
+  const ts = keys.map((k) => k.t), L = rig.L.slice();
+  const fx = S.shots.map((sh, i) => !!sh.set || i === 0 || i === n - 1);
+  const X = [], Y = [], E = [];
+  fx.forEach((f, i) => { if (f) { X.push(ts[i]); Y.push(L[i]); E.push(S.shots[i].ease || 0); } });
+  const F = monotone(X, Y, E);
+  S.shots.forEach((sh, i) => { if (!fx[i]) setAnchor(sh, anchorFor(F.inv(L[i]))); });
+  S.base = S.shots.map((sh) => { const c = clone(sh); delete c.set; return c; });
+  if (U.sel && U.sel.kind === 'cam') select(null);
+  rebuild(); rebuildCamPanel(); renderSelbar(); renderShotpad(); commit();
+  setStatus('camera speed evened between ' + X.length + ' fixed shots');
+}
+
 function smoothShots() {
   if (!Array.isArray(S.base) || !S.base.length) S.base = S.shots.filter((s) => !s.set).map((s) => clone(s));
   if (!S.base.length) return;
@@ -632,6 +653,9 @@ function renderShotpad() {
   const sm = el('button', 'smooth', head, 'Smooth');
   sm.title = 'Rebuild the other shots from the original line, bent to pass through the shots you set';
   sm.addEventListener('click', smoothShots);
+  const ev = el('button', 'smooth', head, 'Even speed');
+  ev.title = 'Make the camera\'s speed flow: re-time the dashed shots so it speeds up and slows down smoothly between the shots you set';
+  ev.addEventListener('click', evenSpeed);
   const q = padPose();
   shotpad._sig = q.i == null ? 'none' : q.i + ':' + q.sh.at;
   if (!U.padOpen) return;
@@ -919,6 +943,7 @@ function rebuildCamPanel() {
   });
   const acts = el('div', 'btns', camPanelWrap);
   P.btn(acts, 'Smooth', smoothShots);
+  P.btn(acts, 'Even speed', evenSpeed);
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => deleteShot());
   P.btn(acts, 'Birdseye end', () => {
