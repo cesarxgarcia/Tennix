@@ -49,6 +49,21 @@ export function buildCourt() {
   return g;
 }
 
+// Dots at the sideline ends of the service lines and baselines, for the Side view, where
+// the ground lines collapse into one. Fixed size on screen.
+export function buildSideDots() {
+  const W = COURT.W / 2, a = [];
+  for (const z of [-COURT.half, -COURT.svc, COURT.svc, COURT.half]) a.push(W, 0.01, z);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 15, 0, Math.PI * 2); x.fill();
+  const m = new THREE.PointsMaterial({ color: C.court, size: 9, sizeAttenuation: false, map: new THREE.CanvasTexture(c), transparent: true, alphaTest: 0.5, depthTest: false });
+  m.userData.tone = 'court';
+  const p = new THREE.Points(g, m); p.renderOrder = 5;
+  return p;
+}
+
 export function buildNet() {
   const g = new THREE.Group(), P = COURT.post, N = 64, a = [], top = [];
   top.push(-P, 0, 0, -P, COURT.netPost, 0, P, 0, 0, P, COURT.netPost, 0);

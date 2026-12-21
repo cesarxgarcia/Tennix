@@ -6,7 +6,7 @@ import { solve, netYForSpeed, R } from './ball.js';
 import { ShotRig, LegacyRig, smoothSeries, fewTurns, turnsIn, forwardOf, rightOf, wobble } from './camera.js';
 import { evalCurve, invertCurve, slopeAt, CurveEditor, SpeedPlot } from './curve.js';
 import { Timeline } from './timeline.js';
-import { buildCourt, buildNet, retone, setLineView } from './court.js';
+import { buildCourt, buildNet, buildSideDots, retone, setLineView } from './court.js';
 import { C, setTheme } from './theme.js';
 import { Racket } from './racket.js';
 import { Panel, el } from './ui.js';
@@ -147,7 +147,8 @@ orbit.addEventListener('end', () => {
   saveDirCam();
 });
 
-scene.add(buildCourt(), buildNet());
+const sideDots = buildSideDots(), tmpDir = new V3();
+scene.add(buildCourt(), buildNet(), sideDots);
 const editor = new THREE.Group();
 scene.add(editor);
 
@@ -1006,12 +1007,14 @@ function tick(now) {
   for (const h of handles) h.scale.setScalar(dirCam === dirOrtho ? (orthoHalf * 2 / dirOrtho.zoom) / px * 6 : Math.max(0.03, s.distanceTo(h.position) * 0.011));
   if ($('#dirView').offsetParent) {
     ballMesh.scale.setScalar(U.dirBall); editor.visible = true; tcHelper.visible = !!tc.object;
+    sideDots.visible = dirCam === dirOrtho && Math.abs(dirCam.getWorldDirection(tmpDir).y) < 0.5; // side-on
     setLineView(dirCanvas.clientWidth, dirCanvas.clientHeight);
     rDir.render(scene, dirCam);
   }
   if ($('#shotView').offsetParent) {
     ballMesh.scale.setScalar(U.shotBall); editor.visible = U.guides; frus.visible = lookLine.visible = false; tcHelper.visible = false;
     for (const h of handles) h.visible = false;
+    sideDots.visible = false;
     setLineView(shotCanvas.clientWidth, shotCanvas.clientHeight);
     rShot.render(scene, shotCam);
     frus.visible = lookLine.visible = true;
