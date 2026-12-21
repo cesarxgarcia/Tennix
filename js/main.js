@@ -842,6 +842,15 @@ function postAt(t, out) {
   const v = [(P[0] - L.x) / Tr, (P[1] - L.y - 0.5 * g * Tr * Tr) / Tr, (P[2] - L.z) / Tr];
   return out.set(L.x + v[0] * tr, L.y + v[1] * tr + 0.5 * g * tr * tr, L.z + v[2] * tr);
 }
+// Topspin: the ball rolls forward over the axis to the right of its flight, at its real rpm
+// slowed like the rest of the shot.
+const spinAxis = new V3();
+function spinBall(t) {
+  const T = S.timing, d = followDir(), slow = sol && sol.ok ? Math.max(0.05, (T.ballBounce - T.ballStart) / sol.tLand) : 1;
+  const ang = -(S.ball.rpm || 0) / 60 * Math.PI * 2 * (t + T.preroll) / slow;
+  spinAxis.set(d.rx, 0, d.rz);
+  ballMesh.quaternion.setFromAxisAngle(spinAxis, ang);
+}
 function ballAt(t, out) {
   if (t <= S.timing.ballStart) return incomingAt(t, out);
   if (!sol || !sol.ok) return out.fromArray(S.ball.contact);
@@ -966,6 +975,7 @@ function updateFrustum() {
 
 function setFrame(t) {
   ballAt(t, ballMesh.position);
+  spinBall(t);
   camAt(t);
   racket.update(S, t, sol);
   updateFrustum();
@@ -1041,6 +1051,7 @@ const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
   P.num(s, 'Postcontact x', { get: () => postPoint()[0], set: (v) => { S.ball.post = postPoint().slice(); S.ball.post[0] = v; }, unit: 'm' });
   P.num(s, 'Postcontact height', { get: () => postPoint()[1], set: (v) => { S.ball.post = postPoint().slice(); S.ball.post[1] = Math.max(0.05, v); }, unit: 'm', min: 0.05 });
   P.num(s, 'Postcontact z', { get: () => postPoint()[2], set: (v) => { S.ball.post = postPoint().slice(); S.ball.post[2] = v; }, unit: 'm' });
+  P.num(s, 'Spin', { get: () => S.ball.rpm, set: (v) => (S.ball.rpm = v), unit: 'rpm', step: 100, digits: 0 });
   P.num(s, 'Strength', {
     get: () => (sol && sol.ok ? sol.speed * 3.6 : NaN), unit: 'km/h', digits: 1, step: 0.5, min: 20, max: 260,
     set: (v) => { const y = netYForSpeed(S.ball, v); if (y != null) S.ball.netY = y; },
