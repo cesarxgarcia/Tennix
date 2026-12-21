@@ -902,49 +902,84 @@ function aimCore(t, o) {
   o.yaw = yaw;
   o.pitch = Math.asin(clamp(-dy / d, -1, 1)) * 180 / Math.PI;
 }
-// Glide: from Glide from on, the tilt keeps the far baseline at a steady place near the top
-// edge, easing to where the End shot has it, and the spot the view looks at on the court only
-// ever moves forward: the view never runs past the End framing and never comes back.
+// Glide: from Glide from on, the view settles into exactly the End shot with no adjustments.
+// Tilt: one even curve that takes over from the follow at its speed and slowing and lands on
+// End's. Court in view: only grows, into exactly End's (never past it, so nothing zooms back
+// in); the lens follows from it. Baseline hold (0 to 1) bends the tilt partly toward keeping
+// the far baseline steady near the top edge, eased in. Pan stays the follow's own turn.
+const gO = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 };
+const R2D = 180 / Math.PI, D2R = Math.PI / 180;
 function baselineDrop(pos, yaw) { // angle below level of the far baseline, straight ahead
-  const cy = Math.cos(yaw * Math.PI / 180);
-  const s = cy > 0.05 ? (pos.z + CL) / cy : 1e3;
-  return Math.atan2(pos.y, Math.max(0.01, s)) * 180 / Math.PI;
+  const cy = Math.cos(yaw * D2R), s = cy > 0.05 ? (pos.z + CL) / cy : 1e3;
+  return Math.atan2(pos.y, Math.max(0.01, s)) * R2D;
 }
-const ndcOf = (pitch, drop, fov) => Math.tan((pitch - drop) * Math.PI / 180) / Math.tan(fov * Math.PI / 360);
-const pitchFor = (y, drop, fov) => drop + Math.atan(y * Math.tan(fov * Math.PI / 360)) * 180 / Math.PI;
-const pinO = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 }, glO = { pos: new V3(), yaw: 0, pitch: 0, roll: 0, fov: 50 };
-function holdPitch(t, o, ta, te, y0, yE) { // o already has the core aim at t
-  const u = clamp01((t - ta) / (te - ta)), y = y0 + (yE - y0) * u * u * (3 - 2 * u);
-  const pin = clamp(pitchFor(y, baselineDrop(o.pos, o.yaw), o.fov), -89, 90);
-  const k = clamp01((t - ta) / 0.3), b = k * k * (3 - 2 * k); // eases in, no kink
-  return o.pitch + (pin - o.pitch) * b;
+const baseY = (pitch, drop, fov) => Math.tan((pitch - drop) * D2R) / Math.tan(fov * D2R / 2);
+function coreAt(t) { rig.at(t, gO); camPos(t, gO.pos); aimCore(t, gO); return gO; }
+function landCurve(v, a) {
+  // eases the start speed and slowing down only as far as needed to never move backwards
+  // or past the end
+  v = Math.max(0, v);
+  const q5 = (vv, aa) => (u) => { const u2 = u * u, u3 = u2 * u, u4 = u3 * u, u5 = u4 * u;
+    return vv * (u - 6 * u3 + 8 * u4 - 3 * u5) + aa * (0.5 * u2 - 1.5 * u3 + 1.5 * u4 - 0.5 * u5) + (10 * u3 - 15 * u4 + 6 * u5); };
+  for (let sv = 10; sv >= 0; sv--) for (let sa = 10; sa >= 0; sa--) {
+    const g = q5(v * sv / 10, a * sa / 10);
+    let p = 0, good = true;
+    for (let k = 1; k <= 40 && good; k++) { const q = g(k / 40); if (q < p - 1e-6 || q > 1 + 1e-6) good = false; p = q; }
+    if (good) return g;
+  }
+  return q5(0, 0);
 }
-function focusZ(o, pitch) { // where the view's centre meets the court, along z
-  const f = forwardOf(o.yaw, pitch, tmpB);
-  return f.y < -0.02 ? o.pos.z + f.z * o.pos.y / -f.y : -1e3;
+// a curve that leaves x0 at the follow's speed v and slowing a (seconds), and settles on xE at D:
+// a smooth spring, plus a small fade-in correction so it lands on xE exactly, at rest
+function springTo(x0, v, a, xE, D) {
+  const A = x0 - xE;
+  let lam = 4 / D;
+  if (Math.abs(A) > 1e-6) { const disc = v * v - A * a; if (disc >= 0) { const r1 = (-v + Math.sqrt(disc)) / A, r2 = (-v - Math.sqrt(disc)) / A; const r = [r1, r2].filter((r) => r > 1.5 / D).sort((p, q) => p - q)[0]; if (r) lam = r; } }
+  else if (Math.abs(v) > 1e-6) lam = Math.max(1.5 / D, -a / (2 * v));
+  lam = Math.min(lam, 12 / D);
+  const B = v + lam * A, x = (tt) => xE + (A + B * tt) * Math.exp(-lam * tt);
+  const rE = x(D) - xE, h = 1e-3, vE = (x(D) - x(D - h)) / h;
+  return (tt) => { const u = clamp01(tt / D), u3 = u * u * u, w = u3 * (u * (6 * u - 15) + 10); return x(tt) - rE * w - vE * D * u3 * (u - 1); };
+}
+const slopes = (f, t, h) => { const m = f(t - h), z = f(t), p = f(t + h); return [z, (p - m) / (2 * h), (p - 2 * z + m) / (h * h)]; };
+let glideMemo = null;
+function glidePlan(ta, te, e) {
+  const sig = JSON.stringify([S.shots, S.camera, S.ball, ta, te]);
+  if (glideMemo && glideMemo.sig === sig) return glideMemo;
+  const D = te - ta, h = 0.03;
+  const yOf = (t) => { const o = coreAt(t); return baseY(o.pitch, baselineDrop(o.pos, o.yaw), o.fov); };
+  const cOf = (t) => { const o = coreAt(t); return o.pos.y / Math.max(0.02, Math.sin(o.pitch * D2R)) * Math.tan(o.fov * D2R / 2); };
+  const [y0, yv, ya] = slopes(yOf, ta, h), [c0, cv, ca] = slopes(cOf, ta, h);
+  const yE = baseY(e.pitch, baselineDrop(tmpA.fromArray(e.p), e.yaw), e.fov);
+  const cE = e.p[1] / Math.max(0.02, Math.sin(e.pitch * D2R)) * Math.tan(e.fov * D2R / 2);
+  const Y = springTo(y0, yv, ya, yE, D);
+  const [p0, pv, pa] = slopes((t) => coreAt(t).pitch, ta, h);
+  const pS = e.pitch - p0, Pf = Math.abs(pS) < 1e-4 ? null : landCurve(pv * D / pS, pa * D * D / pS);
+  const P = (tt) => Pf ? p0 + pS * Pf(clamp01(tt / D)) : p0;
+  // the amount of court in view only grows toward End's (never past it, never back)
+  const C = springTo(c0, cv, ca, cE, D);
+  glideMemo = { sig, Y, C, P };
+  return glideMemo;
 }
 function aimAtBall(t, o) {
   aimCore(t, o);
   const H = S.camera.hold, e = S.shots[S.shots.length - 1];
   if (!H || !H.on || S.camera.track === 'off' || !keys.length) return;
-  const te = keys[keys.length - 1].t, ta = H.from;
-  if (t <= ta || ta >= te) return;
-  rig.at(ta, pinO); camPos(ta, pinO.pos); aimCore(ta, pinO);
-  const y0 = ndcOf(pinO.pitch, baselineDrop(pinO.pos, pinO.yaw), pinO.fov);
-  const yE = ndcOf(e.pitch, baselineDrop(tmpA.fromArray(e.p), e.yaw), e.fov);
-  o.pitch = holdPitch(t, o, ta, te, y0, yE);
-  // forward only: never look back at court the view already passed
-  let zmin = focusZ(pinO, pinO.pitch);
-  const n = Math.min(24, Math.ceil((t - ta) / 0.04));
-  for (let k = 1; k < n; k++) {
-    const s = ta + (t - ta) * k / n;
-    rig.at(s, glO); camPos(s, glO.pos); aimCore(s, glO);
-    zmin = Math.min(zmin, focusZ(glO, holdPitch(s, glO, ta, te, y0, yE)));
+  const te = keys[keys.length - 1].t, ta = H.from, D = te - ta;
+  if (t <= ta || D <= 0.05) return;
+  const G = glidePlan(ta, te, e), mix = S.camera.hold.mix ?? 0.5;
+  // tilt: one even curve (and, by Baseline hold, partly the tilt that pins the far baseline)
+  const c = G.C(t - ta), drop = baselineDrop(o.pos, o.yaw);
+  let pitch = G.P(t - ta), fov = 0;
+  const fovFor = (p) => clamp(2 * Math.atan(c * Math.sin(clamp(p, 1, 90) * D2R) / Math.max(0.05, o.pos.y)) * R2D, 5, 120);
+  if (mix > 0) {
+    let ph = pitch;
+    for (let it = 0; it < 8; it++) ph = clamp(drop + Math.atan(G.Y(t - ta) * Math.tan(fovFor(ph) * D2R / 2)) * R2D, -89, 90);
+    const k = clamp01((t - ta) / 0.6), b = k * k * k * (k * (6 * k - 15) + 10); // eases in, no jerk
+    pitch += (ph - pitch) * mix * b;
   }
-  if (focusZ(o, o.pitch) > zmin) {
-    const cy = Math.cos(o.yaw * Math.PI / 180), ahead = cy > 0.05 ? (o.pos.z - zmin) / cy : 0;
-    o.pitch = clamp(Math.atan2(o.pos.y, ahead) * 180 / Math.PI, -89, 90);
-  }
+  fov = fovFor(pitch);
+  o.pitch = pitch; o.fov = fov;
 }
 // ---------- follow ----------
 const fTmp = new V3(), fTmp2 = new V3(), rigTmp = { pos: new V3() };
@@ -1190,6 +1225,7 @@ function rebuildCamPanel() {
     const H = S.camera.hold;
     P.check(fb, 'Glide straight onto the End view (no overshoot)', { get: () => H.on, set: (v) => { H.on = !!v; rebuild(); } });
     P.num(fb, 'Glide from', { get: () => H.from, set: (v) => { H.from = v; rebuild(); }, unit: 's', step: 0.05 });
+    P.num(fb, 'Baseline hold', { get: () => H.mix ?? 0.5, set: (v) => { H.mix = clamp(v, 0, 1); rebuild(); }, min: 0, max: 1, step: 0.25 });
     P.note(fb, 'While it follows, the shots between Start and End are not used; End is where the pull lands. Pulled at starts as the ball crosses the net until you set it.'); }
   P.btn(acts, 'Shot at playhead', () => { keyHere(); rebuildCamPanel(); commit(); });
   P.btn(acts, 'Delete shot', () => deleteShot());
