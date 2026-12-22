@@ -24,7 +24,7 @@ const DEFAULTS = {
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 1.6 },
-  player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
+  player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
@@ -401,6 +401,7 @@ function showGroup() {
     num(o, 'shift', 'Swing earlier / later', 's', { min: -0.1, max: 0.1, step: 0.005, digits: 3 });
     num(o, 'cap', 'Butt cap past the little finger', 'm', { min: -0.03, max: 0.05, step: 0.001, digits: 3 });
     num(o, 'gripTurn', 'Grip turned on the handle', '°', { min: 0, max: 360, step: 1, digits: 0 });
+    num(o, 'tilt', 'Handle tilted toward the knuckles', '°', { min: -40, max: 40, step: 1, digits: 0 });
     num(o, 'tight', 'Fingers looser (+) or tighter (−)', 'm', { min: -0.01, max: 0.02, step: 0.001, digits: 3 });
     num(o, 'roll', 'Forearm rolls with the hand', '', { min: 0, max: 1, step: 0.05 });
   } else if (UI.sel === 'light') {

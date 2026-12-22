@@ -185,9 +185,14 @@ export class Player {
     const hl = this.hand, F = this.fist(o);
     const Nw = N.clone().applyAxisAngle(X, rad(o.gripTurn)); // the palm behind the strings, turned by the grip
     const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Nw, new V().crossVectors(X, Nw)).multiply(new THREE.Matrix4().makeBasis(F.A, F.U, new V().crossVectors(F.A, F.U)).transpose()));
-    const k = this.armLen / this.moArm;
+    const k = this.armLen / this.moArm, model = racket.children[0];
+    // the racket goes where the captured racket went (its butt kept where it was from his wrist);
+    // the hand takes it there, and the arm reaches for the hand
+    const Sr = wp(B.upperarm_r), Wc = Sr.clone().add(this.dir(m.wri_r[0].clone().sub(m.sho_r[0])).multiplyScalar(this.sc * k));
+    const buttEnd = Wc.clone().add(this.dir(m.rk[0].clone().sub(m.wri_r[0])).multiplyScalar(this.sc));
+    const Hp = buttEnd.clone().addScaledVector(X, -(0.012 - o.cap)), Wr = Hp.clone().sub(F.Cp.clone().applyQuaternion(handQ));
     for (const s of ['r', 'l']) {
-      const S = wp(B['upperarm_' + s]), W = S.clone().add(this.dir(m['wri_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
+      const S = wp(B['upperarm_' + s]), W = s === 'r' ? Wr.clone() : S.clone().add(this.dir(m['wri_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
       const E = S.clone().add(this.dir(m['elb_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
       twoBone(B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], W, E.clone().addScaledVector(E.clone().sub(S.clone().lerp(W, 0.5)).normalize(), 0.3));
       if (s === 'r') {
@@ -202,13 +207,11 @@ export class Player {
     }
     // the racket where the hand holds it: the handle runs through the hollow of the closed fist,
     // the butt cap just past the little finger
-    const model = racket.children[0];
     for (const [n, q] of Object.entries(F.pose)) B[n].quaternion.copy(q);
     B.hand_r.updateMatrixWorld(true);
     if (model) {
-      const hw = wp(B.hand_r), Hp = hw.clone().add(F.Cp.clone().applyQuaternion(handQ));
       racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new V().crossVectors(N, X), N));
-      racket.position.copy(Hp).addScaledVector(X, -(model.userData.butt - 0.012 + o.cap)); // the cap flush with the edge of the little finger
+      racket.position.copy(buttEnd).addScaledVector(X, -model.userData.butt); // the cap flush with the edge of the little finger
       racket.updateMatrixWorld(true);
       this.headNow = racket.position.clone().addScaledVector(X, model.userData.butt + 0.515);
     }
@@ -219,7 +222,7 @@ export class Player {
   // axis (A, little finger to index), the palm's side of it (U) and where the little finger's
   // loop is centred (Cp).
   fist(o) {
-    const key = [o.tight].join(); if (this.fistKey === key) return this.fistV;
+    const key = [o.tight, o.tilt].join(); if (this.fistKey === key) return this.fistV;
     const B = this.B, FS = ['index', 'middle', 'ring', 'pinky'], ANG = { index: [62, 88, 55], middle: [70, 95, 60], ring: [74, 95, 58], pinky: [78, 92, 52], thumb: [18, 32, 30] };
     const names = [...FS, 'thumb'].flatMap((f) => [1, 2, 3].map((i) => `${f}_0${i}_r`)).filter((n) => B[n]);
     const hqi = wq(B.hand_r).invert(), h = wp(B.hand_r), L = (w) => w.clone().sub(h).applyQuaternion(hqi);
@@ -242,7 +245,11 @@ export class Player {
     const pp = this.hand.palm.clone().negate(), lift = 0.0175 + 0.011;
     const heel = this.hand.lat.clone().multiplyScalar(-0.03).addScaledVector(this.hand.fing, 0.045).addScaledVector(pp, lift);
     const idx = L(wp(B.index_01_r).lerp(wp(B.index_02_r), 0.25)).addScaledVector(pp, lift);
-    const A = idx.clone().sub(heel).normalize(), U0 = this.hand.palm.clone(), U = U0.addScaledVector(A, -U0.dot(A)).normalize();
+    let A = idx.clone().sub(heel).normalize();
+    // tilted in the palm toward the knuckle line, so the handle runs down the tube the curled fingers make
+    const tA = (sg) => A.clone().applyAxisAngle(pp, sg * rad(o.tilt)), lat = this.hand.lat;
+    A = tA(1).dot(lat) > tA(-1).dot(lat) ? tA(1) : tA(-1);
+    const U0 = this.hand.palm.clone(), U = U0.addScaledVector(A, -U0.dot(A)).normalize();
     // each finger closes forward, all its joints together, until its tip meets the handle
     const r = 0.0175 + 0.008 + o.tight, hqw = wq(B.hand_r), Hw = h.clone().add(heel.clone().applyQuaternion(hqw)), Aw = A.clone().applyQuaternion(hqw);
     const off = (p) => { const d = p.clone().sub(Hw); return d.addScaledVector(Aw, -d.dot(Aw)).length(); };
