@@ -465,7 +465,7 @@ if (HOMEONLY) {
 }
 function dropAgain() { grOff.fill(0); grVel.fill(0); home.reset(); if (homeLanded) { homeClock = 0; home.land(); } }
 let homeKey = '', homeT = null; // the cut is redrawn when its words or room change
-function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.shrink, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
+function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.shrink, H.spill, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
@@ -791,6 +791,7 @@ function showGroup() {
     num(H, 'shrink', 'Glass size, against its frame (pulled up, it grows into it)', '\u00d7', { min: 0.4, max: 1, step: 0.01 });
     num(H, 'sep', 'Gap between stacked screens when pulled', 'm', { min: 0, max: 2, step: 0.05 });
     num(H, 'glassBounce', 'Bounce, glass on glass', '', { min: 0, max: 0.9, step: 0.01 });
+    num(H, 'spill', 'Screens may lie over the copy and side lines by', 'm', { min: 0, max: 1, step: 0.05 });
     num(H, 'life', 'Drops before a screen dies', '', { min: 2, max: 60, step: 1, digits: 0 });
     num(H, 'snap', 'Snap into place (higher = harder)', '', { min: 3, max: 40, step: 1, digits: 0 });
     num(H, 'hold', 'Field give (1 = no overshoot)', '', { min: 0.3, max: 1.2, step: 0.05 });

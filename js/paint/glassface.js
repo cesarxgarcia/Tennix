@@ -66,6 +66,10 @@ export function chromaTexture(w = 512, h = 1024, seed = 7) {
 }
 
 // step > 0 cuts the straight sides into short pieces, so the edge has vertices to chip.
+// Every outline of the face goes through OUTLINE: the plain rounded rect, or (set by a GlassFace with bites) the same
+// outline with its chips taken out, so glass, screen, back, lip and wall all lose the same piece.
+let OUTLINE = null;
+function outline(w, h, r) { return OUTLINE ? OUTLINE(w, h, r) : rrShape(w, h, r); }
 function rrShape(w, h, r, step = 0) {
   r = clamp(r, 0.01, Math.min(w, h) / 2);
   const x = -w / 2, y = -h / 2, s = new THREE.Shape(), P = Math.PI;
@@ -111,7 +115,7 @@ export function wearTexture(size = 512, seed = 5) {
 
 // Flat rounded face with 0..1 UVs across the frame.
 function faceGeometry(w, h, r) {
-  const g = new THREE.ShapeGeometry(rrShape(w, h, r), 28);
+  const g = new THREE.ShapeGeometry(outline(w, h, r), 28);
   const pos = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
   uv.needsUpdate = true;
@@ -121,7 +125,7 @@ function faceGeometry(w, h, r) {
 // The cut edge of the UI sheet: a band round the screen outline, 1 unit tall (scaled to the bump).
 // Each point takes the UI's own colour at that spot on the outline, so the sheet reads as solid.
 function wallGeometry(w, h, r) {
-  const pts = rrShape(w, h, r).getPoints(28), n = pts.length;
+  const pts = outline(w, h, r).getPoints(28), n = pts.length;
   const pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), index = [];
   for (let i = 0; i < n; i++) {
     const { x, y } = pts[i];
@@ -161,8 +165,8 @@ function smooth(src) {
 const SPECTRUM = ['#16e6ff', '#3b5bff', '#b12bff', '#ff1f8e', '#ff8a1a', '#fce21a', '#16e6ff'].map((c) => new THREE.Color(c));
 const LIP_MAX = 16;
 function lipGeometry(w, h, r) {
-  const outer = rrShape(w + 2 * LIP_MAX, h + 2 * LIP_MAX, r + LIP_MAX);
-  outer.holes.push(rrShape(w, h, r));
+  const outer = outline(w + 2 * LIP_MAX, h + 2 * LIP_MAX, r + LIP_MAX);
+  outer.holes.push(outline(w, h, r));
   return new THREE.ShapeGeometry(outer, 28);
 }
 const LIP_VERT = `
@@ -199,7 +203,7 @@ const LIP_FRAG = `
 function slabGeometry(w, h, r, depth, edge) {
   const e = clamp(edge, 0, depth / 2 - 0.25);
   const d = Math.max(depth - 2 * e, 0.5);
-  const raw = new THREE.ExtrudeGeometry(rrShape(w, h, r), {
+  const raw = new THREE.ExtrudeGeometry(outline(w, h, r), {
     depth: d, curveSegments: 28,
     bevelEnabled: e > 0.05, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 10,
   });
@@ -499,7 +503,26 @@ export class GlassFace {
     this.glassMat.needsUpdate = this.backMat.needsUpdate = true;
   }
 
+  // Chips out of the edge: each bite is a jagged scoop out of the outline at (x, y), outward normal (nx, ny), depth deep and
+  // width across, in the face's own units (centre 0, y up). Every outline (glass, screen, back, lip, wall) loses it.
+  bite(x, y, nx, ny, depth, width) { (this.bites ||= []).push({ x, y, nx, ny, depth, width, seed: Math.random() * 100 }); this.rebuild(); }
+  unbite() { if (!this.bites?.length) return; this.bites = []; this.rebuild(); }
+  bitten(w, h, r) {
+    const step = this.p.outlineStep || 0, pts = rrShape(w, h, r, step).getPoints(28).filter((p, i, A) => !i || p.distanceTo(A[i - 1]) > 1e-4);
+    for (const b of this.bites) {
+      const R = (b.width * b.width / 4 + b.depth * b.depth) / (2 * b.depth), cx = b.x + b.nx * (R - b.depth), cy = b.y + b.ny * (R - b.depth); // the circle through the bite's ends and its deepest point
+      for (const p of pts) { const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy); if (d < 1e-6) continue;
+        const ang = Math.atan2(dy, dx), Rj = R * (1 + 0.1 * Math.sin(ang * 9 + b.seed) + 0.06 * Math.sin(ang * 23 + b.seed * 3)); // broken, not a clean scoop
+        if (d < Rj) { p.x = cx + dx / d * Rj; p.y = cy + dy / d * Rj; } } }
+    if (pts.length > 1 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6) pts.pop();
+    return new THREE.Shape(pts);
+  }
+
   rebuild() {
+    OUTLINE = this.bites?.length ? (w2, h2, r2) => this.bitten(w2, h2, r2) : null;
+    try { this._rebuild(); } finally { OUTLINE = null; }
+  }
+  _rebuild() {
     const { width: w, height: h, radius: r, bezel: b, depth: d, edge } = this.p;
     for (const m of [this.glass, this.screen, this.back, this.lip, this.wall]) m.geometry.dispose();
     this.glass.geometry = slabGeometry(w + 2 * b, h + 2 * b, r + b, d, edge);

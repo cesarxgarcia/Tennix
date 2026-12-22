@@ -50,6 +50,7 @@ export const HOME_DEFAULTS = {
   sep: 0.6, // m between stacked screens when pulled (the front one above), so they knock into each other as they fall
   glassBounce: 0.3, // glass on glass
   photoTilt: null, // degrees the photo, pulled, leans its face toward the camera (null: square to the camera)
+  spill: 0.15, // m the screens' glass may lie over its margins (the copy above and below, the box's side lines)
   life: 24, // drops a screen takes before it goes dead; the damage builds drop by drop toward it (the first: a hairline)
   snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
   hold: 0.85, // how little the field gives (damping, 1 = none): 0.85 = one small overshoot, then still
@@ -65,7 +66,7 @@ const RHO = 2500; // kg/m³, glass
 const G = 9.81;
 // the Penfold hero's glass (bezel 16, stone 42, roughness 0.3, milk 0.12, reflections 1.2, no wear, white)
 const ST = 0.42;
-const GLASS = { bezel: 16, depth: 16, edge: 4.5, tiltX: 0, tiltY: 0, follow: 0, drift: 0, roughness: 0.3, milk: 0.12, reflections: 1.2, wear: 0, tint: '#ffffff',
+const GLASS = { outlineStep: 5, bezel: 16, depth: 16, edge: 4.5, tiltX: 0, tiltY: 0, follow: 0, drift: 0, roughness: 0.3, milk: 0.12, reflections: 1.2, wear: 0, tint: '#ffffff',
   jag: ST, paneSize: 120 - 95 * ST, panes: 400 + 1000 * ST, edgeLight: 1, edgeWidth: 2.4 };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -306,8 +307,12 @@ export class Home {
       // the line, after the screens are down
       const ty = py + fit.sh * (1 + 2 * Y) + 48 * u; t = Math.max(t, 1.4 + 0.2 * si);
       fit.tl.forEach((ln, li) => { t = letters(gl, ln.map((q) => ({ ...q, x: q.x + cx0 + 26 * u })), base(ln[0].f, ty + li * fit.ts * 1.15, fit.ts * 1.15), fit.ts, 'title', t, H.titleStep); });
+      // where the glass may lie: between the who line and the line below the screens, and between the box's side lines,
+      // a little over each (spill): never over all of the bottom copy, never out to the net
+      sec.pen = { x0: F.x0 - H.spill, x1: F.x1 + H.spill, z0: R.z0 + (y0 + fit.whoH) / 100 - H.spill, z1: R.z0 + ty / 100 + H.spill };
       this.cutMaps(sec, R, W, Hh, gl);
     });
+    { const F = this.secs[0].fence, sp = H.spill; this.secs[0].pen = { x0: F.x0 - sp, x1: F.x1 + sp, z0: F.z0 - sp, z1: F.z1 + sp }; } // the photo: its box's lines (baseline, side lines, service line), a little over each
     this.events.sort((a, b2) => a.t - b2.t);
     this.ready = true; const was = this.active; this.reset(); if (was) this.land();
   }
@@ -355,7 +360,7 @@ export class Home {
     this.T = 0; this.active = false; this.ev = 0; this.over = null;
     this.dA.fill(0); this.dL.fill(0); this.gA.fill(0); this.gM.fill(0); this.bA.fill(0); this.bM.fill(0);
     for (const s of this.secs) { s.hover = false; s.field = 0; }
-    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false; if (sl.body) sl.body.collisionResponse = true; sl.drops = 0; if (sl.base) this.mend(sl);
+    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false; if (sl.body) sl.body.collisionResponse = true; sl.drops = 0; if (sl.base) this.mend(sl); sl.face.unbite();
       if (sl.body) { sl.body.type = CANNON.Body.KINEMATIC; sl.body.position.set(0, 60, 0); sl.body.velocity.setZero(); sl.body.angularVelocity.setZero(); } }
   }
   land() { // boom: each slab falls in turn, the photo first, then Confirmo's
@@ -363,7 +368,7 @@ export class Home {
     this.secs.forEach((s, si) => s.slabs.forEach((sl, i) => { sl.dropAt = si === 0 ? 0 : 0.1 + 0.2 * (si - 1) + i * rnd(0.08, 0.3); sl.order = i; }));
   }
   drop(sl) { // let go from above somewhere in its section, turned and tilted, turning: a different landing every time
-    const H = this.P.home, b = sl.body, F = sl.sec.fence;
+    const H = this.P.home, b = sl.body, F = sl.sec.pen || sl.sec.fence;
     this.contact.restitution = H.bounce; this.contact.friction = H.grip; this.glass2.restitution = H.glassBounce;
     b.type = CANNON.Body.DYNAMIC; b.mass = sl.kg * H.weight; b.updateMassProperties(); b.wakeUp();
     const mx = Math.min(sl.hx, sl.hz) * 0.6, n = sl.sec.slabs.length, wd = (F.x1 - F.x0) / n, X0 = F.x0 + sl.order * wd; // two screens: each starts over its own half, so they don't land on each other
@@ -394,7 +399,7 @@ export class Home {
       const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
       const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
       for (const q of pts) q.from = sl.kind === 'disc' ? 0 : H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later (the photo lets go all round at once: it drops straight down, at its tilt)
-      sl.hold = pts; sl.release = 0;
+      sl.hold = pts; sl.release = 0; sl.homing = sl.kind === 'disc'; // the photo falls to its own place
     }
   }
 
@@ -427,17 +432,23 @@ export class Home {
           b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), rnd(-1.2, 1.2), rnd(-0.6, 0.6)), b.angularVelocity);
           b.velocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), 0, rnd(-0.6, 0.6)), b.velocity); }
       }
+      if (sl.homing) { // let go, the photo falls to its place (above the lede, left of the name): it drifts there as it drops, arriving as it lands
+        const p = b.position, v = b.velocity, y = p.y - sl.hx * 0.5; if (y < 0.05 || sl.sec.hover) sl.homing = false;
+        else { const tl = Math.max(0.08, (v.y + Math.sqrt(v.y * v.y + 2 * G * y)) / G), vx = (sl.slot.x - p.x) / tl, vz = (sl.slot.z - p.z) / tl;
+          b.applyForce(new CANNON.Vec3((vx - v.x) * m * 30, 0, (vz - v.z) * m * 30)); } }
       // the screens land face up: if one is going over (knocked by the other), it is turned back before it can land face down (the coin is left to fall as it falls)
       const up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
       if (sl.kind !== 'disc' && up.y < 0.3 && b.position.y < 1.5) { const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4, ax = up.cross(new CANNON.Vec3(0, 1, 0)); b.wakeUp();
         b.applyTorque(ax.scale(60 * I * (0.3 - up.y)).vsub(b.angularVelocity.scale(4 * I))); }
       // the fence: a corner over the section's lines is pushed back in, and slowed, so nothing slides or bounces out
-      const F = sl.sec.fence;
+      const F = sl.sec.pen || sl.sec.fence; // the screens: their pen, inside the copy; the photo: the back court
       for (const lp of sl.rim) { const wp = b.quaternion.vmult(lp), p = wp.vadd(b.position);
         const ex = p.x < F.x0 ? p.x - F.x0 : p.x > F.x1 ? p.x - F.x1 : 0, ez = p.z < F.z0 ? p.z - F.z0 : p.z > F.z1 ? p.z - F.z1 : 0;
         if (!ex && !ez) continue;
-        b.wakeUp(); // pushed at its centre, so the fence never props it up like a wall
-        b.applyForce(new CANNON.Vec3(ex ? (-150 * ex - 6 * b.velocity.x) * m / N : 0, 0, ez ? (-150 * ez - 6 * b.velocity.z) * m / N : 0)); }
+        b.wakeUp(); // pushed at its centre, so the fence never props it up like a wall; going out, it is stopped dead
+        if (ex && Math.sign(b.velocity.x) === Math.sign(ex)) b.velocity.x *= -0.2;
+        if (ez && Math.sign(b.velocity.z) === Math.sign(ez)) b.velocity.z *= -0.2;
+        b.applyForce(new CANNON.Vec3(ex ? (-400 * ex - 12 * b.velocity.x) * m / N : 0, 0, ez ? (-400 * ez - 12 * b.velocity.z) * m / N : 0)); }
     }
   }
 
@@ -508,15 +519,14 @@ export class Home {
     const g = this.bits.geometry.attributes; if (any) g.position.needsUpdate = true; g.a.needsUpdate = g.s.needsUpdate = g.r.needsUpdate = true;
     this.bitMat.uniforms.vh.value = this.renderer.domElement.height;
   }
-  notch(sl, px, py, s) { // where a bit came off, the glass's edge has a bite out of it (the screen under it stays)
-    this.dmgLayers(sl); const g = sl.web.getContext('2d'), k = sl.web.width / sl.w; let ex, ey, nx, ny;
-    if (sl.kind === 'disc') { const c = sl.w / 2, a = Math.atan2(py - c, px - c); ex = c + Math.cos(a) * (c - 1); ey = c + Math.sin(a) * (c - 1); nx = -Math.cos(a); ny = -Math.sin(a); }
-    else { const d = [px, sl.w - px, py, sl.h - py], m = d.indexOf(Math.min(...d)); ex = m === 0 ? 1 : m === 1 ? sl.w - 1 : Math.min(sl.w - 8, Math.max(8, px)); ey = m === 2 ? 1 : m === 3 ? sl.h - 1 : Math.min(sl.h - 8, Math.max(8, py)); nx = m === 0 ? 1 : m === 1 ? -1 : 0; ny = m === 2 ? 1 : m === 3 ? -1 : 0; }
-    const sz = rnd(2, 4) + 10 * s, tx = -ny, ty = nx, pts = [];
-    for (let i = 0; i <= 6; i++) { const u = i / 6 * 2 - 1, dep = sz * (1 - u * u) * rnd(0.5, 1.1); pts.push([ex + tx * u * sz + nx * dep, ey + ty * u * sz + ny * dep]); }
-    g.save(); g.scale(k, k); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
-    g.fillStyle = 'rgba(255,255,255,0.28)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 0.8; g.stroke(); g.restore();
-    this.paintDmg(sl, 0);
+  notch(sl, px, py, s) { // where bits came off, the glass's real edge has a bite out of it, as deep as the bits it threw (the screen under it stays)
+    const b = GLASS.bezel, lx = px - sl.w / 2, ly = sl.h / 2 - py; let ox, oy, onx, ony; // the nearest point of the glass's outline, in the face's units
+    if (sl.kind === 'disc') { const R = sl.w / 2 + b, a = Math.atan2(ly, lx); onx = Math.cos(a); ony = Math.sin(a); ox = onx * R; oy = ony * R; }
+    else { const hx = sl.w / 2 + b, hy = sl.h / 2 + b, rr = sl.radius + b, qx = Math.abs(lx) - (hx - rr), qy = Math.abs(ly) - (hy - rr), sx = Math.sign(lx) || 1, sy = Math.sign(ly) || 1;
+      if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy); onx = sx * qx / l; ony = sy * qy / l; ox = sx * (hx - rr) + onx * rr; oy = sy * (hy - rr) + ony * rr; }
+      else if (qx > qy) { onx = sx; ony = 0; ox = sx * hx; oy = Math.max(-hy + rr, Math.min(hy - rr, ly)); }
+      else { onx = 0; ony = sy; oy = sy * hy; ox = Math.max(-hx + rr, Math.min(hx - rr, lx)); } }
+    const dep = rnd(4, 8) + 32 * s; sl.face.bite(ox, oy, onx, ony, dep, dep * rnd(2, 3.5)); // shallow at first (in the glass's rim), into the screen's edge as it worsens
   }
   // a cracked screen, as a phone's, built up drop by drop: the first drop leaves a hairline; each one after runs the old
   // cracks on and breaks a bigger web where it hit (rays, then rings, then a crushed centre). Under the web each shard sits a
