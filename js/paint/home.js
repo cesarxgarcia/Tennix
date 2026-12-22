@@ -183,7 +183,9 @@ const CUT_FRAG_C = CUT_HEAD + `
     float dz = (hC(uv + vec2(0.0, uTex.y)) - hC(uv - vec2(0.0, uTex.y))) / (2.0 * uTexel);
     float loose = smoothstep(0.0, 0.1, m.b); // the heaps: loose clay, lumpy
     vec2 g = vec2(vn(vW.xz * 300.0) - vn(vW.xz * 300.0 + 7.3), vn(vW.xz * 300.0 + 3.1) - vn(vW.xz * 300.0 + 9.7));
-    vec3 n = normalize(vec3(-dx + (0.15 + 0.6 * loose) * g.x, 1.0, -dz + (0.15 + 0.6 * loose) * g.y));
+    vec2 gc = floor(vW.xz * 450.0); vec2 gr = vec2(hsh(gc), hsh(gc + 17.1)) - 0.5; // grains of clay, ~2 mm, each tilted its own way
+    float inCut = max(smoothstep(0.0, 0.05, m.r), max(loose, m.a));
+    vec3 n = normalize(vec3(-dx + 0.15 * g.x + 1.1 * inCut * gr.x, 1.0, -dz + 0.15 * g.y + 1.1 * inCut * gr.y));
     float sh = 1.0; vec2 sxz = uSun.xz; float L = length(sxz);
     if (L > 1e-3) { vec2 dir = sxz / L; float sl = uSun.y / L, Lm = max(0.0, uBerm - h) / sl;
       for (int i = 0; i < 20; i++) { float t = Lm * (float(i) + 0.5) / 20.0; vec2 q = uv + dir * t / sz;
@@ -191,10 +193,11 @@ const CUT_FRAG_C = CUT_HEAD + `
     float lit = max(dot(n, uSun), 0.0) / max(uSun.y, 0.05) * sh;
     float amb = 0.4 * (1.0 - 0.35 * m.r); // less sky down in the trench
     float shade = amb + 0.6 * lit;
-    vec3 damp = vec3(0.68, 0.58, 0.59);
-    vec3 tint = mix(vec3(1.0), damp, 0.85 * smoothstep(0.0, 0.25, m.r) * (0.65 + 0.5 * vn(vW.xz * 22.0))); // the floor: damp clay, darker, patchy
+    vec3 damp = vec3(0.86, 0.80, 0.80);
+    vec3 tint = mix(vec3(1.0), damp, smoothstep(0.0, 0.25, m.r) * (0.5 + 0.7 * vn(vW.xz * 22.0))); // the floor: the packed clay under the loose top, a little darker, patchy, dry
     if (m.r > 0.04 && hsh(floor(vW.xz * 380.0)) > 0.86) tint = mix(tint, vec3(1.05), 0.75); // dry crumbs fallen back in
-    tint = mix(tint, damp * (0.92 + 0.2 * vn(vW.xz * 400.0)), 0.7 * m.a); // the thrown clay: damp, from under the top
+    tint = mix(tint, vec3(0.94), 0.6 * m.a); // the thrown clay: loose and dry
+    tint *= 1.0 + inCut * 0.22 * (hsh(gc + 5.3) - 0.5); // each grain its own shade
     tint *= 1.0 + loose * (0.1 * (vn(vW.xz * 520.0) - 0.5) + (hsh(floor(vW.xz * 700.0)) > 0.9 ? 0.12 : 0.0)); // crumbs
     tint *= 1.0 + 0.1 * m.g * (1.0 - m.a); // the dust that settled: a dry film, paler
     gl_FragColor = vec4(0.5 * shade * tint, 1.0);
@@ -454,16 +457,16 @@ export class Home {
       const seed = Math.floor(Math.random() * 1e6);
       for (const L of sizes.values()) { const sz = L.size * S, m0 = px(L.cv[0]);
         // 1. the outline: pushed about by noise, rounded off, then eaten in and out unevenly
-        const A = 0.035 * sz, f = 0.11 * sz, c = new Uint8ClampedArray(N * 4);
+        const A = 0.018 * sz, f = 0.05 * sz, c = new Uint8ClampedArray(N * 4);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const wx = A * (2 * vz(x / f, y / f, seed) - 1 + 0.5 * (2 * vz(x / f * 2.7, y / f * 2.7, seed + 1) - 1)), wy = A * (2 * vz(x / f, y / f, seed + 2) - 1 + 0.5 * (2 * vz(x / f * 2.7, y / f * 2.7, seed + 3) - 1));
           const X = Math.min(w - 2, Math.max(0, x + wx)), Y = Math.min(h - 2, Math.max(0, y + wy)), xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, o = (yi * w + xi) * 4;
           const v = (m0[o] * (1 - fx) + m0[o + 4] * fx) * (1 - fy) + (m0[o + w * 4] * (1 - fx) + m0[o + w * 4 + 4] * fx) * fy, q = (y * w + x) * 4;
           c[q] = c[q + 1] = c[q + 2] = v; c[q + 3] = 255; }
         const cc = document.createElement('canvas'); cc.width = w; cc.height = h; cc.getContext('2d').putImageData(new ImageData(c, w, h), 0, 0);
-        const bl = px(blur(cc, Math.max(0.6, 0.014 * sz))), fl = px(blur(cc, 0.16 * sz)), m = new Uint8Array(N * 4), f2 = 0.05 * sz;
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, t = 0.5 + 0.2 * (2 * vz(x / f2, y / f2, seed + 4) - 1);
-          m[i * 4] = Math.round(255 * Math.min(1, Math.max(0, (bl[i * 4] / 255 - t) / 0.1 + 0.5)));
+        const bl = px(blur(cc, Math.max(0.5, 0.007 * sz))), fl = px(blur(cc, 0.16 * sz)), m = new Uint8Array(N * 4), f2 = 0.022 * sz;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, t = 0.5 + 0.18 * (2 * vz(x / f2, y / f2, seed + 4) - 1) + 0.3 * (hs(x, y, seed + 9) - 0.5); // crumbled grain by grain at the edge
+          m[i * 4] = Math.round(255 * Math.min(1, Math.max(0, (bl[i * 4] / 255 - t) / 0.05 + 0.5)));
           film[i] = Math.max(film[i], Math.min(1, fl[i * 4] / 255 * 2.2) * (0.4 + 0.8 * vz(x / (0.2 * sz), y / (0.2 * sz), seed + 5))); }
         const din = edt(m, w, h), inv = new Uint8Array(N * 4); for (let i = 0; i < N; i++) inv[i * 4] = 255 - m[i * 4];
         const dout = edt(inv, w, h), dep = 0.045 * L.size, wW = Math.max(1, 0.06 * sz), bh = 0.22 * dep, wB = Math.max(2, 0.07 * sz);
