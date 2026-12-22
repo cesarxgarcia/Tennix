@@ -320,37 +320,45 @@ function arrowScale(c) {
 }
 // The tilt ring stands along the heading; in Side view it faces you, so it reads as a full circle.
 const viewDir = () => dirCam.getWorldDirection(new V3());
-function ringPlane(k, sh) {
+// Where a stop aims. While the camera tracks the ball, every stop but End aims at the ball (base),
+// and its ring turn (ao) goes on top; otherwise it's the stop's own pan and tilt.
+function stopAim(i) {
+  const sh = S.shots[i];
+  if (S.camera.track === 'off' || S.camera.track === false || i === S.shots.length - 1 || !keys[i]) return { yaw: sh.yaw, pitch: sh.pitch, base: null };
+  const o = { pos: new V3(...sh.p), yaw: sh.yaw, pitch: sh.pitch, roll: 0, fov: sh.fov || 50 };
+  aimTracked(keys[i].t, o);
+  const ao = sh.ao || [0, 0];
+  return { yaw: o.yaw + ao[0], pitch: clamp(o.pitch + ao[1], -89, 90), base: { yaw: o.yaw, pitch: o.pitch } };
+}
+function ringPlane(k, sh, A) {
   const c = new V3(...sh.p);
   let n = new V3(0, 1, 0);
   if (k === 'tilt') {
     const v = viewDir(); v.y = 0;
-    n = U.view === 'side' && v.lengthSq() > 1e-6 ? v.normalize() : rightOf(sh.yaw).normalize();
+    n = U.view === 'side' && v.lengthSq() > 1e-6 ? v.normalize() : rightOf(A.yaw).normalize();
   }
   // The heading laid into the tilt ring: up/down is measured from it.
-  let f = forwardOf(sh.yaw, 0, new V3()); f.addScaledVector(n, -f.dot(n));
+  let f = forwardOf(A.yaw, 0, new V3()); f.addScaledVector(n, -f.dot(n));
   if (k === 'tilt' && f.lengthSq() < 0.01) f = new V3(0, 1, 0).cross(n);
   return { c, n, f: f.normalize(), r: 0.4 * arrowScale(c) };
 }
 // A ring seen edge on is only a line: it hides and can't be grabbed (Top shows the flat ring, Side the upright one).
 const edgeOn = (P) => Math.abs(viewDir().dot(P.n)) < 0.15;
 function placeRings() {
-  // While the camera tracks the ball, only End's aim is yours (the others follow the ball), so only End gets rings.
-  const i0 = ringShot(), ruled = S.camera.track !== 'off' && S.camera.track !== false && i0 !== S.shots.length - 1;
-  const i = ruled ? -1 : i0, on = i >= 0 && U.show.cam !== false && U.show.stops !== false && U.group === 'camera';
+  const i = ringShot(), on = i >= 0 && U.show.cam !== false && U.show.stops !== false && U.group === 'camera';
   ringsOn = on;
   for (const k of ['pan', 'tilt']) { aimRings[k].visible = aimKnobs[k].visible = ringShown[k] = on; }
   if (!on) return;
-  const sh = S.shots[i];
+  const sh = S.shots[i], A = ringDrag ? ringDrag.A : stopAim(i);
   for (const k of ['pan', 'tilt']) {
-    const P = ringPlane(k, sh), { c, n, r } = P, ring = aimRings[k];
+    const P = ringPlane(k, sh, A), { c, n, r } = P, ring = aimRings[k];
     const shown = !edgeOn(P); ring.visible = aimKnobs[k].visible = ringShown[k] = shown;
     if (!shown) continue;
     ring.position.copy(c); ring.scale.setScalar(r);
     ring.quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
     const hot = ringDrag ? ringDrag.k === k : ringHot === k, col = hot ? C.sel : C.cam;
     ring.material.color.set(col); ring.material.opacity = hot ? 1 : 0.8;
-    const d = k === 'pan' ? forwardOf(sh.yaw, 0, tmpDir) : tmpDir.copy(P.f).multiplyScalar(Math.cos(rad(sh.pitch))).add(new V3(0, -Math.sin(rad(sh.pitch)), 0));
+    const d = k === 'pan' ? forwardOf(A.yaw, 0, tmpDir) : tmpDir.copy(P.f).multiplyScalar(Math.cos(rad(A.pitch))).add(new V3(0, -Math.sin(rad(A.pitch)), 0));
     aimKnobs[k].position.copy(c).addScaledVector(d, r);
     aimKnobs[k].scale.setScalar(7 * pxAt(aimKnobs[k].position));
     aimKnobs[k].material.color.set(col);
@@ -378,10 +386,10 @@ function ringUnder(e) {
     if (Math.hypot(r.left + (q.x + 1) / 2 * r.width - e.clientX, r.top + (1 - q.y) / 2 * r.height - e.clientY) < 16) return k;
   }
   if (tc.axis !== null) return null;
-  const ray = rayAt(e), sh = S.shots[i];
+  const ray = rayAt(e), sh = S.shots[i], A = stopAim(i);
   let best = null, bestD = 12; // within 12 px of the ring
   for (const k of ['pan', 'tilt']) {
-    const P = ringPlane(k, sh), hit = edgeOn(P) ? null : ringHit(ray, P, 0.12);
+    const P = ringPlane(k, sh, A), hit = edgeOn(P) ? null : ringHit(ray, P, 0.12);
     if (!hit) continue;
     const dpx = Math.abs(hit.distanceTo(P.c) - P.r) / pxAt(hit);
     if (dpx < bestD) { bestD = dpx; best = k; }
@@ -389,20 +397,22 @@ function ringUnder(e) {
   return best;
 }
 function turnByRing(e) {
-  const sh = S.shots[ringDrag.i], P = ringDrag.P, hit = ringHit(rayAt(e), P, 0.02);
+  const sh = S.shots[ringDrag.i], P = ringDrag.P, A = ringDrag.A, hit = ringHit(rayAt(e), P, 0.02);
   if (!hit) return;
   const d = hit.sub(P.c);
   if (ringDrag.k === 'pan') {
     if (Math.hypot(d.x, d.z) < 1e-4) return;
     let yaw = Math.atan2(d.x, -d.z) * 180 / Math.PI;
-    while (yaw - sh.yaw > 180) yaw -= 360;
-    while (yaw - sh.yaw < -180) yaw += 360;
-    sh.yaw = r3(yaw);
+    while (yaw - A.yaw > 180) yaw -= 360;
+    while (yaw - A.yaw < -180) yaw += 360;
+    A.yaw = yaw;
   } else {
-    const h = d.dot(P.f);
-    sh.pitch = r3(clamp(Math.atan2(-d.y, h) * 180 / Math.PI, -89, 90));
+    A.pitch = clamp(Math.atan2(-d.y, d.dot(P.f)) * 180 / Math.PI, -89, 90);
   }
-  sh.set = true; // tracking is never touched: a ring changes only the stop you drag
+  // Tracking is never touched: the turn goes on top of it (ao), or, untracked, into the stop's own pan and tilt.
+  if (A.base) sh.ao = [r3(A.yaw - A.base.yaw), r3(A.pitch - A.base.pitch)];
+  else { sh.yaw = r3(A.yaw); sh.pitch = r3(A.pitch); }
+  sh.set = true;
   rebuild();
 }
 dirCanvas.addEventListener('pointerdown', (e) => {
@@ -411,7 +421,8 @@ dirCanvas.addEventListener('pointerdown', (e) => {
   if (!k) return;
   e.stopImmediatePropagation(); e.preventDefault();
   ringDrag = { k, i: ringShot(), id: e.pointerId };
-  ringDrag.P = ringPlane(k, S.shots[ringDrag.i]); // held for the whole drag, so nothing flips mid-move
+  ringDrag.A = stopAim(ringDrag.i);
+  ringDrag.P = ringPlane(k, S.shots[ringDrag.i], ringDrag.A); // held for the whole drag, so nothing flips mid-move
   try { dirCanvas.setPointerCapture(e.pointerId); } catch (_) {}
   orbit.enabled = false; dirCanvas.style.cursor = 'grabbing';
 }, { capture: true });
@@ -609,7 +620,7 @@ function keysOf(list) {
   for (const sh of list) {
     let t = shotTime(sh);
     if (out.length && t <= out[out.length - 1].t + 1e-3) t = out[out.length - 1].t + 1e-3;
-    out.push({ t, p: sh.p, yaw: sh.yaw || 0, pitch: sh.pitch || 0, roll: sh.roll || 0, fov: sh.fov || 50, ease: sh.ease || 0 });
+    out.push({ t, p: sh.p, yaw: sh.yaw || 0, pitch: sh.pitch || 0, roll: sh.roll || 0, fov: sh.fov || 50, ease: sh.ease || 0, ao: sh.ao });
   }
   return out;
 }
@@ -1099,7 +1110,7 @@ function glidePlan(ta, te, e) {
   glideMemo = { sig, Y, C, P };
   return glideMemo;
 }
-function aimAtBall(t, o) {
+function aimTracked(t, o) {
   aimCore(t, o);
   const H = S.camera.hold, e = S.shots[S.shots.length - 1];
   if (!H || !H.on || S.camera.track === 'off' || !keys.length) return;
@@ -1118,6 +1129,26 @@ function aimAtBall(t, o) {
   }
   fov = fovFor(pitch);
   o.pitch = pitch; o.fov = fov;
+}
+// While tracking, a stop's ring turn (ao: [pan, tilt] in degrees) rides on top of the tracked aim.
+// Between stops it eases from one turn to the next; End lands as set, so its turn counts as 0.
+function aimOffsetAt(t, out) {
+  out[0] = out[1] = 0;
+  if (S.camera.track === 'off' || S.camera.track === false || keys.length < 2) return out;
+  const n = keys.length, of = (k) => (k < n - 1 && keys[k].ao) || [0, 0];
+  if (t <= keys[0].t) { const a = of(0); out[0] = a[0]; out[1] = a[1]; return out; }
+  if (t >= keys[n - 1].t) return out;
+  let k = 0; while (k < n - 2 && t > keys[k + 1].t) k++;
+  const u = clamp01((t - keys[k].t) / Math.max(1e-6, keys[k + 1].t - keys[k].t)), b = u * u * u * (u * (6 * u - 15) + 10);
+  const a = of(k), c = of(k + 1);
+  out[0] = a[0] + (c[0] - a[0]) * b; out[1] = a[1] + (c[1] - a[1]) * b;
+  return out;
+}
+const aoTmp = [0, 0];
+function aimAtBall(t, o) {
+  aimTracked(t, o);
+  const a = aimOffsetAt(t, aoTmp);
+  if (a[0] || a[1]) { o.yaw += a[0]; o.pitch = clamp(o.pitch + a[1], -89, 90); }
 }
 // ---------- follow ----------
 const fTmp = new V3(), fTmp2 = new V3(), rigTmp = { pos: new V3() };
