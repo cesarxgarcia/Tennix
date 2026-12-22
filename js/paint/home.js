@@ -1,7 +1,7 @@
 // Home: the court is the page, seen from the still bird's-eye. Three sections, each inside its own lines:
 // the back court holds the bio (the photo on glass, the name and bio cut into the court); the left service box
-// Confirmo, the right one Penfold (each: two of its coded screens on glass, its company and role, and its line from
-// the cxg home, cut into the court).
+// Confirmo (two of its coded screens on glass, its company and role, and its line from the cxg home, cut into the
+// court). The right service box is empty until he says what goes there.
 //
 // 1. The glass falls for real: each slab is sized from the court (metres), weighs what a slab of glass that size
 //    weighs (2,500 kg/m³), and falls under gravity alone (no air brake: at these weights air does nothing). Each load
@@ -52,7 +52,6 @@ export const HOME_DEFAULTS = {
 // the projects, as on the cxg home: company, role, line (the emphasised part after |), two of its coded screens
 const BOXES = [
   { id: 'confirmo', side: -1, co: 'Confirmo', role: 'Principal Product Designer', title: '3x payment success.|$135M recovered.', w: 402, h: 874, shots: ['assets/home/confirmo-1.jpg', 'assets/home/confirmo-2.jpg'] },
-  { id: 'penfold', side: 1, co: 'Penfold', role: 'Founding Designer', title: 'Pensions took days.|Ours took minutes.', w: 375, h: 812, shots: ['assets/home/penfold-1.jpg', 'assets/home/penfold-2.jpg'] },
 ];
 const RHO = 2500; // kg/m³, glass
 const G = 9.81;
@@ -344,7 +343,7 @@ export class Home {
     for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false;
       if (sl.body) { sl.body.type = CANNON.Body.KINEMATIC; sl.body.position.set(0, 60, 0); sl.body.velocity.setZero(); sl.body.angularVelocity.setZero(); } }
   }
-  land() { // boom: each slab falls in turn, the photo first, then Confirmo's, then Penfold's
+  land() { // boom: each slab falls in turn, the photo first, then Confirmo's
     this.active = true; this.T = 0; this.ev = 0;
     this.secs.forEach((s, si) => s.slabs.forEach((sl, i) => { sl.dropAt = si === 0 ? 0 : 0.1 + 0.2 * (si - 1) + i * rnd(0.08, 0.3); sl.order = i; }));
   }
