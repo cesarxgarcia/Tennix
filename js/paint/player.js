@@ -46,11 +46,25 @@ export class Player {
   async load(url) {
     const g = await new GLTFLoader().loadAsync(url);
     this.model = g.scene; this.root.add(g.scene);
+    // a Humanoit character (MetaHuman body, UE5 bone names): clothing comes as one material per panel
+    const hum = (g.parser.json.materials || []).some((m) => m.name === 'Character surface');
+    if (hum) { this.mats = { shirt: [], shorts: [], shoes: [] }; this.hum = true; }
+    const SHIRT = /^(front|back|sleeves|collar|trim)$/, SHORTS = /^(jersey|waistband|binding|snaps|seams)$/, SHOES = /^(cap|canvas|tongue|bumper)$/;
     g.scene.traverse((o) => {
       if (o.isBone) return;
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
       const m = o.material, n = m.name;
+      if (hum) {
+        m.transparent = false; m.depthWrite = true;
+        if (n === 'Fitted cards') { m.alphaTest = 0.24; this.mats.hair = m; }
+        else if (n === 'Eyebrows' || n === 'Lashes') m.alphaTest = 0.47;
+        else if (n === 'Character surface') this.mats.skin = m;
+        else if (SHIRT.test(n)) { if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); } // the tee's band print goes: a plain tee
+        else if (SHORTS.test(n)) this.mats.shorts.push(m);
+        else if (SHOES.test(n)) this.mats.shoes.push(m);
+        m.needsUpdate = true; return;
+      }
       const cut = /short02|eyelash|eyebrow|high-poly/.test(n); // hair, lashes, brows, the cornea: cut out by alpha, never blended
       m.transparent = false; m.depthWrite = true; m.alphaTest = cut ? 0.5 : 0;
       if (/body/.test(n)) { m.roughness = 0.5; this.mats.skin = m; }
@@ -64,6 +78,7 @@ export class Player {
       m.needsUpdate = true;
     });
     this.B = {}; g.scene.traverse((o) => { if (o.isBone) this.B[o.name] = o; });
+    if (!this.B.spine_02 && this.B.spine_05) { this.B.spine_02 = this.B.spine_03; this.B.spine_03 = this.B.spine_05; } // UE5 names: spine 01, 03, 05
     this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
     this.model.updateMatrixWorld(true);
     // the right hand's own axes, read at rest in hand space and squared up: across the palm
@@ -89,13 +104,14 @@ export class Player {
     this.shoulder = wp(B.upperarm_r);
     this.reach = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r)); // shoulder to wrist, arm straight // his right shoulder at rest, model space: he stands so it sits on the racket's swing centre
     this.footH = wp(B.foot_l).y; // ankle height above the soles
+    if (this.hum) { let lo = 0; this.model.traverse((o) => { if (o.isMesh && this.mats.shoes.includes(o.material)) { o.geometry.computeBoundingBox(); lo = Math.min(lo, o.geometry.boundingBox.min.y); } }); this.footH -= lo; } // Humanoit's shoes: soles below the bare feet
     this.hipC = wp(B.thigh_l).add(wp(B.thigh_r)).multiplyScalar(0.5);
     this.pelRest = wp(B.pelvis);
     this.calfLen = wp(B.calf_r).distanceTo(wp(B.foot_r));
     this.armLen = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r));
     this.restQ = {}; for (const [n, b] of Object.entries(B)) this.restQ[n] = wq(b);
     this.restL = {}; for (const [n, b] of Object.entries(B)) this.restL[n] = b.quaternion.clone(); // local rest, where every grip starts from
-    this.mo = await (await fetch(url.replace(/player\.glb$/, 'forehand.json'))).json();
+    this.mo = await (await fetch(hum ? 'assets/player/forehand.json' : url.replace(/player\.glb$/, 'forehand.json'))).json();
     this.prepMo();
     this.ready = true;
   }
@@ -117,7 +133,7 @@ export class Player {
     for (const k in a) o[k] = a[k].map((v, j) => v.clone().lerp(b[k][j], u));
     return o;
   }
-  colours(o) { if (!this.ready) return; this.mats.shirt.color.set(o.shirt); this.mats.shorts.color.set(o.shorts); this.mats.shoes.color.set(o.shoes); }
+  colours(o) { if (!this.ready) return; for (const [k, c] of [['shirt', o.shirt], ['shorts', o.shorts], ['shoes', o.shoes]]) for (const m of [this.mats[k]].flat()) m.color.set(c); }
 
   // o: settings; racket: the paint racket group (its model's userData.butt = handle end, local x,
   // the head's centre at local x = L); contact: world contact point; n0: the face's normal at

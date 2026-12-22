@@ -1,3 +1,5 @@
 .DS_Store
 *.tmp
 .claude/
+# Humanoit test models: Epic MetaHuman data, kept out of the public repo until decided
+assets/player/humanoit/
