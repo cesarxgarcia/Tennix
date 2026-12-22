@@ -40,8 +40,12 @@ export const HOME_DEFAULTS = {
   titleStep: 0.05, // s between the letters of a project's line
   bodyStep: 0.012, // s between the bio's letters
   jitter: 0.35, // how uneven the rhythm is
-  depth: 1.6, // cm, the deepest point of the cut
-  dark: 0.45, // how dark the bottom of the cut is
+  depth: 1.6, // cm, the deepest point of the cut (the old rounded cut; the V-cut's depth comes from bevel)
+  vcut: true, // letters cut as a V: two flat facets meeting at a sharp spine down each stroke, as in stone
+  bevel: 1, // the facets' steepness: depth over half the stroke's width (1 = 45°)
+  glass: false, // the devices and the photo coin (off while we work the type)
+  boxType: false, // the service boxes' type (off: the bio's type only)
+  dark: 0.15, // how dark the bottom of the cut is (low: the V-cut's facets carry the letters, light on one side, shadow on the other)
   cracks: 1, // cracks round the name's letters
   dust: 1, // dust and grains thrown up at each hit
   shake: 1, // the jolt at each of the name's hits and each heavy landing
@@ -112,6 +116,18 @@ const CUT_FRAG = CUT_HEAD + `
     shade += uFlash * exp(-age * 9.0) * smoothstep(0.0, 0.3, e); // the hit: chalky for a moment
     gl_FragColor = vec4(vec3(0.5 * clamp(shade, 0.0, 2.0)), 1.0);
   }`;
+// distance from each inside pixel to the letter's edge (px), from an anti-aliased mask (RGBA, coverage in red):
+// exact Euclidean distance transform (Felzenszwalb) to the nearest outside pixel, then the edge pixel's coverage for a smooth rim
+function edt(m, w, h) {
+  const INF = 1e20, f = new Float64Array(Math.max(w, h)), d = new Float64Array(Math.max(w, h)), v = new Int32Array(Math.max(w, h)), z = new Float64Array(Math.max(w, h) + 1), g = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = m[i * 4] >= 128 ? INF : 0;
+  const pass = (n, get, set) => { for (let q = 0; q < n; q++) f[q] = get(q); let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = ((f[q] + q * q) - (f[r] + r * r)) / (2 * q - 2 * r); } while (s <= z[k] && --k >= 0); k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+    k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[q] = (q - r) * (q - r) + f[r]; } for (let q = 0; q < n; q++) set(q, d[q]); };
+  for (let x = 0; x < w; x++) pass(h, (y) => g[y * w + x], (y, val) => { g[y * w + x] = val; });
+  for (let y = 0; y < h; y++) pass(w, (x) => g[y * w + x], (x, val) => { g[y * w + x] = val; });
+  const out = new Float32Array(w * h); for (let i = 0; i < w * h; i++) if (g[i] > 0) out[i] = Math.max(0, Math.sqrt(g[i]) - 1 + m[i * 4] / 255); return out;
+}
 // one section's cut: its own maps over its own room
 class Cut {
   constructor(scene) {
@@ -320,6 +336,7 @@ export class Home {
   // stroke), and when each texel arrives; and its hits
   cutMaps(sec, R, W, Hh, glyphs) {
     const H = this.P.home, w = Math.round(W * S), h = Math.round(Hh * S);
+    sec.cut.off = sec.id !== 'bio' && !H.boxType; if (sec.cut.off) return; // the boxes' type, off for now
     const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.scale(S, S); x.fillStyle = '#000'; x.fillRect(0, 0, W, Hh); x.textBaseline = 'alphabetic'; return [c, x]; };
     const [tC, tX] = mk(), [kC, kX] = mk(), sizes = new Map(); // times, cracks; a map per letter size
     const Tmax = Math.max(...glyphs.map((q) => q.t)) + 0.5;
@@ -345,12 +362,24 @@ export class Home {
     const blur = (c, r) => { const o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d'); x.filter = `blur(${r}px)`; x.drawImage(c, 0, 0); return o; };
     const px = (c) => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
     const v = (m, bl) => { const a = m / 255, q = Math.min(1, Math.max(0, (bl / 255 - 0.3) / 0.5)); return a * (0.25 + 0.75 * q); };
-    const layers = [...sizes.values()].map((L) => { const big = L.size >= 30; return [px(L.cv[0]), px(blur(L.cv[0], (big ? 0.075 : 0.04) * L.size * S)), 1]; });
-    layers.push([px(kC), px(blur(kC, 0.6 * S)), 0.55]);
     const tt = px(tC), D = new Uint8Array(w * h * 4), Tm = new Uint8Array(w * h * 4);
-    for (let i = 0; i < w * h; i++) { const o = i * 4; let d = 0;
-      for (const [m, bl, k] of layers) { if (m[o]) d = Math.max(d, k * v(m[o], bl[o])); }
-      D[o] = Math.round(255 * Math.min(1, d)); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
+    if (H.vcut) { // V-cut: each point is as deep as it is far from the letter's edge, so every stroke is two flat facets meeting
+      // at a sharp spine down its middle; wider strokes go deeper, at the same angle, as a chisel cuts stone
+      const dist = new Float32Array(w * h);
+      for (const L of sizes.values()) { const m = px(L.cv[0]), dd = edt(m, w, h); for (let i = 0; i < w * h; i++) if (dd[i] > dist[i]) dist[i] = dd[i]; }
+      let dm = 0; for (let i = 0; i < w * h; i++) if (dist[i] > dm) dm = dist[i];
+      const km = px(kC), kb = px(blur(kC, 0.6 * S));
+      for (let i = 0; i < w * h; i++) { const o = i * 4; let d = dm ? dist[i] / dm : 0; if (km[o]) d = Math.max(d, 0.55 * v(km[o], kb[o]) * 0.25);
+        D[o] = Math.round(255 * Math.min(1, d)); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
+      sec.cut.dm = dm / S; // cm: the deepest spine's distance from its edge
+    } else {
+      const layers = [...sizes.values()].map((L) => { const big = L.size >= 30; return [px(L.cv[0]), px(blur(L.cv[0], (big ? 0.075 : 0.04) * L.size * S)), 1]; });
+      layers.push([px(kC), px(blur(kC, 0.6 * S)), 0.55]);
+      for (let i = 0; i < w * h; i++) { const o = i * 4; let d = 0;
+        for (const [m, bl, k] of layers) { if (m[o]) d = Math.max(d, k * v(m[o], bl[o])); }
+        D[o] = Math.round(255 * Math.min(1, d)); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
+      sec.cut.dm = 0;
+    }
     sec.cut.set(D, Tm, w, h, R, Tmax);
   }
   rebuild() { this.ready = false; this.build(); }
@@ -459,14 +488,14 @@ export class Home {
     if (!this.ready) return;
     const H = this.P.home, on = H.on;
     this.dust.visible = this.grains.visible = on;
-    for (const s of this.secs) s.cut.cut.visible = on;
+    for (const s of this.secs) s.cut.cut.visible = on && !s.cut.off;
     for (const sl of this.slabs) sl.face.group.visible = on && sl.dropped;
     if (!on) return;
     if (this.active) this.T += dt;
     for (const s of this.secs) { const u = s.cut.u;
-      u.uDepth.value = H.depth / 100; u.uDark.value = H.dark; u.uSun.value.copy(sunDir); u.uT.value = this.active ? this.T : -1;
+      u.uDepth.value = H.vcut && s.cut.dm ? s.cut.dm * H.bevel / 100 : H.depth / 100; u.uDark.value = H.dark; u.uSun.value.copy(sunDir); u.uT.value = this.active ? this.T : -1;
     }
-    for (const sl of this.slabs) if (this.active && !sl.dropped && this.T >= sl.dropAt) this.drop(sl);
+    for (const sl of this.slabs) if (H.glass && this.active && !sl.dropped && this.T >= sl.dropAt) this.drop(sl);
     // hits: dust and grains, and a jolt for the name's letters
     while (this.active && this.ev < this.events.length && this.events[this.ev].t <= this.T) this.hit(this.events[this.ev++]);
     this.stepDust(dt); this.stepGrains(dt); this.stepBits(dt);
