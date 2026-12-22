@@ -106,14 +106,21 @@ function solveApex(ball, g, k) {
   const yAt = (x) => x <= sA ? yA - (yA - y0) * (1 - x / sA) ** 2 : yA - (yA - R) * ((x - sA) / (D - sA)) ** 2;
   const slopeAt = (x) => x <= sA ? 2 * (yA - y0) * (1 - x / sA) / sA : -2 * (yA - R) * (x - sA) / ((D - sA) ** 2);
   const s0 = slopeAt(0), v0 = Math.max(1, (ball.launch || 140) / 3.6) / Math.hypot(1, s0); // ground speed off the racket
-  // ground pace: dv/dt = -k v^2  ->  s(t) = ln(1 + k v0 t) / k
-  const sOf = (t) => (k > 1e-9 ? Math.log(1 + k * v0 * t) / k : v0 * t);
-  const vOf = (t) => v0 / (1 + k * v0 * t);
-  const tOf = (x) => (k > 1e-9 ? (Math.exp(k * x) - 1) / (k * v0) : x / v0);
-  const tLand = tOf(D), tNet = tOf(sNet), rec = [];
-  for (let t = 0; t < tLand; t += DT) { const x = sOf(t), v = vOf(t); rec.push([t, x, yAt(x), v, slopeAt(x) * v]); }
-  const vE = vOf(tLand), land = [D, R, vE, slopeAt(D) * vE];
-  rec.push([tLand, ...land]);
+  // Ground pace. Drag sets how much speed is left at the bounce (r, as real drag would over
+  // this distance); Hold sets when it goes: 1 = like real drag (most lost right off the
+  // racket), higher = it keeps its speed longer and loses it late. Speed always falls.
+  const r = Math.exp(-k * D), p = Math.max(0.5, ball.hold ?? 1);
+  const vAt = (x) => v0 * Math.pow(r, Math.pow(x / D, p));
+  const N = 2400, rec = [];
+  let t = 0, tNet = 0;
+  for (let i = 0; i <= N; i++) {
+    const x = D * i / N, v = vAt(x);
+    if (i) { const xp = D * (i - 1) / N; t += (x - xp) * 0.5 * (1 / vAt(xp) + 1 / v); }
+    if (x <= sNet) tNet = t + (sNet - x) / v;
+    rec.push([t, x, yAt(x), v, slopeAt(x) * v]);
+  }
+  const tLand = t, land = rec[N].slice(1);
+  land[1] = R;
   const tEnd = afterBounce(land, tLand, k, ball.after, rec);
   const n = rec.length, T = new Float64Array(n), P = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const [t, x, y] = rec[i]; T[i] = t; P[i * 3] = g.cx + g.ux * x; P[i * 3 + 1] = y; P[i * 3 + 2] = g.cz + g.uz * x; }

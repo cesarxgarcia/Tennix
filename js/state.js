@@ -31,6 +31,7 @@ export const DEFAULTS = {
     drag: 1,                    // 1 = a real ball in still air, 0 = pure parabola
     apexOn: false,              // Set apex: the arc peaks where you put it (drawn, not simulated)
     apexAt: 3.2,                // apex, metres past the net in court depth (negative = before it); 3.2 = half the far service box
+    hold: 1,                    // with Set apex: when the ball loses its speed (1 = like real drag, right off the racket; higher = later, it stays lively past the net)
     launch: 140,                // with Set apex: launch speed, km/h (paces the flight; the arc stays put)
     after: 0.8,                 // real seconds simulated after the bounce
   },
