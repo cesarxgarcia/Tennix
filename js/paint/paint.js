@@ -7,6 +7,7 @@ import { COURT, netHeightAt } from '../state.js';
 import { R } from '../ball.js';
 import { paintSkin } from '../ballskin.js';
 import { Panel, el } from '../ui.js';
+import { Club } from './club.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -19,7 +20,8 @@ const DEFAULTS = {
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.045 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
   racket: { show: true, frame: '#17191d', accent: '#d9ef3b', strings: '#e8eaec', grip: '#f1f1f1' },
-  light: { elev: 75, azim: 30, sun: 2.2, sky: 0.45, exposure: 0.7, haze: 2 },
+  light: { elev: 75, azim: 30, sun: 2.2, sky: 0.45, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
+  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#5a7a3a', trees: 160, treeNear: 8, treeFar: 30, pineShare: 0.55, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
@@ -65,6 +67,25 @@ sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 });
 sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.015;
 scene.add(sun, sun.target);
+// a few soft clouds: one high sheet, fbm wisps, mostly clear sky
+function cloudTex(cover) {
+  const n = 1024, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'), img = g.createImageData(n, n);
+  const grid = (sz, seed) => { const a = new Float32Array(sz * sz); let x = seed; for (let i = 0; i < a.length; i++) { x = (x * 16807) % 2147483647; a[i] = x / 2147483647; } return a; };
+  const oct = [[8, 1], [16, 0.5], [32, 0.25], [64, 0.125]].map(([sz, w], k) => ({ sz, w, a: grid(sz, 99 + k) }));
+  const smp = (o, u, v) => { const x = u * o.sz, y = v * o.sz, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), at = (i, j) => o.a[((j % o.sz + o.sz) % o.sz) * o.sz + ((i % o.sz + o.sz) % o.sz)];
+    return (at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx) * (1 - sy) + (at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx) * sy; };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let v = 0; for (const o of oct) v += smp(o, x / n, y / n) * o.w; v /= 1.875;
+    const a = Math.max(0, Math.min(1, (v - (1 - cover)) / 0.22)), o = (y * n + x) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = a * a * 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
+}
+const cloudMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, opacity: 0.85 });
+const clouds = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), cloudMat); clouds.rotation.x = Math.PI / 2; clouds.position.y = 260; scene.add(clouds);
+let cloudCover = -1;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envScene = new THREE.Scene(), envSky = new Sky(); envSky.scale.setScalar(4000); envScene.add(envSky);
 let envRT = null;
@@ -80,6 +101,8 @@ function applyLight() {
   envRT = pmrem.fromScene(envScene, 0.02);
   scene.environment = envRT.texture; scene.environmentIntensity = L.sky;
   renderer.toneMappingExposure = L.exposure;
+  if (L.clouds !== cloudCover) { cloudCover = L.clouds; if (cloudMat.map) cloudMat.map.dispose(); cloudMat.map = L.clouds > 0 ? cloudTex(L.clouds * 0.5) : null; cloudMat.visible = L.clouds > 0; cloudMat.needsUpdate = true; }
+  scene.fog = L.fog > 0 ? new THREE.FogExp2(new THREE.Color('#c8d5e0'), L.fog) : null;
 }
 
 // ---------- court ----------
@@ -124,16 +147,17 @@ function paintCourt() {
   courtTex.needsUpdate = true;
   courtMat.roughness = groundMat.roughness = c.rough;
   courtMat.normalScale.setScalar(c.grain); groundMat.normalScale.setScalar(c.grain);
-  groundMat.color.set(c.outside);
 }
-const groundGrain = grain.clone(); groundGrain.repeat.set(240, 240); groundGrain.needsUpdate = true;
+const groundGrain = grain.clone(); groundGrain.repeat.set(600, 600); groundGrain.needsUpdate = true;
 const groundMat = new THREE.MeshStandardMaterial({ normalMap: groundGrain });
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), groundMat);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), groundMat);
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
 const courtGrain = grain.clone(); courtGrain.repeat.set(2 * RW * 2, 2 * RL * 2); courtGrain.needsUpdate = true;
 const courtMat = new THREE.MeshStandardMaterial({ map: courtTex, normalMap: courtGrain });
 const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
 court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
+
+const club = new Club(scene, ground);
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -215,7 +239,7 @@ function tintRacket() { const r = P.racket; frameMat.color.set(r.frame); accentM
 
 // ---------- panel: pick a thing, tune it ----------
 const tabs = el('div', 'ptabs', side), body = el('div', 'pbody', side);
-const GROUPS = [['court', 'Court'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['light', 'Light'], ['loop', 'Loop']];
+const GROUPS = [['court', 'Court'], ['club', 'Club'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['light', 'Light'], ['loop', 'Loop']];
 const tabBtns = GROUPS.map(([k, t]) => { const b = el('button', null, tabs, t); b.addEventListener('click', () => { UI.sel = k; keepUI(); showGroup(); }); return [k, b]; });
 let panel = null;
 function live() { applyAll(); }
@@ -234,6 +258,23 @@ function showGroup() {
     num(c, 'baseW', 'Baseline width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
     num(c, 'grain', 'Grain', '', { min: 0, max: 2, step: 0.05 });
     num(c, 'rough', 'Roughness', '', { min: 0, max: 1, step: 0.02 });
+  } else if (UI.sel === 'club') {
+    const c = P.club;
+    p.note(s, 'Around the court, like the Caparica club: fence, windscreens with the No Excuses name, pines and trees.');
+    p.check(s, 'Fence', { get: () => c.fence, set: (v) => (c.fence = v) });
+    num(c, 'fenceH', 'Fence height', 'm', { min: 1, max: 8, step: 0.1 });
+    col(c, 'fenceCol', 'Fence and posts');
+    num(c, 'screenH', 'Windscreen height', 'm', { min: 0, max: 6, step: 0.1 });
+    col(c, 'screenCol', 'Windscreen');
+    p.check(s, 'No Excuses name on the windscreens', { get: () => c.logo, set: (v) => (c.logo = v) });
+    col(c, 'grass', 'Grass beyond the fence');
+    num(c, 'trees', 'Trees', '', { min: 0, max: 600, step: 10, digits: 0 });
+    num(c, 'pineShare', 'Share of umbrella pines', '', { min: 0, max: 1, step: 0.05 });
+    num(c, 'treeNear', 'Trees from the fence', 'm', { min: 0, max: 30, step: 0.5 });
+    num(c, 'treeFar', 'Tree band depth', 'm', { min: 5, max: 120, step: 1 });
+    col(c, 'pines', 'Pines'); col(c, 'leaves', 'Other trees');
+    p.check(s, 'Light poles', { get: () => c.poles, set: (v) => (c.poles = v) });
+    num(c, 'poleH', 'Pole height', 'm', { min: 4, max: 20, step: 0.5 });
   } else if (UI.sel === 'net') {
     const n = P.net;
     col(n, 'mesh', 'Mesh'); col(n, 'tape', 'Tape and strap'); col(n, 'posts', 'Posts');
@@ -254,6 +295,8 @@ function showGroup() {
     num(L, 'sun', 'Sun strength', '', { min: 0, max: 10, step: 0.1 });
     num(L, 'sky', 'Sky light', '', { min: 0, max: 3, step: 0.05 });
     num(L, 'haze', 'Haze', '', { min: 0, max: 20, step: 0.5 });
+    num(L, 'clouds', 'Clouds', '', { min: 0, max: 1, step: 0.05 });
+    num(L, 'fog', 'Air (distance haze)', '', { min: 0, max: 0.03, step: 0.001, digits: 3 });
     num(L, 'exposure', 'Exposure', '', { min: 0.1, max: 3, step: 0.05 });
   } else if (UI.sel === 'loop') {
     p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');
@@ -263,13 +306,14 @@ function showGroup() {
   p.refresh();
 }
 
-let lastLight = '', lastNet = '', lastCourt = '', lastBall = '';
+let lastLight = '', lastNet = '', lastCourt = '', lastBall = '', lastClub = '';
 function applyAll() {
   const k = (o) => JSON.stringify(o);
   if (k(P.light) !== lastLight) { lastLight = k(P.light); applyLight(); }
   if (k(P.net) !== lastNet) { lastNet = k(P.net); buildNet(); }
   if (k(P.court) !== lastCourt) { lastCourt = k(P.court); paintCourt(); }
   if (k(P.ball) !== lastBall) { lastBall = k(P.ball); paintBall(); }
+  if (k(P.club) !== lastClub) { lastClub = k(P.club); club.build(P.club, RW, RL); }
   tintRacket();
 }
 
