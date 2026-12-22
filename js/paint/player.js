@@ -61,6 +61,7 @@ export class Player {
     const hum = (g.parser.json.materials || []).some((m) => m.name === 'Character surface');
     if (hum) { this.mats = { shirt: [], shorts: [], shoes: [] }; this.hum = true; }
     const SHIRT = /^(front|back|sleeves|collar|trim|Human\.elvs_crude_t-shirt_male)$/, SHORTS = /^(jersey|waistband|binding|snaps|seams|Human\.mindfront_male_swimming_trunks_01)$/, SHOES = /^(cap|canvas|tongue|bumper)$/;
+    let body = null;
     g.scene.traverse((o) => {
       if (o.isBone) return;
       if (!o.isMesh) return;
@@ -70,7 +71,7 @@ export class Player {
         m.transparent = false; m.depthWrite = true;
         if (n === 'Fitted cards') { m.alphaTest = 0.24; this.mats.hair = m; }
         else if (n === 'Eyebrows' || n === 'Lashes') m.alphaTest = 0.47;
-        else if (n === 'Character surface') { this.mats.skin = m; hide(o.geometry, (x, y) => (y > 0.71 && y < 1.07 && Math.abs(x) < 0.24) || (y >= 1.07 && y < 1.42 && Math.abs(x) < 0.16)); } // the body under the shorts and the tee: never seen, so it can't show through
+        else if (n === 'Character surface') { this.mats.skin = m; body = o; } // the body under the shorts and the tee: dressed in their colours after this pass
         else if (/swimming_trunks/.test(n)) { hide(o.geometry, (x, y) => y > 1.065); this.mats.shorts.push(m); this.cloth(o, 'shorts'); } // our shorts: the top of the waistband, under the tee, goes
         else if (SHIRT.test(n)) { if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); this.cloth(o, 'tee'); } // the tee's band print goes: a plain tee
         else if (SHORTS.test(n)) { this.mats.shorts.push(m); this.cloth(o, 'shorts'); }
@@ -89,6 +90,7 @@ export class Player {
       else if (/short02/.test(n)) { m.roughness = 0.6; this.mats.hair = m; }
       m.needsUpdate = true;
     });
+    if (body) this.dress(body);
     this.B = {}; g.scene.traverse((o) => { if (o.isBone) this.B[o.name] = o; });
     if (!this.B.spine_02 && this.B.spine_05) { this.B.spine_02 = this.B.spine_03; this.B.spine_03 = this.B.spine_05; } // UE5 names: spine 01, 03, 05
     this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
@@ -126,6 +128,32 @@ export class Player {
     this.mo = await (await fetch(hum ? 'assets/player/forehand.json' : url.replace(/player\.glb$/, 'forehand.json'))).json();
     this.prepMo();
     this.ready = true;
+  }
+  // Humanoit: the skin the clothes cover is drawn in the clothes' own colour, never cut out, so
+  // where the tee pulls away from the body (armpits, neckline) the gap reads as tee, not as a hole.
+  // Rest pose (A-pose, metres): the tee runs from its hem at 1.065 up to the neckline (1.49 front,
+  // 1.53 back at the middle, rising 2 cm per cm towards the shoulders) and out to 0.29 along the
+  // arms; the shorts from 0.71 to 1.065, 0.24 either side
+  dress(o) {
+    const geo = o.geometry, p = geo.attributes.position, ix = geo.index; if (!ix) return;
+    const zone = (v) => { const x = Math.abs(p.getX(v)), y = p.getY(v), z = p.getZ(v);
+      if (y > 0.71 && y <= 1.065 && x < 0.24) return 2;
+      if (y > 1.065 && x < 0.34 && y < (z > 0 ? 1.53 : 1.55) + 3 * Math.max(0, x - 0.055)) return 1;
+      return 0; };
+    const z = new Uint8Array(p.count); for (let v = 0; v < p.count; v++) z[v] = zone(v);
+    const lists = [[], [], []];
+    for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); const k = z[a] === z[b] && z[b] === z[c] ? z[a] : 0; lists[k].push(a, b, c); }
+    geo.setIndex(lists[0]);
+    for (const [k, kind] of [[1, 'shirt'], [2, 'shorts']]) {
+      if (!lists[k].length || !this.mats[kind].length) continue;
+      const g2 = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(geo.attributes)) g2.setAttribute(n, a);
+      g2.morphAttributes = geo.morphAttributes; g2.morphTargetsRelative = geo.morphTargetsRelative; g2.setIndex(lists[k]);
+      const src = this.mats[kind][0], m = new THREE.MeshStandardMaterial({ color: src.color, roughness: src.roughness, metalness: 0, side: THREE.FrontSide });
+      const s = new THREE.SkinnedMesh(g2, m); s.name = o.name + ' · under ' + kind;
+      s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale);
+      s.bind(o.skeleton, o.bindMatrix); if (o.morphTargetInfluences) { s.morphTargetInfluences = o.morphTargetInfluences; s.morphTargetDictionary = o.morphTargetDictionary; }
+      s.castShadow = s.receiveShadow = true; s.frustumCulled = false; o.parent.add(s); this.mats[kind].push(m);
+    }
   }
   prepMo() { // the capture as vectors, and its sizes
     const M = this.mo, n = M.n; this.fr = [];

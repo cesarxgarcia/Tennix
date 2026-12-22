@@ -46,7 +46,11 @@ function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (
 let P = clone(DEFAULTS);
 try { const r = await fetch('paint.json', { cache: 'no-store' }); if (r.ok) P = merge(DEFAULTS, await r.json()); } catch {}
 let saveT = null;
+// ?paint&home: the home alone, on the still bird's-eye: no loop, no panel, just a refresh (the drop and the cut again)
+const HOMEONLY = new URLSearchParams(location.search).has('home');
+if (HOMEONLY) document.documentElement.classList.add('homeonly');
 function save() {
+  if (HOMEONLY) return;
   clearTimeout(saveT);
   saveT = setTimeout(() => fetch('paint.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(P, null, 2) }).then((r) => status(r.ok ? 'saved to paint.json' : 'not saved', !r.ok)).catch(() => status('server off: not saved', true)), 300);
 }
@@ -72,6 +76,7 @@ function showWatch() { for (const [v, b] of watchBtns) b.classList.toggle('on', 
 showWatch();
 const homeBtn = el('button', 'pact', bar, 'Home'); homeBtn.title = 'The loop lands on the bird’s-eye and the home happens there';
 homeBtn.addEventListener('click', () => { P.home.on = !P.home.on; homeBtn.classList.toggle('on', P.home.on); save(); if (P.home.on) replayHome(); if (UI.sel === 'home') showGroup(); });
+const refreshBtn = el('button', 'prefresh', bar, 'Refresh'); refreshBtn.title = 'The glass falls and the words are cut again';
 const back = el('a', 'plink', bar, 'Wireframe'); back.href = './';
 const stat = el('span', 'pstat', bar);
 function status(t, warn) { stat.textContent = t; stat.classList.toggle('warn', !!warn); }
@@ -434,13 +439,14 @@ function clayBounce(t) {
 
 const club = new Club(scene, ground);
 const home = new Home(renderer, scene, cam, COURT, P, { blowClay });
-if (new URLSearchParams(location.search).has('home')) P.home.on = true;
+if (HOMEONLY) P.home.on = true;
 homeBtn.classList.toggle('on', P.home.on);
 let homeLanded = false, homeClock = 0;
 function replayHome() { t = T.range()[0]; holdLeft = 0; homeLanded = false; homeClock = 0; grOff.fill(0); grVel.fill(0); home.reset(); setPlaying(true); } // from the top of the loop
+refreshBtn.addEventListener('click', () => dropAgain());
 function dropAgain() { grOff.fill(0); grVel.fill(0); home.reset(); if (homeLanded) { homeClock = 0; home.land(); } }
 let homeKey = '', homeT = null; // the cut is redrawn when its words or room change
-function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.bodyStep, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
+function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
@@ -572,11 +578,12 @@ function tintRacket() { const r = P.racket; RM.frame.color.set(r.frame); RM.fram
 // ---------- panel: pick a thing, tune it ----------
 const tabs = el('div', 'ptabs', side), body = el('div', 'pbody', side);
 const GROUPS = [['court', 'Court'], ['club', 'Club'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['player', 'Player'], ['opp', 'Opponent'], ['light', 'Light'], ['loop', 'Loop'], ['home', 'Home']];
-const tabBtns = GROUPS.map(([k, t]) => { const b = el('button', null, tabs, t); b.addEventListener('click', () => { UI.sel = k; keepUI(); showGroup(); }); return [k, b]; });
+const tabBtns = GROUPS.map(([k, t]) => { const b = el('button', null, tabs, t); b.addEventListener('click', () => { UI.fold = UI.sel === k ? !UI.fold : false; UI.sel = k; keepUI(); showGroup(); }); return [k, b]; }); // the open tab, clicked again, folds its settings away
 let panel = null;
 function live() { applyAll(); }
 function showGroup() {
   for (const [k, b] of tabBtns) b.classList.toggle('on', k === UI.sel);
+  body.classList.toggle('fold', !!UI.fold);
   body.textContent = '';
   panel = new Panel(body, { onLive: live, onCommit: save });
   const p = panel, s = p.section(GROUPS.find(([k]) => k === UI.sel)[1]);
@@ -741,15 +748,17 @@ function showGroup() {
     num(H, 'top', 'Gap under the baseline', 'm', { min: 0, max: 3, step: 0.05 });
     num(H, 'bottom', 'Gap above the service line', 'm', { min: 0, max: 3, step: 0.05 });
     num(H, 'side', 'In from the singles lines', 'm', { min: -1.4, max: 2, step: 0.05 });
-    p.note(s, 'The photo\u2019s fall');
+    num(H, 'pad', 'Projects: in from the service box lines', 'm', { min: 0, max: 1, step: 0.05 });
+    p.note(s, 'The glass\u2019s fall');
     num(H, 'dropH', 'Drops from', 'm', { min: 0.5, max: 10, step: 0.1 });
-    num(H, 'spread', 'Starts off its place by up to', 'm', { min: 0, max: 2, step: 0.05 });
     num(H, 'tumble', 'Tilted at the start by up to', '\u00b0', { min: 0, max: 90, step: 1, digits: 0 });
     num(H, 'bounce', 'Bounce, glass on the court', '', { min: 0, max: 0.8, step: 0.01 });
+    num(H, 'grip', 'Grip, glass on the court', '', { min: 0, max: 1.2, step: 0.01 });
     num(H, 'blow', 'Air from its fall, on the clay', '', { min: 0, max: 4, step: 0.05 });
     p.note(s, 'The cut');
     num(H, 'stampAt', 'First letter hits, after landing', 's', { min: 0, max: 3, step: 0.05 });
     num(H, 'nameStep', 'Between the name\u2019s letters', 's', { min: 0.02, max: 0.5, step: 0.005, digits: 3 });
+    num(H, 'titleStep', 'Between the letters of a project\u2019s line', 's', { min: 0.005, max: 0.3, step: 0.005, digits: 3 });
     num(H, 'bodyStep', 'Between the bio\u2019s letters', 's', { min: 0.002, max: 0.1, step: 0.001, digits: 3 });
     num(H, 'jitter', 'Uneven rhythm', '', { min: 0, max: 0.9, step: 0.05 });
     num(H, 'depth', 'Depth of the cut', 'cm', { min: 0.2, max: 5, step: 0.1 });
@@ -809,6 +818,7 @@ window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|SE
 scrub.addEventListener('input', () => { const [a, b] = T.range(); t = a + (b - a) * scrub.value / 1000; setPlaying(false); });
 
 function layout() {
+  if (HOMEONLY) { const w = stage.clientWidth, h = stage.clientHeight; frame.style.width = w + 'px'; frame.style.height = h + 'px'; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); return; } // the whole width
   const W = stage.clientWidth - 24, H = stage.clientHeight - 24, w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
   frame.style.width = w + 'px'; frame.style.height = h + 'px';
   renderer.setSize(w, h, false); cam.aspect = 16 / 9; cam.updateProjectionMatrix();
@@ -882,7 +892,8 @@ let holdLeft = 0, holdLen = 0;
 window.__paintTick = (dt) => {
   const [a, b] = T.range();
   phaseSpin();
-  if (UI.playing) {
+  if (HOMEONLY) t = b; // the still bird's-eye: the loop never plays
+  else if (UI.playing) {
     if (holdLeft > 0) { holdLeft -= dt; if (holdLeft <= 0) t = a; } // held on the last frame, then round again
     else { t += dt * P.loopRate * slowAt(t).f; if (t >= b) { if (P.home.on) t = b; else if (P.endHold > 0) { t = b; holdLeft = Math.max(0, (fastDone() - b) / P.loopRate) + P.endHold; holdLen = holdLeft; } else t = a + (t - b); } }
   }
@@ -900,7 +911,7 @@ window.__paintTick = (dt) => {
   if (show) { const so = T.sol, n0 = so && so.ok ? new THREE.Vector3(so.ux * so.vs, so.vy, so.uz * so.vs).normalize() : new THREE.Vector3(0, 0, -1); player.update(P.player, racketGroup, new THREE.Vector3(...T.S.ball.contact), n0, t, T.ballAt, R); }
   oppRacket.visible = P.opp.show && opp.ready;
   if (oppRacket.visible) { if (Math.abs(rk.L - oppL) > 1e-4) { oppL = rk.L; oppRacket.clear(); oppRacket.add(buildRacketModel(rk.L, RM2)); } opp.runPose(P.opp, P.player, oppRacket, t, oppPath, T.ballAt); }
-  if (UI.watch && UI.watch !== 'loop' && P.view.actors) watchCam(UI.watch === 'near' ? player : opp, UI.watch === 'near' ? [1.8, 0.35, -2.4] : [2.0, 0.4, 2.4]);
+  if (!HOMEONLY && UI.watch && UI.watch !== 'loop' && P.view.actors) watchCam(UI.watch === 'near' ? player : opp, UI.watch === 'near' ? [1.8, 0.35, -2.4] : [2.0, 0.4, 2.4]);
   if (home.shake > 0) { cam.rotateX((Math.random() - 0.5) * home.shake); cam.rotateY((Math.random() - 0.5) * home.shake); } // the name's hits jolt the camera
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
   const tx = homeLanded ? b + homeClock * P.loopRate : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
