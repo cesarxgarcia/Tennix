@@ -14,7 +14,7 @@ import { makeBlades } from './blades.js';
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
-import { paintClay, paintGrass, heightToNormal } from './surfaces.js';
+import { paintClay, paintGrass, heightToNormal, lawnAt } from './surfaces.js';
 import { cornerFast } from './corners.js';
 import { Home, HOME_DEFAULTS } from './home.js';
 import { makeLens } from './lens.js';
@@ -31,9 +31,9 @@ const DEFAULTS = {
   endHold: 1, // seconds the loop sits on its last frame (the fast court from above) before it goes round again
   view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay just before the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
   cycle: { toClay: 0.105, clayLen: 0.2, toFast: 0.99, fastLen: 0.11, atContact: true, contactLen: 0.1 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
-  clay: { corners: 1, base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 0, grains: 1 }, // Roland Garros: crushed brick
-  grass: { corners: 1, base: '#3f7330', light: '#9a9a62', soil: '#a3906f', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
-  court: { ballMark: 1, corners: 0, inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
+  clay: { corners: 1, base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 0, grains: 1, scan: 1 }, // scan (v2): real grit over the painted clay, from a scan; 0 = the lock's clay // Roland Garros: crushed brick
+  grass: { corners: 1, base: '#3f7330', light: '#9a9a62', soil: '#a3906f', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9, sheen: 1 }, // sheen (v2): the lawn seen as leaning blades: stripes that depend on where you stand, a pale sheen far off, dark thatch near; 0 = the lock's flat lawn // Wimbledon: rye grass, mown in bands
+  court: { ballMark: 1, corners: 0, inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1, gloss: 1 }, // gloss (v2): the top coat's shine, seen at low angles; 0 = the lock's court // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7, droop: 1 }, // droop (v2): how much the net hangs like cord, not a board
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
   opp: { show: true, shirt: '#1f2b45', shorts: '#efefea', shoes: '#ececea', x: 2.5, z: -13.4, split: 0, recover: 0.5, start: 0.15, speed: 1.35, reach: 3.95, frame: '#c4121f', accent: '#141416', grip: '#1a1a1c', strings: '#e8eaec' }, // far-side player: same man, navy and white, a red Wilson; chases the ball and misses
@@ -235,7 +235,7 @@ function paintCourt() {
   cornerFast(g, M, c.corners); // and what the elements leave in the corners
   courtTex.needsUpdate = true;
   macroMap(macroCv, M, COURT, c); macroTex.needsUpdate = true;
-  courtMat.roughness = groundMat.roughness = c.rough;
+  courtMat.roughness = groundMat.roughness = c.rough; courtMat.clearcoat = 0.35 * (c.gloss ?? 0);
   courtMat.normalScale.setScalar(c.grain); courtDetail.value = c.detail;
 }
 const groundGrain = grain.clone(); groundGrain.repeat.set(600, 600); groundGrain.needsUpdate = true;
@@ -247,16 +247,17 @@ const groundGeo = (() => { const sh = new THREE.Shape([[-300, -300], [300, -300]
 const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
 const courtGrain = grain.clone(); courtGrain.repeat.set(2 * RW * 2, 2 * RL * 2); courtGrain.needsUpdate = true;
-const courtMat = new THREE.MeshStandardMaterial({ map: courtTex, normalMap: courtGrain });
+const courtMat = new THREE.MeshPhysicalMaterial({ map: courtTex, normalMap: courtGrain, clearcoat: 0, clearcoatRoughness: 0.38 }); // v2: the acrylic's top coat is a second, smoother layer: at a low angle it mirrors the sky and what stands on the court, from above it barely shows
 // scanned grain (Poly Haven 'Rubberized Track', CC0, 2 m a tile, its true size): bumps, shine, and the
 // speckle of the sand in the coat, laid over the court colours
 const macroCv = document.createElement('canvas'); macroCv.width = 512; macroCv.height = 1024;
 const macroTex = new THREE.CanvasTexture(macroCv); macroTex.colorSpace = THREE.NoColorSpace;
+const scanNor = { value: null }; // v2: the scan's bumps, for the clay too
 const TILE = 2, courtDetail = { value: 1 }, detailTex = { value: null }, detailRep = new THREE.Vector2(2 * RW / TILE, 2 * RL / TILE);
 for (const [src, key] of [['assets/tex/rubberized_track_nor_gl.jpg', 'normalMap'], ['assets/tex/rubberized_track_rough.jpg', 'roughnessMap'], ['assets/tex/rubberized_track_detail.jpg', 'detail']]) {
   new THREE.TextureLoader().load(src, (t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.repeat.copy(detailRep);
-    if (key === 'detail') { t.colorSpace = THREE.SRGBColorSpace; detailTex.value = t; } else courtMat[key] = t;
+    if (key === 'detail') { t.colorSpace = THREE.SRGBColorSpace; detailTex.value = t; } else { courtMat[key] = t; if (key === 'normalMap') scanNor.value = t; }
     courtMat.needsUpdate = true; });
 }
 courtMat.onBeforeCompile = (sh) => {
@@ -291,6 +292,43 @@ for (const k of ['clay', 'grass']) {
   const nor = new THREE.CanvasTexture(ncv); nor.anisotropy = 16;
   SURF[k] = { cv, ncv, map, nor, key: '', mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.9 }) };
 }
+// v2: the lawn is leaning blades, and how it looks depends on where you stand. A band mown away from you shows the
+// blades' lit backs and is lighter; one mown toward you shows into the thatch and is darker; from straight above there
+// is little of either. Far off, at eye level, the tips catch the sky and the lawn goes pale; close to, the ground
+// between the blades is dark thatch. GU is shared with the blades, so the two agree.
+// v2: crushed brick is grit, and paint alone is too smooth for it close to. The grain comes from a scan of a real
+// granular floor (the same Poly Haven scan the fast court uses), laid at 0.5 m a tile so its crumbs are brick-dust size:
+// its speckle varies the colour grain by grain, its bumps catch the sun. Read twice, turned, so the tile never shows.
+const CU = { tDetail: detailTex, tScanNor: scanNor, uScan: { value: 0 }, uRep: { value: new THREE.Vector2(2 * RW / 0.5, 2 * RL / 0.5) } };
+SURF.clay.mat.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, CU);
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D tDetail, tScanNor; uniform float uScan; uniform vec2 uRep;\nvoid main() {')
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 cu = vMapUv * uRep, cu2 = mat2(0.8, -0.6, 0.6, 0.8) * cu * 0.63 + vec2(0.37, 0.11);
+      float cbw = smoothstep(0.3, 0.7, 0.5 + 0.25 * (sin(cu.x * 1.7 + sin(cu.y * 1.3) * 2.0) + sin(cu.y * 2.3 + sin(cu.x * 0.9) * 2.0)));
+      if (uScan > 0.0) { float sp = dot(mix(texture2D(tDetail, cu).rgb, texture2D(tDetail, cu2).rgb, cbw), vec3(0.3333)) / 0.5; diffuseColor.rgb *= mix(1.0, sp, uScan); }`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (uScan > 0.0) { vec2 dn = mix(texture2D(tScanNor, cu).xy, texture2D(tScanNor, cu2).xy, cbw) * 2.0 - 1.0; normal = normalize(normal + mat3(viewMatrix) * vec3(dn.x, 0.0, -dn.y) * 1.2 * uScan); }`);
+};
+const GU = { uBand: { value: null }, uStripe: { value: 0 }, uSheen: { value: 0 }, uThatch: { value: 0 } };
+SURF.grass.mat.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, GU);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform sampler2D uBand; uniform float uStripe; uniform float uSheen; uniform float uThatch;')
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 Vw = normalize(cameraPosition - vWp); float gz = 1.0 - Vw.y; vec4 bd = texture2D(uBand, vMapUv); // r: which way the band was mown; g: bare earth
+        float grass = 1.0 - bd.g, away = (bd.r * 2.0 - 1.0) * normalize(Vw.xz + 1e-5).y; // +1: the blades lean away from the eye
+        diffuseColor.rgb *= 1.0 + uStripe * away * smoothstep(0.15, 0.9, gz) * grass;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.22, 1.16, 0.9) + 0.015, uSheen * gz * gz * gz * (0.65 + 0.35 * away) * grass);
+        diffuseColor.rgb *= 1.0 - uThatch * (1.0 - smoothstep(1.5, 9.0, distance(cameraPosition, vWp))) * grass; }`);
+};
+function bakeBands() { // the mowing bands and the bare earth as a small picture the lawn's look reads from
+  const S = SURF.grass, W = 256, H = 512, d = new Uint8Array(W * H * 4);
+  for (let j = 0; j < H; j++) { const z = (1 - (j + 0.5) / H) * 2 * RL - RL; for (let i = 0; i < W; i++) { const x = (i + 0.5) / W * 2 * RW - RW, q = (j * W + i) * 4;
+    d[q] = lawnAt(x, z, P.grass).band ? 255 : 0; d[q + 1] = Math.min(255, 255 * Math.max(S.fields.bare(x, z), 0.6 * S.fields.worn(x, z), S.fields.corner ? S.fields.corner(x, z) : 0)); d[q + 3] = 255; } }
+  if (GU.uBand.value) GU.uBand.value.dispose();
+  const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; GU.uBand.value = t;
+}
 function paintSurface(k) {
   const S = SURF[k], o = P[k], key = JSON.stringify(o); S.mat.roughness = o.rough; S.mat.normalScale.setScalar(o.relief);
   if (key === S.key) return; S.key = key;
@@ -301,10 +339,11 @@ function paintSurface(k) {
   if (ko !== S.pkey) { S.pkey = ko; S.fields = (k === 'clay' ? paintClay : paintGrass)(S.cv, hCv, M, COURT, o, lines); S.M = M; }
   else return;
   heightToNormal(hCv, S.ncv, 0.09);
+  if (k === 'grass') bakeBands();
   S.map.needsUpdate = true; S.nor.needsUpdate = true;
 }
 // real blades on the grass, net to the back fence, where the camera sees them while the grass is down
-const blades = makeBlades(scene); let bladeKey = '';
+const blades = makeBlades(scene, GU); let bladeKey = '';
 function grassEnd() { return P.view.surface === 'cycle' ? slowWin().ts + P.cycle.toClay : T.range()[1]; }
 function buildBlades() {
   const S = SURF.grass; if (!S.fields) return;
@@ -1014,6 +1053,8 @@ window.__paintTick = (dt) => {
   const tx = homeLanded ? b + homeClock * P.loopRate : HOMEONLY ? t : clockAt(s).tx; // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   stepClay(dt); placeSurface(tx); upLightNow(); clayBounce(tx);
   { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
+  CU.uScan.value = detailTex.value && scanNor.value ? (P.clay.scan ?? 0) : 0;
+  { const k = P.grass.sheen ?? 0; GU.uStripe.value = 0.22 * k * P.grass.stripes; GU.uSheen.value = 0.35 * k; GU.uThatch.value = 0.35 * k * grassShare(); }
   const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
   tRead.textContent = s.toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round(s / C.L * 1000);
