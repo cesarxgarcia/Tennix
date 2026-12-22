@@ -216,6 +216,92 @@ export class Player {
       this.headNow = racket.position.clone().addScaledVector(X, model.userData.butt + 0.515);
     }
   }
+  // The far-side player, chasing: the same man, no capture, a run built from his own bones. He waits in
+  // the ready position, pushes off to his right and back toward the corner the ball is heading for,
+  // reaches out with the racket as it goes past, and carries on out of the way.
+  // o: { x, z (start), start (loop time he pushes off), speed (m per loop second), reach (loop time of
+  // the reach) } plus the grip settings; path(t) gives { p, v } on the ground.
+  runPose(o, g, racket, t, path, ballAt) {
+    if (!this.ready) return;
+    this.root.visible = o.show; if (!o.show) return;
+    const B = this.B;
+    for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); }
+    this.root.position.set(0, 0, 0); this.root.quaternion.identity(); this.root.updateMatrixWorld(true);
+    const set = (n, q) => setWorldQ(B[n], q.clone().multiply(this.restQ[n]));
+    const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const { p: G, v: vel, s: dist } = path(t), speed = vel.length();
+    const kRun = sm(0.3, 1.6, speed), toNet = new V(0, 0, 1);
+    const fwd = toNet.clone().lerp(speed > 1e-3 ? vel.clone().normalize() : toNet, kRun).setY(0).normalize();
+    const right = new V().crossVectors(fwd, UP).normalize(); // his right
+    const ball = ballAt(t, new V()), toBall = ball.clone().sub(G).setY(0).normalize();
+    const kReach = sm(o.reach - 0.35, o.reach, t) * (1 - sm(o.reach + 0.25, o.reach + 0.6, t));
+    // the stride: cadence and step length grow with speed; the phase follows the distance run
+    const step = 0.55 + 0.35 * kRun * Math.min(1.6, speed / 2.2), ph = dist / step * Math.PI; // one step per half turn
+    const split = Math.exp(-Math.pow((t - o.split) / 0.12, 2)); // the split step as the far player hits
+    // trunk: crouched ready, leaning into the run, turned toward the ball as he reaches
+    const crouch = 0.1 * (1 - kRun) + 0.06 * kRun + 0.05 * kReach, bob = 0.035 * kRun * Math.abs(Math.cos(ph)) + 0.06 * split;
+    const lean = rad(8 + 10 * kRun + 6 * kReach), face = fwd.clone().lerp(toBall, 0.6 * kReach).normalize();
+    const tilt = (f) => { const ff = f.clone().multiplyScalar(Math.cos(lean)).addScaledVector(UP, -Math.sin(lean)); return this.frameQ(ff, UP.clone().multiplyScalar(Math.cos(lean)).addScaledVector(f, Math.sin(lean))); };
+    const qp = this.frameQ(fwd, UP), qt = tilt(face.clone().lerp(fwd, 0.3).normalize());
+    const hip = new V(G.x, this.hipC.y - crouch + bob, G.z);
+    B.pelvis.position.copy(B.pelvis.parent.worldToLocal(hip.clone().add(this.pelRest.clone().sub(this.hipC).applyQuaternion(qp))));
+    B.pelvis.updateMatrixWorld(true);
+    set('pelvis', qp); set('spine_01', qp.clone().slerp(qt, 0.34)); set('spine_02', qp.clone().slerp(qt, 0.67)); set('spine_03', qt);
+    const look = ball.clone().sub(wp(B.head)).normalize(), qh = this.frameQ(look, UP);
+    set('neck_01', qt.clone().slerp(qh, 0.5)); set('head', qh);
+    // legs: in the ready stance the feet sit apart; running, each foot plants under him and swings through
+    const plant = (td) => path(Math.max(-1, td)).p;
+    for (const [s, sg, off] of [['l', -1, 0], ['r', 1, Math.PI]]) {
+      const a = ph + off, cyc = Math.floor(a / (2 * Math.PI)), u = a / (2 * Math.PI) - cyc; // u: 0..0.38 on the ground, then in the air
+      const side = right.clone().multiplyScalar(sg * (0.17 * (1 - kRun) + 0.09 * kRun));
+      let A;
+      if (kRun < 0.02) A = G.clone().add(side).setY(this.footH);
+      else {
+        // where this foot lands: under the body a little ahead of the hips, read from the path at that moment
+        const tOf = (cy) => { let lo = t - 3, hi = t + 3; const want = (cy * 2 * Math.PI - off + 0.19 * 2 * Math.PI) / Math.PI * step;
+          for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (path(m).s < want) lo = m; else hi = m; } return lo; };
+        const P0 = plant(tOf(cyc)), P1 = plant(tOf(cyc + 1));
+        const air = Math.min(1, Math.max(0, (u - 0.38) / 0.62)), lift = Math.sin(air * Math.PI) * (0.1 + 0.18 * kRun) + Math.max(0, Math.sin(air * Math.PI * 1.6 - 0.4)) * 0.12 * kRun;
+        A = (u < 0.38 ? P0.clone() : P0.clone().lerp(P1, air * air * (3 - 2 * air))).add(side).setY(this.footH + lift);
+        A.lerp(G.clone().add(side).setY(this.footH), 1 - sm(0.02, 0.4, kRun));
+      }
+      A.y += 0.06 * split;
+      const K = hip.clone().lerp(A, 0.5).addScaledVector(fwd, 0.4).addScaledVector(right, sg * 0.05);
+      twoBone(B['thigh_' + s], B['calf_' + s], B['foot_' + s], A, K);
+      set('foot_' + s, this.frameQ(fwd.clone().addScaledVector(right, sg * 0.15).normalize(), UP));
+    }
+    // the racket in his right hand: up in front, ready; pumping as he runs; out toward the ball as he reaches
+    const Sr = wp(B.upperarm_r), Sl = wp(B.upperarm_l), down = new V(0, -1, 0), sw = Math.sin(ph) * kRun;
+    let Wr = hip.clone().addScaledVector(fwd, 0.38).addScaledVector(right, 0.12).setY(hip.y + 0.08);
+    Wr.lerp(Sr.clone().addScaledVector(down, 0.42).addScaledVector(fwd, 0.18 - 0.22 * sw).addScaledVector(right, 0.12), kRun);
+    const toB = ball.clone().sub(Sr).normalize();
+    Wr.lerp(Sr.clone().addScaledVector(toB, this.armLen * 0.97), kReach);
+    let X = fwd.clone().multiplyScalar(0.85).addScaledVector(UP, 0.45).addScaledVector(right, -0.15).normalize(); // head toward the net, up a touch
+    X.lerp(UP.clone().multiplyScalar(0.75).addScaledVector(fwd, 0.55 - 0.3 * sw).addScaledVector(right, 0.2).normalize(), kRun).normalize();
+    X.lerp(toB.clone().addScaledVector(UP, 0.15).normalize(), kReach).normalize();
+    const N = right.clone().negate().addScaledVector(X, right.dot(X)).normalize(); // the face square to his side
+    const F = this.fist(g), Nw = N.clone().applyAxisAngle(X, rad(g.gripTurn));
+    const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Nw, new V().crossVectors(X, Nw)).multiply(new THREE.Matrix4().makeBasis(F.A, F.U, new V().crossVectors(F.A, F.U)).transpose()));
+    const Hp = Wr.clone().add(F.Cp.clone().applyQuaternion(handQ)), buttEnd = Hp.clone().addScaledVector(X, 0.012 - g.cap);
+    twoBone(B.upperarm_r, B.lowerarm_r, B.hand_r, Wr, Sr.clone().lerp(Wr, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, 0.25).add(new V(0, -0.2, 0)));
+    { const Ax = wp(B.hand_r).sub(wp(B.lowerarm_r)).normalize(), want = this.hand.palm.clone().applyQuaternion(handQ), now = this.hand.palm.clone().applyQuaternion(wq(B.hand_r));
+      const fl = (v) => v.addScaledVector(Ax, -v.dot(Ax)).normalize(), a1 = fl(now), a2 = fl(want);
+      turnWorld(B.lowerarm_r, Ax, Math.atan2(Ax.dot(new V().crossVectors(a1, a2)), a1.dot(a2)) * g.roll); setWorldQ(B.hand_r, handQ); }
+    for (const [n, q] of Object.entries(F.pose)) B[n].quaternion.copy(q);
+    B.hand_r.updateMatrixWorld(true);
+    const model = racket.children[0];
+    if (model) {
+      racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new V().crossVectors(N, X), N));
+      racket.position.copy(buttEnd).addScaledVector(X, -model.userData.butt); racket.updateMatrixWorld(true);
+    }
+    // left hand: on the throat in the ready position, pumping as he runs, out for balance as he reaches
+    const throat = buttEnd.clone().addScaledVector(X, 0.36);
+    let Wl = throat.clone();
+    Wl.lerp(Sl.clone().addScaledVector(down, 0.4).addScaledVector(fwd, 0.18 + 0.26 * sw).addScaledVector(right, -0.1), kRun);
+    Wl.lerp(Sl.clone().addScaledVector(toB, -0.35).addScaledVector(down, 0.35), kReach);
+    twoBone(B.upperarm_l, B.lowerarm_l, B.hand_l, Wl, Sl.clone().lerp(Wl, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, -0.25).add(new V(0, -0.2, 0)));
+    this.curl('l', 0.45 + 0.3 * (1 - kRun));
+  }
   // The closed hand, posed once and held: each finger bends on its own hinge by fixed angles
   // (knuckle, middle joint, end joint), all scaled until the loop the fingers make fits a
   // 35 mm handle plus the flesh of the fingers. Returns, in the hand's own space, the handle's
