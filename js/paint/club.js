@@ -143,7 +143,7 @@ export class Club {
     g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, W, ppm * 0.05); g.fillRect(0, h - ppm * 0.05, W, ppm * 0.05); // hems
     if (c.logo) { // the name, big and quiet: a touch lighter than the screen, at low strength, so the liquid runs through it
       const hx = c.screenCol.replace('#', ''), pale = [0, 2, 4].map((n) => { const v = parseInt(hx.slice(n, n + 2), 16); return Math.round(v + (255 - v) * 0.35); });
-      g.globalAlpha = c.nameWash; nameLockup(g, W / 2, h / 2, h * c.nameSize, `rgb(${pale.join(',')})`); g.globalAlpha = 1;
+      g.globalAlpha = which === 'far' ? c.nameWashBack : c.nameWash; nameLockup(g, W / 2, h / 2, h * c.nameSize, `rgb(${pale.join(',')})`); g.globalAlpha = 1;
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
   }
