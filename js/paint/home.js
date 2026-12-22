@@ -399,7 +399,7 @@ export class Home {
       const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
       const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
       for (const q of pts) q.from = sl.kind === 'disc' ? 0 : H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later (the photo lets go all round at once: it drops straight down, at its tilt)
-      sl.hold = pts; sl.release = 0; sl.homing = sl.kind === 'disc'; // the photo falls to its own place
+      sl.hold = pts; sl.release = 0;
     }
   }
 
@@ -413,7 +413,8 @@ export class Home {
         // its place: on the camera's line through where it is framed on the court, as high as it takes to look that size
         // (seen from the camera a slab at height y looks cy / (cy - y) times bigger: at its shrink, it fills its frame)
         const c = this.cam.position, y = c.y * (1 - H.shrink) + (sl.slot.up ? H.sep : 0) + 0.02 * Math.sin(performance.now() / 600 + sl.order), fr = y / c.y;
-        const w = H.snap, K = w * w, Cd = 2 * H.hold * w, tgt = new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
+        const w = H.snap, K = w * w, Cd = 2 * H.hold * w, tgt = sl.kind === 'disc' ? new CANNON.Vec3(sl.slot.x, y, sl.slot.z) // the photo: straight up over its place, so it drops straight back onto it
+          : new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
         const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
         const qc = b.quaternion; let qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
         if (sl.kind === 'disc') { const tq = this.photoLean(sl); qe = new CANNON.Quaternion(tq.x, tq.y, tq.z, tq.w).mult(qe); } // the photo leans toward you
@@ -432,10 +433,6 @@ export class Home {
           b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), rnd(-1.2, 1.2), rnd(-0.6, 0.6)), b.angularVelocity);
           b.velocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), 0, rnd(-0.6, 0.6)), b.velocity); }
       }
-      if (sl.homing) { // let go, the photo falls to its place (above the lede, left of the name): it drifts there as it drops, arriving as it lands
-        const p = b.position, v = b.velocity, y = p.y - sl.hx * 0.5; if (y < 0.05 || sl.sec.hover) sl.homing = false;
-        else { const tl = Math.max(0.08, (v.y + Math.sqrt(v.y * v.y + 2 * G * y)) / G), vx = (sl.slot.x - p.x) / tl, vz = (sl.slot.z - p.z) / tl;
-          b.applyForce(new CANNON.Vec3((vx - v.x) * m * 30, 0, (vz - v.z) * m * 30)); } }
       // the screens land face up: if one is going over (knocked by the other), it is turned back before it can land face down (the coin is left to fall as it falls)
       const up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
       if (sl.kind !== 'disc' && up.y < 0.3 && b.position.y < 1.5) { const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4, ax = up.cross(new CANNON.Vec3(0, 1, 0)); b.wakeUp();
