@@ -4,11 +4,45 @@ import * as THREE from 'three';
 import { Trees, KINDS } from './trees.js';
 
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const FONT = new FontFace('TennixInter', "url('assets/fonts/Inter-var.woff2')", { weight: '100 900' }).load().then((f) => { document.fonts.add(f); return true; }).catch(() => false); // Inter, as the CXG home link on cxg
+// the name on the windscreens: CESAR (x in a tennis ball) GARCIA, in the CXG home link's style (Inter 700, capitals, tracked .12em)
+function nameLockup(g, cx, cy, cap, fill) {
+  const fs = cap / 0.727, tr = 0.12 * fs, D = cap * 1.5, R = D / 2, gap = cap * 0.42; // Inter's capitals are .727 of its size
+  g.font = `700 ${fs}px TennixInter, Inter, sans-serif`; g.textBaseline = 'alphabetic';
+  const word = (t) => [...t].reduce((a, ch, i) => a + g.measureText(ch).width + (i ? tr : 0), 0);
+  const wA = word('CESAR'), wB = word('GARCIA'), total = wA + gap + D + gap + wB; let x = cx - total / 2; const base = cy + cap / 2;
+  const put = (t) => { for (const ch of t) { g.fillText(ch, x, base); x += g.measureText(ch).width + tr; } x -= tr; };
+  g.fillStyle = fill; g.strokeStyle = fill; put('CESAR'); x += gap;
+  const bx = x + R, sw = cap * 0.1; g.lineWidth = sw; // the ball: an outline, its two seams curling in from either side, the x inside
+  g.beginPath(); g.arc(bx, cy, R - sw / 2, 0, 7); g.stroke();
+  g.save(); g.beginPath(); g.arc(bx, cy, R - sw / 2, 0, 7); g.clip();
+  for (const sd of [-1, 1]) { g.beginPath(); g.arc(bx + sd * R * 1.32, cy, R * 0.86, 0, 7); g.stroke(); }
+  g.restore();
+  const xf = fs * 0.62; g.font = `700 ${xf}px TennixInter, Inter, sans-serif`; const xw = g.measureText('X').width; g.fillText('X', bx - xw / 2, cy + xf * 0.727 / 2);
+  g.font = `700 ${fs}px TennixInter, Inter, sans-serif`; x += D + gap; put('GARCIA');
+}
 const IMG = Promise.all([loadImg('assets/no-excuses-mark.png'), loadImg('assets/no-excuses-words.png')]);
 const texLoad = (src, srgb) => new Promise((res) => new THREE.TextureLoader().load(src, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; res(t); }, undefined, () => res(null)));
 // scanned grass (Poly Haven, CC0): its light and shade, its bumps, its shine; the colour stays a picker
 const GRASS = Promise.all([texLoad('assets/tex/sparse_grass_detail.jpg', true), texLoad('assets/tex/sparse_grass_nor_gl.jpg'), texLoad('assets/tex/sparse_grass_rough.jpg')]);
 
+// The liquid from the cxg Confirmo hero (confirmo-art/field.js, its Live look): a warped noise field drawn as square cells
+// in 12 tone steps, here frozen (the paint view is a still) and in the windscreen's own green, darker and lighter.
+const LP = new Uint8Array(512); { const a = []; for (let i = 0; i < 256; i++) a[i] = i; let s = 7; for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } for (let i = 0; i < 512; i++) LP[i] = a[i & 255]; }
+const lh = (i, j) => LP[(LP[i & 255] + j) & 255] / 255;
+function n2(x, y) { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = lh(i, j), b = lh(i + 1, j), c = lh(i, j + 1), d = lh(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+const fbm = (x, y) => n2(x, y) * 0.57 + n2(x * 2.03 + 5.2, y * 2.03 + 1.3) * 0.29 + n2(x * 4.01 + 9.7, y * 4.01 + 3.1) * 0.14;
+function liquid(g, W, H, ppm, c, x0) {
+  const cell = c.liquidCell, px = cell * ppm, cols = Math.ceil(W / px), rows = Math.ceil(H / px), s = c.liquidScale, w = 96 / 50, lev = 12; // cxg Live: warp 96, 12 levels; one noise unit = liquidScale metres
+  const hx = c.screenCol.replace('#', ''), base = [0, 2, 4].map((i) => parseInt(hx.slice(i, i + 2), 16));
+  const k = c.liquid, dark = base.map((v) => v * (1 - 0.3 * k)), light = base.map((v) => v + (255 - v) * 0.25 * k); // darker and lighter greens round the screen's own
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const X = (x0 + i * cell) / s, Y = j * cell / s + 3.3, qx = fbm(X, Y), qy = fbm(X + 4.1, Y + 2.7);
+    const f = fbm(X + w * 2 * qx, Y + w * 1.4 * qy), v = Math.min(1, Math.max(0, (f - 0.28) / 0.44)), q = Math.floor(v * (lev - 1) + 0.5) / (lev - 1);
+    g.fillStyle = `rgb(${dark.map((d, n) => Math.round(d + (light[n] - d) * q)).join(',')})`; g.fillRect(Math.floor(i * px), Math.floor(j * px), Math.ceil(px), Math.ceil(px));
+  }
+}
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // chain link: a diamond of wire per tile, as alpha
@@ -63,7 +97,7 @@ export class Club {
   }
   light(sun, skyCol, skyI) { this.photo.light(sun, skyCol, skyI, new THREE.Color(this.grassCol || '#6f9645')); }
   async build(c, RW, RL) {
-    const [[mark, words], [gd, gn, gr]] = await Promise.all([IMG, GRASS, this.photo.ready]);
+    const [[mark, words], [gd, gn, gr]] = await Promise.all([IMG, GRASS, this.photo.ready, FONT]);
     this.group.clear(); this.grassCol = c.grass;
     // grass beyond the fence: one scan tile per 2.5 m
     const gm = this.ground.material, rep = 600 / 2.5;
@@ -104,13 +138,12 @@ export class Club {
     const ppm = Math.min(160, 4096 / L), cv = document.createElement('canvas'); cv.width = Math.round(L * ppm); cv.height = Math.round(H * ppm);
     const g = cv.getContext('2d'), W = cv.width, h = cv.height, r = rng(L * 100 | 0);
     g.fillStyle = c.screenCol; g.fillRect(0, 0, W, h);
+    if (c.liquid > 0) liquid(g, W, h, ppm, c, L * 7.3 + (which === 'far' ? 0 : which === 'near' ? 40 : 90)); // the cxg liquid, in the screen's greens
     for (let k = 0; k < W * h / 60; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},0.04)`; g.fillRect(r() * W, r() * h, 2, 2); } // weave
     g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, W, ppm * 0.05); g.fillRect(0, h - ppm * 0.05, W, ppm * 0.05); // hems
-    if (c.logo && mark && words) {
-      const th = h * 0.74, mw = th * mark.width / mark.height, wh = th * 0.34, ww = wh * words.width / words.height;
-      const lockup = (cx) => { const x0 = cx - (mw + th * 0.25 + ww) / 2; g.globalAlpha = 0.92; g.drawImage(mark, x0, (h - th) / 2, mw, th); g.drawImage(words, x0 + mw + th * 0.25, (h - wh) / 2, ww, wh); g.globalAlpha = 1; };
-      if (which === 'side') { const n = Math.max(1, Math.round(L / 12)); for (let k = 0; k < n; k++) lockup(W * (k + 0.5) / n); }
-      else lockup(W / 2);
+    if (c.logo) { // the name, big and washed out: a paler green at low strength, so the liquid runs through it as camouflage
+      const hx = c.screenCol.replace('#', ''), pale = [0, 2, 4].map((n) => { const v = parseInt(hx.slice(n, n + 2), 16); return Math.round(v + (255 - v) * 0.6); });
+      g.globalAlpha = c.nameWash; nameLockup(g, W / 2, h / 2, h * c.nameSize, `rgb(${pale.join(',')})`); g.globalAlpha = 1;
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
   }

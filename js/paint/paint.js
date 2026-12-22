@@ -36,7 +36,7 @@ const DEFAULTS = {
   player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
-  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
+  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', liquid: 1, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.22, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
@@ -583,7 +583,12 @@ function showGroup() {
     col(c, 'fenceCol', 'Fence and posts');
     num(c, 'screenH', 'Windscreen height', 'm', { min: 0, max: 6, step: 0.1 });
     col(c, 'screenCol', 'Windscreen');
-    p.check(s, 'No Excuses name on the windscreens', { get: () => c.logo, set: (v) => (c.logo = v) });
+    num(c, 'liquid', 'Liquid dither on the windscreens (cxg)', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'liquidCell', 'Liquid cell size', 'm', { min: 0.01, max: 0.15, step: 0.005, digits: 3 });
+    num(c, 'liquidScale', 'Liquid swirl size', 'm', { min: 0.5, max: 8, step: 0.1 });
+    p.check(s, 'Cesar x Garcia on the windscreens', { get: () => c.logo, set: (v) => (c.logo = v) });
+    num(c, 'nameSize', 'Name height, of the windscreen', '', { min: 0.1, max: 0.8, step: 0.01 });
+    num(c, 'nameWash', 'Name strength', '', { min: 0, max: 1, step: 0.01 });
     col(c, 'grass', 'Grass beyond the fence');
     num(c, 'trees', 'Trees', '', { min: 0, max: 600, step: 10, digits: 0 });
     p.check(s, 'Scanned trees (Poly Haven)', { get: () => c.real, set: (v) => (c.real = v) });
