@@ -38,7 +38,7 @@ let sol = null;
 const rig = new ShotRig();
 let keys = []; // shots resolved to their moments, in time order
 const M = {}; // markers
-window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; }, get shotCam() { return shotCam; }, camAt: (t) => camAt(t, false), ballAt: (t, o) => ballAt(t, o) }; // console access while tuning
+window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; }, get shotCam() { return shotCam; }, get dirCam() { return dirCam; }, get rings() { return aimRings; }, camAt: (t) => camAt(t, false), ballAt: (t, o) => ballAt(t, o) }; // console access while tuning
 
 // ---------- history + saving ----------
 let undo = [], redo = [], committed = '';
@@ -291,6 +291,114 @@ dirCanvas.addEventListener('pointerup', (e) => {
   const hit = ray.intersectObjects(handles.filter((h) => groupOf(h.userData.kind) === U.group && handleShown(h)), false)[0];
   select(hit ? { kind: hit.object.userData.kind, idx: hit.object.userData.idx } : null);
 });
+
+// ---------- aim rings: grab to turn the selected camera ----------
+// Two flat rings around the selected camera, like an atom icon. The flat one (seen as a
+// circle from Top) turns it left and right; the upright one, standing along where it
+// looks (seen as a circle from Side), tilts it up and down. Tracking switches off, as with Aim.
+const ringUnit = (() => { const p = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; p.push(new V3(Math.cos(a), 0, Math.sin(a))); } return new THREE.BufferGeometry().setFromPoints(p); })();
+const mkRing = () => { const l = new THREE.Line(ringUnit, new THREE.LineBasicMaterial({ color: C.cam, depthTest: false, transparent: true })); l.renderOrder = 11; return l; };
+const knobGeo = new THREE.SphereGeometry(1, 12, 8);
+const mkKnob = () => { const m = new THREE.Mesh(knobGeo, new THREE.MeshBasicMaterial({ color: C.cam, depthTest: false, transparent: true })); m.renderOrder = 12; return m; };
+const aimRings = { pan: mkRing(), tilt: mkRing() }, aimKnobs = { pan: mkKnob(), tilt: mkKnob() };
+scene.add(aimRings.pan, aimRings.tilt, aimKnobs.pan, aimKnobs.tilt);
+let ringHot = null, ringDrag = null, ringsOn = false; // ringsOn: drawn in the Director view this frame
+const ringShot = () => U.sel && U.sel.kind === 'cam' && S.shots[U.sel.idx] ? U.sel.idx : -1;
+// World size of one screen pixel at a point, in the Director view.
+function pxAt(q) {
+  const H = dirCanvas.clientHeight || 500;
+  if (dirCam === dirOrtho) return (dirOrtho.top - dirOrtho.bottom) / dirOrtho.zoom / H;
+  return 2 * dirCam.position.distanceTo(q) * Math.tan(rad(dirCam.fov / 2)) / H;
+}
+const RING_PX = 120; // ring radius on screen
+function ringPlane(k, sh) {
+  const c = new V3(...sh.p);
+  const n = k === 'pan' ? new V3(0, 1, 0) : rightOf(sh.yaw).normalize(); // the tilt ring stands along the heading
+  return { c, n, r: RING_PX * pxAt(c) };
+}
+function placeRings() {
+  const i = ringShot(), on = i >= 0 && U.show.cam !== false && U.show.stops !== false && U.group === 'camera';
+  ringsOn = on;
+  for (const k of ['pan', 'tilt']) { aimRings[k].visible = aimKnobs[k].visible = on; }
+  if (!on) return;
+  const sh = S.shots[i];
+  for (const k of ['pan', 'tilt']) {
+    const { c, n, r } = ringPlane(k, sh), ring = aimRings[k];
+    ring.position.copy(c); ring.scale.setScalar(r);
+    ring.quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
+    const hot = ringDrag ? ringDrag.k === k : ringHot === k, col = hot ? C.sel : C.cam;
+    ring.material.color.set(col); ring.material.opacity = hot ? 1 : 0.8;
+    const d = k === 'pan' ? forwardOf(sh.yaw, 0, tmpDir) : forwardOf(sh.yaw, sh.pitch, tmpDir);
+    aimKnobs[k].position.copy(c).addScaledVector(d, r);
+    aimKnobs[k].scale.setScalar(5 * pxAt(aimKnobs[k].position));
+    aimKnobs[k].material.color.set(col);
+  }
+}
+function rayAt(e) {
+  const r = dirCanvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), dirCam);
+  return ray.ray;
+}
+// Where the pointer meets a ring's plane, or null when the ring is seen edge on.
+function ringHit(ray, P, minCos) {
+  if (Math.abs(ray.direction.dot(P.n)) < minCos) return null;
+  const hit = new V3();
+  return ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(P.n, P.c), hit) ? hit : null;
+}
+function ringUnder(e) {
+  const i = ringShot();
+  if (i < 0 || !ringsOn || tc.axis !== null) return null;
+  const ray = rayAt(e), sh = S.shots[i];
+  let best = null, bestD = 9; // within 9 px of the ring
+  for (const k of ['pan', 'tilt']) {
+    const P = ringPlane(k, sh), hit = ringHit(ray, P, 0.12);
+    if (!hit) continue;
+    const dpx = Math.abs(hit.distanceTo(P.c) - P.r) / pxAt(hit);
+    if (dpx < bestD) { bestD = dpx; best = k; }
+  }
+  return best;
+}
+function turnByRing(e) {
+  const sh = S.shots[ringDrag.i], P = ringPlane(ringDrag.k, sh), hit = ringHit(rayAt(e), P, 0.02);
+  if (!hit) return;
+  const d = hit.sub(P.c);
+  if (ringDrag.k === 'pan') {
+    if (Math.hypot(d.x, d.z) < 1e-4) return;
+    let yaw = Math.atan2(d.x, -d.z) * 180 / Math.PI;
+    while (yaw - sh.yaw > 180) yaw -= 360;
+    while (yaw - sh.yaw < -180) yaw += 360;
+    sh.yaw = r3(yaw);
+  } else {
+    const h = d.dot(forwardOf(sh.yaw, 0, tmpDir));
+    sh.pitch = r3(clamp(Math.atan2(-d.y, h) * 180 / Math.PI, -89, 90));
+  }
+  sh.set = true;
+  if (S.camera.track !== 'off') { S.camera.track = 'off'; markTrack(); }
+  rebuild();
+}
+dirCanvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const k = ringUnder(e);
+  if (!k) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  ringDrag = { k, i: ringShot(), id: e.pointerId };
+  try { dirCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+  orbit.enabled = false; dirCanvas.style.cursor = 'grabbing';
+}, { capture: true });
+dirCanvas.addEventListener('pointermove', (e) => {
+  if (ringDrag) { turnByRing(e); return; }
+  if (e.buttons) return;
+  const k = ringUnder(e);
+  if (k !== ringHot) { ringHot = k; dirCanvas.style.cursor = k ? 'grab' : ''; }
+});
+const endRingDrag = (e) => {
+  if (!ringDrag) return;
+  try { dirCanvas.releasePointerCapture(ringDrag.id); } catch (_) {}
+  ringDrag = null; orbit.enabled = true; ringHot = ringUnder(e); dirCanvas.style.cursor = ringHot ? 'grab' : '';
+  commit();
+};
+dirCanvas.addEventListener('pointerup', endRingDrag, { capture: true });
+dirCanvas.addEventListener('pointercancel', endRingDrag);
 
 // ---------- selector: Camera / Ball / Racket, with fine nudging ----------
 const GROUPS = [['camera', 'Camera'], ['ball', 'Ball'], ['racket', 'Racket']];
@@ -1461,12 +1569,13 @@ function tick(now) {
     ballMesh.visible = traj.visible = trajIn.visible = bounceRing.visible = netRing.visible = bOn;
     camPath.visible = frus.visible = lookLine.visible = aimTicks.visible = cOn;
     for (const h of handles) h.visible = handleShown(h);
+    placeRings();
     sideDots.visible = dirCam === dirOrtho && Math.abs(dirCam.getWorldDirection(tmpDir).y) < 0.5; // side-on
     setLineView(dirCanvas.clientWidth, dirCanvas.clientHeight);
     rDir.render(scene, dirCam);
   }
   if ($('#shotView').offsetParent) {
-    ballMesh.scale.setScalar(U.shotBall); editor.visible = U.guides; frus.visible = lookLine.visible = false; tcHelper.visible = false;
+    ballMesh.scale.setScalar(U.shotBall); editor.visible = U.guides; frus.visible = lookLine.visible = false; tcHelper.visible = false; for (const o of [aimRings.pan, aimRings.tilt, aimKnobs.pan, aimKnobs.tilt]) o.visible = false;
     for (const h of handles) h.visible = false;
     racket.group.visible = ballMesh.visible = traj.visible = trajIn.visible = bounceRing.visible = netRing.visible = camPath.visible = aimTicks.visible = true;
     sideDots.visible = false;
