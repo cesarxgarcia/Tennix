@@ -71,9 +71,9 @@ export class Player {
         if (n === 'Fitted cards') { m.alphaTest = 0.24; this.mats.hair = m; }
         else if (n === 'Eyebrows' || n === 'Lashes') m.alphaTest = 0.47;
         else if (n === 'Character surface') { this.mats.skin = m; hide(o.geometry, (x, y) => y > 0.71 && y < 1.0 && Math.abs(x) < 0.215); } // the body under the shorts: never seen, so it can't show through
-        else if (/swimming_trunks/.test(n)) { hide(o.geometry, (x, y) => y > 1.08); this.mats.shorts.push(m); } // our shorts: the top of the waistband, deep under the tee, goes
-        else if (SHIRT.test(n)) { if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.012;'); }; } // the tee's band print goes: a plain tee, pushed out 1.2 cm so the waistband stays under its hem
-        else if (SHORTS.test(n)) this.mats.shorts.push(m);
+        else if (/swimming_trunks/.test(n)) { hide(o.geometry, (x, y) => y > 1.08); this.mats.shorts.push(m); this.cloth(o, 'shorts'); } // our shorts: the top of the waistband, deep under the tee, goes
+        else if (SHIRT.test(n)) { if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); this.cloth(o, 'tee'); } // the tee's band print goes: a plain tee
+        else if (SHORTS.test(n)) { this.mats.shorts.push(m); this.cloth(o, 'shorts'); }
         else if (SHOES.test(n)) this.mats.shoes.push(m);
         m.needsUpdate = true; return;
       }
@@ -82,9 +82,9 @@ export class Player {
       if (/body/.test(n)) { m.roughness = 0.5; this.mats.skin = m; }
       else if (/t-shirt/.test(n)) { // loose over the body: pushed out 1.2 cm along its normals so the shorts' waistband stays under the hem
         m.roughness = 0.92; this.mats.shirt = m;
-        m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.012;'); };
+        this.cloth(o, 'tee');
       }
-      else if (/trunks/.test(n)) { m.map = null; m.roughness = 0.88; this.mats.shorts = m; }
+      else if (/trunks/.test(n)) { m.map = null; m.roughness = 0.88; this.mats.shorts = m; this.cloth(o, 'shorts'); }
       else if (/sneakers/.test(n)) { m.map = null; m.roughness = 0.6; this.mats.shoes = m; }
       else if (/short02/.test(n)) { m.roughness = 0.6; this.mats.hair = m; }
       m.needsUpdate = true;
@@ -150,6 +150,54 @@ export class Player {
   // o: settings; racket: the paint racket group (its model's userData.butt = handle end, local x,
   // the head's centre at local x = L); contact: world contact point; n0: the face's normal at
   // contact in the loop; t: loop time, contact at 0
+  // the tee is pushed out 1.2 cm along its normals so the shorts' waistband stays under its hem; the hems of both
+  // swing behind the hips: a spring (this.swing) gives an offset and a twist, full at the hem, none at the waist
+  cloth(mesh, kind) {
+    const U = this.sw || (this.sw = { uSway: { value: new V() }, uTwist: { value: 0 }, uPiv: { value: new V() } });
+    this.clothMesh = this.clothMesh || mesh;
+    const m = mesh.material, [top, len] = kind === 'tee' ? [1.15, 0.19] : [1.06, 0.38];
+    m.customProgramCacheKey = () => 'cloth-' + kind;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'uniform vec3 uSway; uniform float uTwist; uniform vec3 uPiv;\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        ${kind === 'tee' ? 'transformed += normalize(objectNormal) * 0.012;' : ''}
+        { float w = clamp((${top.toFixed(3)} - position.y) / ${len.toFixed(3)}, 0.0, 1.0); w *= w;
+          vec2 r = transformed.xz - uPiv.xz; float a = uTwist * w, c = cos(a), s = sin(a);
+          transformed.xz = uPiv.xz + vec2(c * r.x + s * r.y, -s * r.x + c * r.y);
+          transformed += uSway * w; }`);
+    };
+    m.needsUpdate = true;
+  }
+  // the hems lag the hips: a damped spring on the pelvis's acceleration (sway) and on its turn (twist), in loop time,
+  // so the slow-motion swings slowly; a jump in time (the loop starting over, a scrub) puts the cloth back at rest
+  swing(t, k = 1) {
+    const S0 = this.sw; if (!S0 || !this.clothMesh) return;
+    const B = this.B, P = wp(B.pelvis), L = wp(B.thigh_l), R = wp(B.thigh_r), psi = Math.atan2(L.x - R.x, L.z - R.z);
+    let S = this.swS; const dt = S ? t - S.t : -1;
+    if (S && dt === 0) return; // paused or held: the cloth holds where it is
+    if (!S || dt < 0 || dt > 0.1) S = this.swS = { t, p: P, v: null, psi, w: 0, d: new V(), dv: new V(), th: 0, thv: 0 };
+    else {
+      let dpsi = psi - S.psi; dpsi = Math.atan2(Math.sin(dpsi), Math.cos(dpsi));
+      const v = P.clone().sub(S.p).divideScalar(dt), w = dpsi / dt;
+      if (S.v) {
+        const a = v.clone().sub(S.v).divideScalar(dt), al = (w - S.w) / dt;
+        const n = Math.ceil(dt * 480), h = dt / n, om = 2 * Math.PI * 2.2, z = 0.3; // 2.2 swings a second, 30% damped
+        for (let i = 0; i < n; i++) {
+          const acc = S.d.clone().multiplyScalar(-om * om).addScaledVector(S.dv, -2 * z * om).sub(a);
+          S.dv.addScaledVector(acc, h); S.d.addScaledVector(S.dv, h);
+          S.thv += (-om * om * S.th - 2 * z * om * S.thv - al) * h; S.th += S.thv * h;
+        }
+        if (S.d.length() > 0.025) S.d.setLength(0.025); // at most 2.5 cm, so the legs stay inside the shorts
+        S.th = Math.max(-0.3, Math.min(0.3, S.th)); // at most 17 degrees of twist
+      }
+      Object.assign(S, { t, p: P, v, psi, w });
+    }
+    const M = this.clothMesh; M.updateMatrixWorld(true);
+    const inv = new THREE.Matrix3().setFromMatrix4(M.matrixWorld).invert();
+    S0.uSway.value.copy(S.d).multiplyScalar(k).applyMatrix3(inv);
+    S0.uTwist.value = S.th * k;
+    S0.uPiv.value.copy(M.worldToLocal(P.clone()));
+  }
   update(o, racket, contact, n0, t, ballAt, R) {
     if (!this.ready) return;
     this.root.visible = o.show; if (!o.show) return;
@@ -173,6 +221,7 @@ export class Player {
       this.tauT = [0]; for (let i = 1, a = 0; i <= 3000; i++) { const s = (i - 0.5) * 0.002, u = Math.min(1, s / 0.15); a += 0.002 * (this.kOut + (1 - this.kOut) * u * u * (3 - 2 * u)); this.tauT.push(a); }
     }
     this.pose(o, racket, this.tau(t) * o.speed + o.shift);
+    this.swing(t, o.sway ?? 1);
   }
   tau(t) { // swing time from loop time: as is before contact, held back through impact after
     if (t <= 0 || !this.tauT) return t;
@@ -339,6 +388,7 @@ export class Player {
     Wl.lerp(Sl.clone().addScaledVector(toB, -0.35).addScaledVector(down, 0.35), kReach);
     twoBone(B.upperarm_l, B.lowerarm_l, B.hand_l, Wl, Sl.clone().lerp(Wl, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, -0.25).add(new V(0, -0.2, 0)));
     this.curl('l', 0.45 + 0.3 * (1 - kRun));
+    this.swing(t, g.sway ?? 1);
   }
   // The closed hand, posed once and held: each finger bends on its own hinge by fixed angles
   // (knuckle, middle joint, end joint), all scaled until the loop the fingers make fits a

@@ -674,6 +674,7 @@ function showGroup() {
     const o = P.player;
     p.check(s, 'Show the player', { get: () => o.show, set: (v) => (o.show = v) });
     p.seg(s, 'Character', [['makehuman', 'MakeHuman (locked)'], ['humanoit', 'Humanoit (new)']], { get: () => o.model, set: (v) => { o.model = v; useModel(); } });
+    p.num(s, 'Cloth swing', { get: () => o.sway ?? 1, set: (v) => (o.sway = v), min: 0, max: 2, step: 0.05 });
     p.note(s, 'MakeHuman: a generic man (free, CC0 and CC-BY). Humanoit: a MetaHuman body under Epic’s licence; loads the first time you pick it.');
     col(o, 'shirt', 'T-shirt'); col(o, 'shorts', 'Shorts'); col(o, 'shoes', 'Shoes');
     p.note(s, 'A professional forehand from motion capture (3DTennisDS), placed so the racket head meets the ball at contact.');
