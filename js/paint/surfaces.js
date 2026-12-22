@@ -107,24 +107,24 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
   const [gr0, gg0, gb0] = rgbOf(o.base), [sr, sg, sb] = rgbOf(o.soil), [yr, yg, yb] = rgbOf(o.light), n = vnoise(401), n2 = vnoise(402);
   // worn: across the middle of each baseline, longest behind it, ragged at the edge
   const wornAt = (x, z) => { const zz = Math.abs(z) - L, warp = (fbm(n, x * 0.6, z * 0.6, 4) - 0.5) * 1.1;
-    return o.wear * Math.max(0, Math.exp(-((x / 2.2) ** 2) - (((zz - 0.3) / 1.5) ** 2)) + 0.18 * Math.exp(-((x / 1.4) ** 2) - (((Math.abs(z) - C.svc) / 0.7) ** 2)) + warp * 0.45); }; // centred just behind the baseline, where they stand
+    return o.wear * Math.max(0, Math.exp(-((x / 3.4) ** 2) - (((zz - 0.4) / 1.8) ** 2)) + 0.18 * Math.exp(-((x / 1.4) ** 2) - (((Math.abs(z) - C.svc) / 0.7) ** 2)) + warp * 0.45); }; // centred just behind the baseline, where they stand
   const worn = field(M, (x, z) => sstep(0.3, 0.7, wornAt(x, z) + (fbm(n2, x * 2, z * 2, 3) - 0.5) * 0.25), 512, 1024), bare = field(M, (x, z) => sstep(0.62, 0.78, wornAt(x, z) + (fbm(n2, x * 3, z * 3, 3) - 0.5) * 0.35), 512, 1024);
-  const tuft = field(M, (x, z) => fbm(n, x * 7, z * 7, 3), 1024, 2048), soilT = field(M, (x, z) => 0.85 + 0.35 * fbm(n2, x * 4 + 7, z * 4, 3), 512, 1024); // tufts left standing; earth paler where dry, darker where packed
+  const tuft = field(M, (x, z) => fbm(n, x * 7, z * 7, 3), 1024, 2048), soilT = field(M, (x, z) => 0.8 + 0.3 * fbm(n2, x * 1.5 + 7, z * 1.5, 4) + 0.12 * fbm(n, x * 9, z * 9, 2), 1024, 2048); // tufts left standing; earth paler where dry, darker where packed
   const tone = field(M, (x, z) => 1 + 0.06 * (fbm(n2, x / 3, z / 3, 4) - 0.5) * 2 - 0.1 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.9));
   const img = g.createImageData(W, H), himg = hg.createImageData(W, H);
   for (let j = 0; j < H; j++) { const z = (j + 0.5) / H * 2 * M.RL - M.RL, band = Math.floor((z + 0.3) / o.stripeW) & 1, st = 1 + (band ? 0.045 : -0.045) * o.stripes;
     for (let i = 0; i < W; i++) { const x = (i + 0.5) / W * 2 * M.RW - M.RW, q = (j * W + i) * 4;
       const w = worn(x, z), b = bare(x, z), h1 = hash(i, j, 5), h2 = hash(i, j, 6);
-      const blade = 0.86 + h1 * 0.28, yel = h2 < 0.05 ? 1 : 0; // each pixel a few blades: some lighter, the odd yellow one
+      const blade = 0.93 + h1 * 0.14, yel = h2 < 0.05 ? 1 : 0; // each pixel a few blades: some lighter, the odd yellow one
       let cr = gr0 * blade * st, cg = gg0 * blade * st, cb = gb0 * blade * st;
       if (yel) { cr = cr * 0.6 + yr * 0.4; cg = cg * 0.6 + yg * 0.4; cb = cb * 0.6 + yb * 0.4; }
       const ww = w * (1 - 0.5 * st + 0.5); // worn grass: thin, pale, dry; the stripes fade out
       cr += (yr * blade - cr) * ww * 0.6; cg += (yg * blade - cg) * ww * 0.6; cb += (yb * blade - cb) * ww * 0.6;
       const bb = b * sstep(0.3, 0.55, tuft(x, z) + 0.25 * b) * (0.7 + 0.6 * h2); // earth, with tufts and blades of grass left in it
-      const sk = (0.85 + hash(i, j, 7) * 0.3) * soilT(x, z), tn = tone(x, z);
+      const sk = (0.95 + hash(i, j, 7) * 0.1) * soilT(x, z), tn = tone(x, z);
       cr += (sr * sk - cr) * Math.min(1, bb); cg += (sg * sk - cg) * Math.min(1, bb); cb += (sb * sk - cb) * Math.min(1, bb);
       img.data[q] = Math.min(255, cr * tn); img.data[q + 1] = Math.min(255, cg * tn); img.data[q + 2] = Math.min(255, cb * tn); img.data[q + 3] = 255;
-      const hv = 128 + (h1 - 0.5) * 50 * (1 - b) + (hash(i, j, 8) - 0.5) * 18 * b - 18 * b; himg.data[q] = himg.data[q + 1] = himg.data[q + 2] = hv; himg.data[q + 3] = 255;
+      const hv = 128 + (h1 - 0.5) * 8 * (1 - b) + (hash(i, j, 8) - 0.5) * 4 * b - 6 * b; himg.data[q] = himg.data[q + 1] = himg.data[q + 2] = hv; himg.data[q + 3] = 255;
     } }
   g.putImageData(img, 0, 0); hg.putImageData(himg, 0, 0);
   // the lines, painted on the grass; where it's worn the paint is patchy and earth-stained
@@ -140,6 +140,7 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
         g.beginPath(); g.arc(X(x + nx * ox), Z(z + nz * ox), (0.003 + r() * 0.006) * sx, 0, 7); g.fill(); } }
     g.restore();
   }
+  return { worn, bare };
 }
 
 // height canvas (grey, 128 = flat) to a tangent-space normal map canvas

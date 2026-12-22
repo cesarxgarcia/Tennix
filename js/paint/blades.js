@@ -1,0 +1,79 @@
+// Real blades of grass on the near half (net to the back fence): a short, mown rye lawn that leans one way
+// then the other in the mowing bands, catches the sun, and thins to the earth where it's worn.
+// Blades go where the camera sees them during the grass part of the loop: dense close to it, sparse far off
+// (and wider there, so they still cover); the painted court carries the colour between them.
+import * as THREE from 'three';
+
+const VS = [[-1, 0], [1, 0], [-1, 0.45], [1, 0.45], [-1, 0.8], [1, 0.8], [0, 1]]; // one blade: two sides up its length, to a tip
+const IX = [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6];
+
+export function makeBlades(scene) {
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(VS.length * 3), 3));
+  geo.setAttribute('bl', new THREE.Float32BufferAttribute(VS.flat(), 2));
+  geo.setIndex(IX);
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.72, side: THREE.DoubleSide });
+  const U = { uFade: { value: 1 } };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFade = U.uFade;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec2 bl; attribute vec4 ip; attribute vec4 iq; attribute vec3 ic;
+        varying vec3 vIc; varying float vV; varying float vR;
+        vec3 bladeP; vec3 bladeN;`)
+      .replace('#include <beginnormal_vertex>', `
+        { float v = bl.y, h = ip.w, ln = iq.y, w = iq.x * pow(1.0 - v, 0.6) * (v > 0.99 ? 0.0 : 1.0);
+          vec2 d = vec2(sin(ip.z), cos(ip.z)), sd = vec2(cos(iq.w), -sin(iq.w));
+          float a = ln * v; // bends over more toward the tip
+          float up = h * (sin(ln) > 1e-3 ? (sin(a + 1e-4) / (ln + 1e-4)) : v), fw = h * (1.0 - cos(a)) / max(ln, 1e-3);
+          bladeP = vec3(ip.x + d.x * fw + sd.x * bl.x * w, up, ip.y + d.y * fw + sd.y * bl.x * w);
+          vec3 tg = normalize(vec3(d.x * sin(a), cos(a), d.y * sin(a))), sv = vec3(sd.x, 0.0, sd.y);
+          vec3 fn = normalize(cross(sv, tg)); if (fn.y < 0.0) fn = -fn;
+          bladeN = normalize(mix(fn, vec3(0.0, 1.0, 0.0), 0.5)); // lit mostly like the lawn it's part of
+          vIc = pow(ic, vec3(2.2)); vV = v; vR = fract(sin(dot(ip.xy, vec2(12.9898, 78.233))) * 43758.5453); }
+        vec3 objectNormal = bladeN;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = bladeP;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uFade; varying vec3 vIc; varying float vV; varying float vR;`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (vR > uFade) discard; // the dissolve: blades go one by one`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vIc * mix(0.45, 1.12, smoothstep(0.0, 0.9, vV)); // dark in the thatch, light at the tip')
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+  };
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false; scene.add(mesh);
+
+  // cams: [{ pos: Vector3, pv: Matrix4 }] over the grass part of the loop; img: the painted court's pixels; M: canvas mapping
+  function build({ cams, img, M, worn, bare, o, C }) {
+    let seed = 9091; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const cell = 0.2, nx = Math.ceil(2 * M.RW / cell), nz = Math.ceil(M.RL / cell), f = new Float32Array(nx * nz), dm = new Float32Array(nx * nz);
+    const v = new THREE.Vector4(); let sum = 0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = -M.RW + (i + 0.5) * cell, z = (j + 0.5) * cell; let d = 1e9;
+      for (const c of cams) { v.set(x, 0, z, 1).applyMatrix4(c.pv); if (v.w <= 0) continue; const px = v.x / v.w, py = v.y / v.w; if (Math.abs(px) > 1.25 || Math.abs(py) > 1.25) continue; d = Math.min(d, c.pos.distanceTo({ x, y: 0, z })); }
+      const k = j * nx + i; dm[k] = d; if (d < 1e8) { f[k] = 1 / Math.max(0.4, d) ** 2; sum += f[k]; }
+    }
+    const N = Math.round(o.blades), cap = 40000 * cell * cell; // at most a blade every 5 mm
+    const ip = new Float32Array(N * 4), iq = new Float32Array(N * 4), ic = new Uint8Array(N * 3); let n = 0;
+    for (let k = 0; k < f.length && n < N; k++) {
+      if (!f[k]) continue; const i = k % nx, j = (k / nx) | 0; let m = f[k] / sum * N; m = Math.min(cap, m); m = Math.floor(m) + (r() < m % 1 ? 1 : 0);
+      const wide = Math.min(4, Math.max(1, dm[k] / 2.2)); // far off a blade is a few pixels at most: draw it wider so the lawn stays covered
+      for (let q = 0; q < m && n < N; q++) {
+        const x = -M.RW + (i + r()) * cell, z = (j + r()) * cell, w = worn(x, z), b = bare(x, z);
+        if (r() < b * 0.88) continue; // bare earth, the odd tuft left
+        const band = Math.floor((z + 0.3) / o.stripeW) & 1, yaw = (w > 0.5 ? r() * 6.283 : (band ? 0 : Math.PI)) + (r() - 0.5) * 1.1; // mown one way, then back
+        ip[n * 4] = x; ip[n * 4 + 1] = z; ip[n * 4 + 2] = yaw; ip[n * 4 + 3] = o.bladeH / 1000 * (0.65 + 0.7 * r()) * (1 - 0.55 * w);
+        iq[n * 4] = o.bladeW / 1000 * (0.7 + 0.6 * r()) * wide / 2; iq[n * 4 + 1] = o.lean * (0.6 + 0.8 * r()) * (1 - 0.4 * w); iq[n * 4 + 2] = 0; iq[n * 4 + 3] = yaw + Math.PI / 2 + (r() - 0.5) * 1.2;
+        const pi = ((Math.min(M.Hpx - 1, Math.max(0, M.Z(z) | 0))) * M.Wpx + Math.min(M.Wpx - 1, Math.max(0, M.X(x) | 0))) * 4, s = 0.82 + 0.36 * r(), y = r() < 0.04 ? 1 : 0;
+        for (let c = 0; c < 3; c++) ic[n * 3 + c] = Math.min(255, img[pi + c] * s * (y ? [1.25, 1.12, 0.8][c] : 1));
+        n++;
+      }
+    }
+    geo.setAttribute('ip', new THREE.InstancedBufferAttribute(ip.subarray(0, n * 4), 4));
+    geo.setAttribute('iq', new THREE.InstancedBufferAttribute(iq.subarray(0, n * 4), 4));
+    geo.setAttribute('ic', new THREE.InstancedBufferAttribute(ic.subarray(0, n * 3), 3, true));
+    geo.instanceCount = n;
+    return n;
+  }
+  return { mesh, build, fade: (w) => { U.uFade.value = w; mesh.visible = w > 0; } };
+}

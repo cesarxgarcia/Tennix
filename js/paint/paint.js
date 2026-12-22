@@ -10,6 +10,7 @@ import { paintFelt } from './ballfelt.js';
 import { buildFibres, fibreMaterial } from './fibres.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
+import { makeBlades } from './blades.js';
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
@@ -23,10 +24,10 @@ const rad = (d) => d * Math.PI / 180;
 const DEFAULTS = {
   slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.002, hold: 0.35, dist: 0.45 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
-  view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay after the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
-  cycle: { toClay: 0, clayLen: 0.35, toFast: 0.25, fastLen: 0.4 }, // dissolves: grass to clay as the flight resumes after the close-up; clay to fast after the bounce (loop seconds after each, and how long)
+  view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay just before the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
+  cycle: { toClay: 0, clayLen: 0.35, toFast: 0.25, fastLen: 0.4 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
   clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 1 }, // Roland Garros: crushed brick
-  grass: { base: '#3f7330', light: '#9a9a62', soil: '#8a7458', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85 }, // Wimbledon: rye grass, mown in bands
+  grass: { base: '#3f7330', light: '#9a9a62', soil: '#806b52', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 2.5, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
@@ -264,9 +265,24 @@ function paintSurface(k) {
   const sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
   const M = { X: (x) => (x + RW) * sx, Z: (z) => (z + RL) * sz, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
   const lines = (g, colour) => courtLines(g, M, colour, P.court.lineW, P.court.baseW);
-  (k === 'clay' ? paintClay : paintGrass)(S.cv, hCv, M, COURT, o, lines);
+  const bo = ['blades', 'bladeH', 'bladeW', 'lean'], ko = JSON.stringify(Object.fromEntries(Object.entries(o).filter(([q]) => !bo.includes(q))));
+  if (ko !== S.pkey) { S.pkey = ko; S.fields = (k === 'clay' ? paintClay : paintGrass)(S.cv, hCv, M, COURT, o, lines); S.M = M; }
+  else return;
   heightToNormal(hCv, S.ncv, 0.09);
   S.map.needsUpdate = true; S.nor.needsUpdate = true;
+}
+// real blades on the grass, net to the back fence, where the camera sees them while the grass is down
+const blades = makeBlades(scene); let bladeKey = '';
+function grassEnd() { return P.view.surface === 'cycle' ? slowWin().ts + P.cycle.toClay : T.range()[1]; }
+function buildBlades() {
+  const S = SURF.grass; if (!S.fields) return;
+  const key = JSON.stringify([P.grass, P.view.surface, P.cycle, P.slowmo, P.loopRate, T.S.camera, T.S.ball, T.S.timing, cam.aspect.toFixed(2)]); if (key === bladeKey) return; bladeKey = key;
+  const cams = [], [a] = T.range(), e = grassEnd(), t0 = t;
+  for (let u = a; u <= e + 1e-6; u += 0.04) { camAt(u); cam.updateMatrixWorld(); cams.push({ pos: cam.position.clone(), pv: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) }); }
+  camAt(t0);
+  const img = S.cv.getContext('2d').getImageData(0, 0, S.cv.width, S.cv.height).data;
+  const n = blades.build({ cams, img, M: S.M, worn: S.fields.worn, bare: S.fields.bare, o: P.grass, C: COURT });
+  status(n.toLocaleString() + ' blades of grass');
 }
 // the dissolve: a second court a millimetre above the first, the next surface fading in on it
 const court2 = new THREE.Mesh(court.geometry, courtMat); court2.rotation.x = -Math.PI / 2; court2.position.y = 0.001; court2.receiveShadow = true; court2.visible = false; scene.add(court2);
@@ -274,7 +290,7 @@ const surfMat = (k) => (k === 'fast' ? courtMat : SURF[k].mat);
 for (const m of [courtMat, SURF.clay.mat, SURF.grass.mat]) m.transparent = true; // so either can fade in over the other
 function surfaceAt(t) { // [the surface down, the one fading in over it, how far]
   const k = P.view.surface; if (k !== 'cycle') return [k, null, 0];
-  const c = P.cycle, t1 = slowWin().te + c.toClay, t2 = bounceInfo().t + c.toFast;
+  const c = P.cycle, t1 = slowWin().ts - c.clayLen + c.toClay, t2 = bounceInfo().t + c.toFast; // the clay is down by the time the camera closes on the ball
   const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / Math.max(1e-6, b - a))); return u * u * (3 - 2 * u); };
   if (t < t1) return ['grass', null, 0];
   if (t < t1 + c.clayLen) return ['grass', 'clay', sm(t1, t1 + c.clayLen, t)];
@@ -289,6 +305,7 @@ function placeSurface(t) {
   court2.visible = !!b && w > 0;
   if (court2.visible) { court2.material = surfMat(b); court2.material.opacity = w; court2.material.depthWrite = false; }
 }
+const grassShare = () => (surfNow[0] === 'grass' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'grass' ? surfNow[2] : 0);
 const clayShare = () => (surfNow[0] === 'clay' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'clay' ? surfNow[2] : 0);
 function showSurface() {
   const k = P.view.surface;
@@ -476,11 +493,15 @@ function showGroup() {
     num(c, 'mark', 'The bounce mark', '', { min: 0, max: 1, step: 0.05 });
     num(c, 'puff', 'Dust puff at the bounce', '', { min: 0, max: 3, step: 0.05 });
   } else if (UI.sel === 'court' && P.view.surface === 'cycle') {
-    p.note(s, 'The loop runs all three: grass, then clay once the flight resumes after the close-up, then fast after the bounce, just before the bird’s-eye. Pick Grass, Clay or Fast in the bar to tune one. The dissolves are timed in the Loop tab.');
+    p.note(s, 'The loop runs all three: grass, then clay just before the camera closes on the ball, then fast after the bounce, just before the bird’s-eye. Pick Grass, Clay or Fast in the bar to tune one. The dissolves are timed in the Loop tab.');
   } else if (UI.sel === 'court' && P.view.surface === 'grass') {
     const c = P.grass;
     p.note(s, 'Grass, Wimbledon: rye grass mown in bands, worn to the earth across the middle of each baseline.');
     col(c, 'base', 'Grass'); col(c, 'light', 'Worn, dry grass'); col(c, 'soil', 'Bare earth'); col(c, 'lines', 'Lines');
+    num(c, 'blades', 'Blades of grass', '', { min: 0, max: 3000000, step: 50000 });
+    num(c, 'bladeH', 'Blade height', 'mm', { min: 3, max: 30, step: 0.5 });
+    num(c, 'bladeW', 'Blade width', 'mm', { min: 1, max: 6, step: 0.1 });
+    num(c, 'lean', 'Lean of the mown blades', 'rad', { min: 0, max: 1.6, step: 0.05 });
     num(c, 'stripes', 'Mowing bands', '', { min: 0, max: 3, step: 0.05 });
     num(c, 'stripeW', 'Band width', 'm', { min: 0.4, max: 3, step: 0.05 });
     num(c, 'wear', 'Worn at the baselines', '', { min: 0, max: 2, step: 0.05 });
@@ -603,8 +624,8 @@ function showGroup() {
     num(m, 'dist', 'Camera to the ball', 'm', { min: 0.15, max: 3, step: 0.01 });
     p.readout(s, 'Slow-mo on screen', () => slowLen().toFixed(2) + ' s');
     const c = P.cycle;
-    p.note(s, 'Surfaces (Cycle in the bar): grass dissolves to clay after the close-up, clay to fast after the bounce.');
-    num(c, 'toClay', 'Grass to clay, after the close-up', 's', { min: -0.5, max: 1, step: 0.05 });
+    p.note(s, 'Surfaces (Cycle in the bar): grass dissolves to clay just before the close-up, clay to fast after the bounce.');
+    num(c, 'toClay', 'Grass to clay, ends this long after the zoom starts', 's', { min: -0.5, max: 1, step: 0.05 });
     num(c, 'clayLen', 'Grass to clay dissolve', 's', { min: 0, max: 1.5, step: 0.05 });
     num(c, 'toFast', 'Clay to fast, after the bounce', 's', { min: -0.5, max: 1, step: 0.05 });
     num(c, 'fastLen', 'Clay to fast dissolve', 's', { min: 0, max: 1.5, step: 0.05 });
@@ -672,11 +693,7 @@ function phaseSpin() {
 }
 const lookM = new THREE.Matrix4(), lookQ = new THREE.Quaternion(), toBall = new THREE.Vector3(), closeP = new THREE.Vector3();
 
-window.__paintTick = (dt) => {
-  const [a, b] = T.range();
-  phaseSpin();
-  if (UI.playing) { t += dt * P.loopRate * slowAt(t).f; if (t > b) t = a + (t - b); }
-  t = Math.min(b, Math.max(a, t));
+function camAt(t) { // the scene at loop time t, and the camera on it
   T.setFrame(t);
   const sc = T.shotCam;
   cam.position.copy(sc.position); cam.quaternion.copy(sc.quaternion);
@@ -688,6 +705,13 @@ window.__paintTick = (dt) => {
     cam.position.lerp(closeP, sw);
     lookQ.setFromRotationMatrix(lookM.lookAt(cam.position, ball.position, cam.up)); cam.quaternion.slerp(lookQ, sw);
   }
+}
+window.__paintTick = (dt) => {
+  const [a, b] = T.range();
+  phaseSpin();
+  if (UI.playing) { t += dt * P.loopRate * slowAt(t).f; if (t > b) t = a + (t - b); }
+  t = Math.min(b, Math.max(a, t));
+  camAt(t);
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
   racketGroup.visible = show;
   if (show) { if (Math.abs(rk.L - racketL) > 1e-4) buildRacket(rk.L); racketGroup.position.copy(rk.group.position); racketGroup.quaternion.copy(rk.group.quaternion); }
@@ -696,6 +720,7 @@ window.__paintTick = (dt) => {
   if (oppRacket.visible) { if (Math.abs(rk.L - oppL) > 1e-4) { oppL = rk.L; oppRacket.clear(); oppRacket.add(buildRacketModel(rk.L, RM2)); } opp.runPose(P.opp, P.player, oppRacket, t, oppPath, T.ballAt); }
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
   placeSurface(t); clayBounce(t);
+  const gs = grassShare(); if (gs > 0) buildBlades(); blades.fade(gs);
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
   renderer.render(scene, cam);
