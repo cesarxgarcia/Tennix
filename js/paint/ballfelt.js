@@ -18,7 +18,7 @@ const fbm = (x, y, z, o) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - b < 0 && a > b) ? (a - x) / (a - b) : (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
-let cache = null; // the per-pixel fields don't change with colour, so they are worked out once
+let cache = null, LAST = null; // the per-pixel fields don't change with colour, so they are worked out once
 function fields() {
   if (cache) return cache;
   const { pts } = seamModel(), N = W * H;
@@ -87,8 +87,17 @@ export function paintFelt(out, o) {
     const shn = (1 - sm) * (1 - ia * 0.7) * (0.75 + fuzz * 0.25);
     Sh.data[j] = Math.min(255, f[0] * shn * 1.05); Sh.data[j + 1] = Math.min(255, f[1] * shn * 1.05); Sh.data[j + 2] = Math.min(255, f[2] * shn); Sh.data[j + 3] = 255;
   }
+  LAST = C.data;
   out.col.getContext('2d').putImageData(C, 0, 0); out.bump.getContext('2d').putImageData(Bm, 0, 0);
   out.rough.getContext('2d').putImageData(Ro, 0, 0); out.sheen.getContext('2d').putImageData(Sh, 0, 0);
   out.disp.getContext('2d').putImageData(Dp, 0, 0); out.fur.getContext('2d').putImageData(Fu, 0, 0);
   out.col.cgDirs = [u, (u + 0.5) % 1].map((uu) => { const ph = uu * Math.PI * 2, th = v * Math.PI; return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; });
+}
+
+// What the felt is at a point on the ball (a unit direction in the ball's own frame): how far from the
+// seam (radians) and the printed colour there (sRGB 0..255), read from the last painted maps.
+export function feltAt(d) {
+  const th = Math.acos(Math.max(-1, Math.min(1, d[1]))), ph = (Math.atan2(d[2], -d[0]) + Math.PI * 2) % (Math.PI * 2);
+  const px = Math.min(W - 1, Math.floor(ph / (Math.PI * 2) * W)), py = Math.min(H - 1, Math.floor(th / Math.PI * H)), i = py * W + px;
+  return { seam: fields().seam[i], rgb: LAST ? [LAST[i * 4], LAST[i * 4 + 1], LAST[i * 4 + 2]] : [217, 239, 59] };
 }
