@@ -317,19 +317,27 @@ function showSurface() {
 }
 
 // the clay keeps the bounce: a mark where the ball landed, and a little puff of clay dust as it hits
-const markCv = document.createElement('canvas'); markCv.width = 256; markCv.height = 128;
-{ const g = markCv.getContext('2d'), rr = rng0(55);
-  // pressed flat and darker where the ball sat; the clay scraped forward, a thin paler rim
+function drawMark(cv, dark, rim) { // pressed flat and darker where the ball sat; the surface scraped forward, a thin paler rim
+  const g = cv.getContext('2d'), rr = rng0(55); g.clearRect(0, 0, cv.width, cv.height);
   const blob = (x, y, rx, ry, a, c) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(0.75, `rgba(${c},${a * 0.7})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
-  blob(124, 64, 88, 38, 0.7, '128,54,32'); blob(118, 64, 72, 30, 0.6, '104,42,26'); blob(112, 64, 46, 20, 0.45, '88,34,22'); // pressed flat where the ball sat: the damp clay under the dry top, dark, darkest where it hit first
-  for (let i = 0; i < 70; i++) { const a = rr() * 6.283, d = 0.9 + rr() * 0.2, fw = Math.cos(a) > 0 ? 1.15 : 1; blob(124 + Math.cos(a) * 88 * d * fw, 64 + Math.sin(a) * 38 * d, 3 + rr() * 5, 2 + rr() * 3, 0.45, '222,142,104'); } // the clay pushed to the rim, most at the front
+  blob(124, 64, 88, 38, 0.7, dark[0]); blob(118, 64, 72, 30, 0.6, dark[1]); blob(112, 64, 46, 20, 0.45, dark[2]); // darkest where it hit first
+  for (let i = 0; i < 70; i++) { const a = rr() * 6.283, d = 0.9 + rr() * 0.2, fw = Math.cos(a) > 0 ? 1.15 : 1; blob(124 + Math.cos(a) * 88 * d * fw, 64 + Math.sin(a) * 38 * d, 3 + rr() * 5, 2 + rr() * 3, 0.45, rim); } // pushed to the rim, most at the front
 }
+const markCv = document.createElement('canvas'); markCv.width = 256; markCv.height = 128;
+drawMark(markCv, ['128,54,32', '104,42,26', '88,34,22'], '222,142,104'); // the clay: the damp clay under the dry top
 function rng0(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 const markTex = new THREE.CanvasTexture(markCv); markTex.colorSpace = THREE.SRGBColorSpace;
 const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.07), new THREE.MeshStandardMaterial({ map: markTex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 }));
 mark.rotation.x = -Math.PI / 2; mark.visible = false; mark.renderOrder = 2; scene.add(mark);
 // on the fast court the ball leaves the same mark it left on the clay
-const fastMark = new THREE.Mesh(mark.geometry, mark.material.clone());
+const fmCv = document.createElement('canvas'); fmCv.width = 256; fmCv.height = 128; let fmKey = '';
+const fmTex = new THREE.CanvasTexture(fmCv); fmTex.colorSpace = THREE.SRGBColorSpace;
+function fastMarkTex() { // the same mark in the court's own blue: darker where pressed (as the clay's is to the clay), a paler rim
+  if (fmKey === P.court.inside) return; fmKey = P.court.inside;
+  const h = P.court.inside.replace('#', ''), c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), rgb = (k, w = 0) => c.map((v) => Math.round(255 * Math.min(1, v * k + w))).join(',');
+  drawMark(fmCv, [rgb(0.68), rgb(0.55), rgb(0.47)], rgb(0.75, 0.3)); fmTex.needsUpdate = true;
+}
+const fastMark = new THREE.Mesh(mark.geometry, new THREE.MeshStandardMaterial({ map: fmTex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 }));
 fastMark.visible = false; fastMark.renderOrder = 2; scene.add(fastMark);
 const PUFF = 420, puffPos = new Float32Array(PUFF * 3), puffA = new Float32Array(PUFF), puffS = new Float32Array(PUFF), puffSeed = [];
 { const r = rng0(77); for (let i = 0; i < PUFF; i++) { const a = r() * 6.283, fwdish = r() < 0.55; puffSeed.push({ a, fwd: fwdish, sp: 0.3 + r() * 1.1, up: 0.04 + r() ** 1.5 * 0.35, sz: 0.012 + r() * 0.035, life: 0.6 + r() * 1.2, del: r() * 0.05 }); } }
@@ -373,7 +381,7 @@ function clayBounce(t) {
   if (mark.visible) { mark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); mark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); mark.material.opacity = Math.min(1, P.clay.mark) * ms; }
   const fs = Math.max(0, 1 - clayShare() - grassShare()); // and the same mark, on the fast court
   fastMark.visible = fs > 0 && P.court.ballMark > 0 && age >= 0;
-  if (fastMark.visible) { fastMark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); fastMark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); fastMark.material.opacity = Math.min(1, P.court.ballMark) * fs; }
+  if (fastMark.visible) { fastMarkTex(); fastMark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); fastMark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); fastMark.material.opacity = Math.min(1, P.court.ballMark) * fs; }
   const side = new THREE.Vector3(-b.d.z, 0, b.d.x);
   grains.visible = on && P.clay.grains > 0 && age >= 0;
   if (grains.visible) {
