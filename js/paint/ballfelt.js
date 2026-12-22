@@ -50,7 +50,8 @@ export function paintFelt(out, o) {
   // the logo, drawn alone first so its coverage can be worn into the felt
   const { u, v } = seamModel(), lc = document.createElement('canvas'); lc.width = W; lc.height = H;
   const lg = lc.getContext('2d'); lg.fillStyle = '#fff'; lg.font = '800 184px Geist, Inter, Helvetica, Arial, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle';
-  for (const x of [u * W - W, u * W, u * W + W]) lg.fillText('CG', x, v * H); // one logo (drawn across the map's edge if it falls there)
+  const ul = (u + 0.5) % 1; // the far-side patch: the logo that shows in the close-up
+  for (const x of [ul * W - W, ul * W, ul * W + W]) lg.fillText('CG', x, v * H); // one logo (drawn across the map's edge if it falls there)
   const logo = lg.getImageData(0, 0, W, H).data;
   const f = rgb(o.felt), k = rgb(o.ink), rub = [238, 236, 226];
   const half = o.seamW / 2 / R, edge = 0.5 / R; // seam half-width and its soft edge, radians
@@ -91,7 +92,7 @@ export function paintFelt(out, o) {
   out.col.getContext('2d').putImageData(C, 0, 0); out.bump.getContext('2d').putImageData(Bm, 0, 0);
   out.rough.getContext('2d').putImageData(Ro, 0, 0); out.sheen.getContext('2d').putImageData(Sh, 0, 0);
   out.disp.getContext('2d').putImageData(Dp, 0, 0); out.fur.getContext('2d').putImageData(Fu, 0, 0);
-  out.col.cgDirs = [u].map((uu) => { const ph = uu * Math.PI * 2, th = v * Math.PI; return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; });
+  out.col.cgDirs = [(u + 0.5) % 1].map((uu) => { const ph = uu * Math.PI * 2, th = v * Math.PI; return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; });
 }
 
 // What the felt is at a point on the ball (a unit direction in the ball's own frame): how far from the

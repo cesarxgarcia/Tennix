@@ -477,8 +477,9 @@ function slowLen() { if (!P.slowmo.on) return 0; const { ts, te } = slowWin(); l
 // the ball's spin is turned once, by a fixed amount, so a CG faces the camera at the slow-mo's centre
 const spinFix = new THREE.Quaternion(); let spinKey = '';
 function phaseSpin() {
-  const key = JSON.stringify([P.slowmo, P.loopRate, T.S.ball, T.S.timing, T.S.camera]); if (key === spinKey) return; spinKey = key; spinFix.identity();
-  if (!P.slowmo.on || !skinCv.cgDirs) return;
+  if (!skinCv.cgDirs) return; // the logo isn't painted yet: phase it once it is
+  const key = JSON.stringify([P.slowmo, P.loopRate, T.S.ball, T.S.timing, T.S.camera, skinCv.cgDirs]); if (key === spinKey) return; spinKey = key; spinFix.identity();
+  if (!P.slowmo.on) return;
   const { tc } = slowWin(); T.setFrame(tc + 1e-4); const q2 = T.ball.quaternion.clone(); T.setFrame(tc);
   const qc = T.ball.quaternion.clone(), b = T.ball.position.clone(), toCam = T.shotCam.position.clone().sub(b).normalize();
   const dq = q2.multiply(qc.clone().invert()), axis = new THREE.Vector3(dq.x, dq.y, dq.z); if (axis.lengthSq() < 1e-12) return; axis.normalize();
