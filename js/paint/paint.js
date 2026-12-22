@@ -39,7 +39,7 @@ const DEFAULTS = {
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', liquid: 0.3, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.16, nameWashBack: 0.26, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
-  home: HOME_DEFAULTS, // the loop held on its last frame, his bio on the court (see home.js)
+  home: HOME_DEFAULTS, // Home: the loop lands on the bird's-eye and the court becomes the page (see home.js)
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
@@ -70,8 +70,8 @@ const actBtn = el('button', 'pact', bar, 'Ball & players'); actBtn.addEventListe
 const watchSeg = el('span', 'seg psurf', bar), watchBtns = [['loop', 'Loop camera'], ['near', 'Near player'], ['far', 'Far player']].map(([v, l]) => { const b = el('button', null, watchSeg, l); b.addEventListener('click', () => { UI.watch = v; keepUI(); showWatch(); }); return [v, b]; });
 function showWatch() { for (const [v, b] of watchBtns) b.classList.toggle('on', (UI.watch || 'loop') === v); }
 showWatch();
-const homeBtn = el('button', 'pact', bar, 'Home'); homeBtn.title = 'Hold the last frame and lay the bio on the court';
-homeBtn.addEventListener('click', () => { P.home.on = !P.home.on; homeBtn.classList.toggle('on', P.home.on); save(); if (UI.sel === 'home') showGroup(); });
+const homeBtn = el('button', 'pact', bar, 'Home'); homeBtn.title = 'The loop lands on the bird’s-eye and the home happens there';
+homeBtn.addEventListener('click', () => { P.home.on = !P.home.on; homeBtn.classList.toggle('on', P.home.on); save(); if (P.home.on) replayHome(); if (UI.sel === 'home') showGroup(); });
 const back = el('a', 'plink', bar, 'Wireframe'); back.href = './';
 const stat = el('span', 'pstat', bar);
 function status(t, warn) { stat.textContent = t; stat.classList.toggle('warn', !!warn); }
@@ -372,6 +372,21 @@ const grMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, u
     }` });
 const grains = new THREE.Points(grGeo, grMat); grains.frustumCulled = false; grains.visible = false; grains.renderOrder = 3; scene.add(grains);
 let bounce = null; // { t, p, d }: when and where the ball lands, and which way it was going
+// the photo's glass, falling, pushes air: grains it blows keep where they were blown (an offset on top of the splat)
+const grOff = new Float32Array(GR * 3), grVel = new Float32Array(GR * 3); let grMoving = false;
+function blowClay(x, z, range, s) {
+  if (!grains.visible) return;
+  for (let i = 0; i < GR; i++) { const dx = grPos[i * 3] - x, dz = grPos[i * 3 + 2] - z, d = Math.hypot(dx, dz); if (d > range || d < 1e-4) continue;
+    const f = s * Math.pow(1 - d / range, 1.5) * (0.6 + 0.8 * Math.random()); grVel[i * 3] += dx / d * f; grVel[i * 3 + 2] += dz / d * f; grVel[i * 3 + 1] += f * 0.35 * Math.random(); }
+  grMoving = true;
+}
+function stepClay(dt) {
+  if (!grMoving) return; let any = false;
+  for (let i = 0; i < GR; i++) { const o = i * 3; if (!grVel[o] && !grVel[o + 1] && !grVel[o + 2] && !grOff[o + 1]) continue; any = true;
+    grVel[o + 1] -= 9.8 * dt; grOff[o] += grVel[o] * dt; grOff[o + 1] += grVel[o + 1] * dt; grOff[o + 2] += grVel[o + 2] * dt;
+    if (grOff[o + 1] <= 0) { grOff[o + 1] = 0; grVel[o + 1] = 0; const fr = Math.exp(-dt * 7); grVel[o] *= fr; grVel[o + 2] *= fr; if (Math.hypot(grVel[o], grVel[o + 2]) < 0.01) grVel[o] = grVel[o + 2] = 0; } }
+  grMoving = any;
+}
 function settleTime() { // seconds on screen from the bounce until the last grain has landed and the last of the dust has gone
   let m = 0; for (const q of grSeed) m = Math.max(m, q.del + 2 * q.up * Math.sqrt(Math.max(0.01, P.clay.grains)) / 9.8);
   if (P.clay.puff > 0) for (const q of puffSeed) m = Math.max(m, q.del + q.life); return m;
@@ -399,7 +414,7 @@ function clayBounce(t) {
     for (let i = 0; i < GR; i++) { const q = grSeed[i], u = Math.max(0, age - q.del), sp = q.sp * Math.sqrt(P.clay.grains), up = q.up * Math.sqrt(P.clay.grains);
       const dx = q.fw ? b.d.x * Math.cos(q.a) + side.x * Math.sin(q.a) : Math.cos(q.a), dz = q.fw ? b.d.z * Math.cos(q.a) + side.z * Math.sin(q.a) : Math.sin(q.a);
       const tl = 2 * up / 9.8, tt = Math.min(u, tl), skid = Math.max(0, u - tl), go = sp * tt + sp * 0.25 * (1 - Math.exp(-skid * 12)) / 12 * 12 * 0.1; // up and over, lands, skids a touch and stops
-      grPos[i * 3] = b.p.x + dx * go; grPos[i * 3 + 1] = 0.002 + Math.max(0, up * tt - 4.9 * tt * tt); grPos[i * 3 + 2] = b.p.z + dz * go;
+      grPos[i * 3] = b.p.x + dx * go + grOff[i * 3]; grPos[i * 3 + 1] = 0.002 + Math.max(0, up * tt - 4.9 * tt * tt) + grOff[i * 3 + 1]; grPos[i * 3 + 2] = b.p.z + dz * go + grOff[i * 3 + 2];
       grA[i] = (i < GR * Math.min(1, P.clay.grains) ? 1 : 0) * share; grS[i] = q.sz;
       grC[i * 3] = base.r * q.lum; grC[i * 3 + 1] = base.g * q.lum * 0.97; grC[i * 3 + 2] = base.b * q.lum * 0.97; } // the loose top dressing: the court's own colour, some grains lighter, some darker
     grGeo.attributes.position.needsUpdate = grGeo.attributes.a.needsUpdate = grGeo.attributes.s.needsUpdate = grGeo.attributes.c.needsUpdate = true;
@@ -418,9 +433,17 @@ function clayBounce(t) {
 }
 
 const club = new Club(scene, ground);
-const home = new Home(frame, cam, scene, COURT, P, save);
+const home = new Home(renderer, scene, cam, COURT, P, { blowClay });
 if (new URLSearchParams(location.search).has('home')) P.home.on = true;
 homeBtn.classList.toggle('on', P.home.on);
+let homeLanded = false, homeClock = 0;
+function replayHome() { t = T.range()[0]; holdLeft = 0; homeLanded = false; homeClock = 0; grOff.fill(0); grVel.fill(0); home.reset(); setPlaying(true); } // from the top of the loop
+function dropAgain() { grOff.fill(0); grVel.fill(0); home.reset(); if (homeLanded) { homeClock = 0; home.land(); } }
+let homeKey = '', homeT = null; // the cut is redrawn when its words or room change
+function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.bodyStep, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
+  if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
+canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
+canvas.addEventListener('pointerleave', () => home.pointer(null));
 window.__paint = { scene, cam, renderer, sun, courtCv, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get P() { return P; } };
 
 // ---------- net ----------
@@ -706,19 +729,38 @@ function showGroup() {
     num(L, 'exposure', 'Exposure', '', { min: 0.1, max: 3, step: 0.05 });
   } else if (UI.sel === 'home') {
     const H = P.home;
-    p.check(s, 'Hold the last frame, the home on the court', { get: () => H.on, set: (v) => { H.on = v; homeBtn.classList.toggle('on', v); } });
-    p.note(s, 'The cxg home header (photo, name, bio) fitted to the back court, under the far baseline; the photo printed on the court, under the clay. Click any words on the court to edit them.');
-    col(H, 'lead', 'Name and bold line'); col(H, 'ink', 'Bio');
-    num(H, 'painted', 'Words painted into the court', '', { min: 0, max: 1, step: 0.05 });
+    p.check(s, 'Home: the loop lands on the bird\u2019s-eye, then the home happens', { get: () => H.on, set: (v) => { H.on = v; homeBtn.classList.toggle('on', v); if (v) replayHome(); } });
+    p.btn(s, 'Play from the start', replayHome); p.btn(s, 'Drop again', dropAgain);
+    p.note(s, 'Back court: the bio. The photo on glass falls as the loop lands; the words are cut into the court letter by letter. Hover the back court: the photo floats to its place and the cuts glow; leave, and it falls from the side furthest from where you left.');
+    for (const [k, label, rows] of [['name', 'Name', 1], ['bold', 'Bold line', 1], ['body', 'Bio', 6]]) {
+      const row = el('label', 'row', s); row.style.display = 'block'; el('span', null, row, label); const ta = el('textarea', null, row); ta.rows = rows; ta.value = H[k]; ta.style.cssText = 'display:block;box-sizing:border-box;width:100%;margin-top:4px;font:inherit;resize:vertical';
+      ta.addEventListener('keydown', (e) => e.stopPropagation()); ta.addEventListener('change', () => { H[k] = ta.value.trim(); save(); homeLayout(); }); }
+    p.note(s, 'Room and size');
     num(H, 'size', 'Bio size (1 = fills the back court)', '\u00d7', { min: 0.5, max: 1.2, step: 0.01 });
-    num(H, 'photo', 'Photo size, against the name', '\u00d7', { min: 0, max: 2.5, step: 0.01 });
+    num(H, 'photo', 'Photo size, against the name', '\u00d7', { min: 0.3, max: 2.5, step: 0.01 });
     num(H, 'top', 'Gap under the baseline', 'm', { min: 0, max: 3, step: 0.05 });
     num(H, 'bottom', 'Gap above the service line', 'm', { min: 0, max: 3, step: 0.05 });
     num(H, 'side', 'In from the singles lines', 'm', { min: -1.4, max: 2, step: 0.05 });
-    p.note(s, 'Left service box: the Confirmo card from the cxg home, its two coded screens, at the card\u2019s own proportions.');
-    p.check(s, 'Confirmo card', { get: () => H.card, set: (v) => (H.card = v) });
-    num(H, 'cardIn', 'In from the service box lines', 'm', { min: 0, max: 1.5, step: 0.05 });
-    num(H, 'cardNet', 'Clear of the net', 'm', { min: 0, max: 2, step: 0.05 });
+    p.note(s, 'The photo\u2019s fall');
+    num(H, 'dropH', 'Drops from', 'm', { min: 0.5, max: 10, step: 0.1 });
+    num(H, 'spread', 'Starts off its place by up to', 'm', { min: 0, max: 2, step: 0.05 });
+    num(H, 'tumble', 'Tilted at the start by up to', '\u00b0', { min: 0, max: 90, step: 1, digits: 0 });
+    num(H, 'bounce', 'Bounce, glass on the court', '', { min: 0, max: 0.8, step: 0.01 });
+    num(H, 'blow', 'Air from its fall, on the clay', '', { min: 0, max: 4, step: 0.05 });
+    p.note(s, 'The cut');
+    num(H, 'stampAt', 'First letter hits, after landing', 's', { min: 0, max: 3, step: 0.05 });
+    num(H, 'nameStep', 'Between the name\u2019s letters', 's', { min: 0.02, max: 0.5, step: 0.005, digits: 3 });
+    num(H, 'bodyStep', 'Between the bio\u2019s letters', 's', { min: 0.002, max: 0.1, step: 0.001, digits: 3 });
+    num(H, 'jitter', 'Uneven rhythm', '', { min: 0, max: 0.9, step: 0.05 });
+    num(H, 'depth', 'Depth of the cut', 'cm', { min: 0.2, max: 5, step: 0.1 });
+    num(H, 'dark', 'Dark at the bottom of the cut', '', { min: 0, max: 1, step: 0.05 });
+    num(H, 'cracks', 'Cracks round the name', '', { min: 0, max: 3, step: 0.1 });
+    num(H, 'dust', 'Chips and dust at each hit', '', { min: 0, max: 3, step: 0.1 });
+    num(H, 'shake', 'Jolt at each of the name\u2019s hits', '', { min: 0, max: 4, step: 0.1 });
+    p.note(s, 'The hover');
+    num(H, 'lift', 'Floats at', 'm', { min: 0.05, max: 1.5, step: 0.05 });
+    num(H, 'letGo', 'Lets go over, far side first', 's', { min: 0, max: 1.5, step: 0.05 });
+    num(H, 'glow', 'Glow in the cuts', '', { min: 0, max: 3, step: 0.05 });
   } else if (UI.sel === 'loop') {
     p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');
     num(P, 'loopRate', 'Speed of the wireframe loop', '\u00d7', { min: 0.25, max: 4, step: 0.05 });
@@ -842,9 +884,14 @@ window.__paintTick = (dt) => {
   phaseSpin();
   if (UI.playing) {
     if (holdLeft > 0) { holdLeft -= dt; if (holdLeft <= 0) t = a; } // held on the last frame, then round again
-    else { t += dt * P.loopRate * slowAt(t).f; if (t >= b) { if (P.endHold > 0) { t = b; holdLeft = Math.max(0, (fastDone() - b) / P.loopRate) + P.endHold; holdLen = holdLeft; } else t = a + (t - b); } }
+    else { t += dt * P.loopRate * slowAt(t).f; if (t >= b) { if (P.home.on) t = b; else if (P.endHold > 0) { t = b; holdLeft = Math.max(0, (fastDone() - b) / P.loopRate) + P.endHold; holdLen = holdLeft; } else t = a + (t - b); } }
   }
-  if (P.home.on) { t = b; holdLeft = 0; } // the home: held on the last frame
+  if (P.home.on) { // the home: the loop lands on the bird's-eye and stays; boom, everything happens there
+    if (t >= b && !homeLanded) { homeLanded = true; homeClock = 0; home.land(); }
+    else if (t < b && homeLanded) { homeLanded = false; grOff.fill(0); grVel.fill(0); home.reset(); }
+    if (homeLanded) homeClock += dt;
+  } else if (homeLanded) { homeLanded = false; home.reset(); }
+  homeLayout();
   t = Math.min(b, Math.max(a, t));
   camAt(t);
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
@@ -854,13 +901,15 @@ window.__paintTick = (dt) => {
   oppRacket.visible = P.opp.show && opp.ready;
   if (oppRacket.visible) { if (Math.abs(rk.L - oppL) > 1e-4) { oppL = rk.L; oppRacket.clear(); oppRacket.add(buildRacketModel(rk.L, RM2)); } opp.runPose(P.opp, P.player, oppRacket, t, oppPath, T.ballAt); }
   if (UI.watch && UI.watch !== 'loop' && P.view.actors) watchCam(UI.watch === 'near' ? player : opp, UI.watch === 'near' ? [1.8, 0.35, -2.4] : [2.0, 0.4, 2.4]);
+  if (home.shake > 0) { cam.rotateX((Math.random() - 0.5) * home.shake); cam.rotateY((Math.random() - 0.5) * home.shake); } // the name's hits jolt the camera
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
-  const tx = P.home.on ? b + 100 : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: long after, the fast court down and the clay settled // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
-  placeSurface(tx); clayBounce(tx);
+  const tx = homeLanded ? b + homeClock * P.loopRate : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
+  stepClay(dt); placeSurface(tx); clayBounce(tx);
   const gs = grassShare(); if (gs > 0) buildBlades(); blades.fade(gs);
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
-  home.update();
+  home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
+  home.backdrop();
   renderer.render(scene, cam);
 };
 
