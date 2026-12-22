@@ -19,6 +19,7 @@ const rad = (d) => d * Math.PI / 180;
 
 // ---------- looks (paint.json) ----------
 const DEFAULTS = {
+  slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.01, hold: 0.4, dist: 0.3 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
@@ -396,6 +397,15 @@ function showGroup() {
     p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');
     num(P, 'loopRate', 'Speed of the wireframe loop', '\u00d7', { min: 0.25, max: 4, step: 0.05 });
     p.readout(s, 'Loop length', () => ((T.range()[1] - T.range()[0]) / P.loopRate).toFixed(2) + ' s');
+    const m = P.slowmo;
+    p.check(s, 'Slow-mo at the net', { get: () => m.on, set: (v) => (m.on = v) });
+    p.note(s, 'Times on the loop clock above. The CG faces the camera at the slow-mo\'s centre.');
+    num(m, 'start', 'Slow-mo starts', 's', { min: 0, max: 2.5, step: 0.01 });
+    num(m, 'end', 'Slow-mo ends', 's', { min: 0, max: 2.5, step: 0.01 });
+    num(m, 'slow', 'Speed at its slowest', '\u00d7', { min: 0.002, max: 0.5, step: 0.002, digits: 3 });
+    num(m, 'hold', 'Held at its slowest', 's', { min: 0, max: 3, step: 0.05 });
+    num(m, 'dist', 'Camera to the ball', 'm', { min: 0.15, max: 3, step: 0.01 });
+    p.readout(s, 'Slow-mo on screen', () => slowLen().toFixed(2) + ' s');
   }
   p.refresh();
 }
@@ -426,15 +436,48 @@ function layout() {
 }
 new ResizeObserver(layout).observe(stage);
 
+// ---------- slow-mo at the net ----------
+// Scene time slows from the start, eases to its slowest at the centre, holds there, eases back
+// by the end. w is how far into it we are (0 to 1); the camera closes on the ball by w.
+function slowWin() { const m = P.slowmo, a = T.range()[0], ts = a + m.start * P.loopRate, te = a + Math.max(m.start, m.end) * P.loopRate; return { ts, te, tc: (ts + te) / 2, d: Math.min((te - ts) / 2, m.hold * P.loopRate * m.slow / 2) }; }
+function slowAt(t) {
+  const m = P.slowmo; if (!m.on) return { f: 1, w: 0 };
+  const { ts, te, tc, d } = slowWin(); if (t <= ts || t >= te) return { f: 1, w: 0 };
+  const u = t < tc - d ? (t - ts) / Math.max(1e-6, tc - d - ts) : t > tc + d ? (te - t) / Math.max(1e-6, te - tc - d) : 1;
+  return { f: 1 - (1 - m.slow) * u, w: u * u * (3 - 2 * u) }; // speed falls straight in (a quick dip); the camera eases
+}
+function slowLen() { if (!P.slowmo.on) return 0; const { ts, te } = slowWin(); let s = 0; for (let t = ts; t < te;) { const h = 1 / 240 * P.loopRate * slowAt(t).f; t += h; s += 1 / 240; if (s > 60) break; } return s; }
+// the ball's spin is turned once, by a fixed amount, so a CG faces the camera at the slow-mo's centre
+const spinFix = new THREE.Quaternion(); let spinKey = '';
+function phaseSpin() {
+  const key = JSON.stringify([P.slowmo, P.loopRate, T.S.ball, T.S.timing, T.S.camera]); if (key === spinKey) return; spinKey = key; spinFix.identity();
+  if (!P.slowmo.on || !skinCv.cgDirs) return;
+  const { tc } = slowWin(); T.setFrame(tc + 1e-4); const q2 = T.ball.quaternion.clone(); T.setFrame(tc);
+  const qc = T.ball.quaternion.clone(), b = T.ball.position.clone(), toCam = T.shotCam.position.clone().sub(b).normalize();
+  const dq = q2.multiply(qc.clone().invert()), axis = new THREE.Vector3(dq.x, dq.y, dq.z); if (axis.lengthSq() < 1e-12) return; axis.normalize();
+  const flat = (v) => v.clone().addScaledVector(axis, -v.dot(axis)).normalize(), tg = flat(toCam);
+  let best = null;
+  for (const d of skinCv.cgDirs) { const p = flat(new THREE.Vector3(...d).applyQuaternion(qc)), ang = Math.atan2(axis.dot(new THREE.Vector3().crossVectors(p, tg)), p.dot(tg)); if (best === null || Math.abs(ang) < Math.abs(best)) best = ang; }
+  spinFix.setFromAxisAngle(axis, best);
+}
+const lookM = new THREE.Matrix4(), lookQ = new THREE.Quaternion(), toBall = new THREE.Vector3(), closeP = new THREE.Vector3();
+
 window.__paintTick = (dt) => {
   const [a, b] = T.range();
-  if (UI.playing) { t += dt * P.loopRate; if (t > b) t = a + (t - b); }
+  phaseSpin();
+  if (UI.playing) { t += dt * P.loopRate * slowAt(t).f; if (t > b) t = a + (t - b); }
   t = Math.min(b, Math.max(a, t));
   T.setFrame(t);
   const sc = T.shotCam;
   cam.position.copy(sc.position); cam.quaternion.copy(sc.quaternion);
   if (cam.fov !== sc.fov) { cam.fov = sc.fov; cam.updateProjectionMatrix(); }
-  ball.position.copy(T.ball.position); ball.quaternion.copy(T.ball.quaternion);
+  ball.position.copy(T.ball.position); ball.quaternion.copy(T.ball.quaternion).premultiply(spinFix);
+  const sw = slowAt(t).w;
+  if (sw > 0) { // in close on the ball, looking straight at it
+    toBall.copy(ball.position).sub(sc.position).normalize(); closeP.copy(ball.position).addScaledVector(toBall, -P.slowmo.dist);
+    cam.position.lerp(closeP, sw);
+    lookQ.setFromRotationMatrix(lookM.lookAt(cam.position, ball.position, cam.up)); cam.quaternion.slerp(lookQ, sw);
+  }
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
   racketGroup.visible = show;
   if (show) { if (Math.abs(rk.L - racketL) > 1e-4) buildRacket(rk.L); racketGroup.position.copy(rk.group.position); racketGroup.quaternion.copy(rk.group.quaternion); }

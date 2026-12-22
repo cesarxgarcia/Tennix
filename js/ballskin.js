@@ -28,5 +28,7 @@ export function paintSkin(cv, hex, ink = '#16181d') {
   g.fillStyle = ink; g.font = '800 92px Geist, Inter, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const lx = best.far.px / 128 * W, ly = best.far.py / 64 * H;
   for (const x of [lx, (lx + W / 2) % W]) g.fillText('CG', x, ly);
+  // where the two logos sit on the ball (unit directions in the ball's own frame, as three.js maps a sphere)
+  cv.cgDirs = [lx, (lx + W / 2) % W].map((x) => { const ph = x / W * Math.PI * 2, th = ly / H * Math.PI; return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; });
   return cv;
 }
