@@ -66,6 +66,10 @@ scrub.type = 'range'; scrub.min = 0; scrub.max = 1000; scrub.step = 1;
 el('span', 'pdim', bar, 'Loop 1× · Space play · ⌘-click the wireframe link to tune the loop');
 const surfSeg = el('span', 'seg psurf', bar), surfBtns = [['grass', 'Grass'], ['clay', 'Clay'], ['fast', 'Fast'], ['cycle', 'Cycle']].map(([v, l]) => { const b = el('button', null, surfSeg, l); b.addEventListener('click', () => { P.view.surface = v; showSurface(); save(); if (UI.sel === 'court') showGroup(); }); return [v, b]; });
 const actBtn = el('button', 'pact', bar, 'Ball & players'); actBtn.addEventListener('click', () => { P.view.actors = !P.view.actors; showSurface(); save(); });
+// watch: the loop's own camera, or one that stays on a player as the loop plays (front three-quarter, his height)
+const watchSeg = el('span', 'seg psurf', bar), watchBtns = [['loop', 'Loop camera'], ['near', 'Near player'], ['far', 'Far player']].map(([v, l]) => { const b = el('button', null, watchSeg, l); b.addEventListener('click', () => { UI.watch = v; keepUI(); showWatch(); }); return [v, b]; });
+function showWatch() { for (const [v, b] of watchBtns) b.classList.toggle('on', (UI.watch || 'loop') === v); }
+showWatch();
 const homeBtn = el('button', 'pact', bar, 'Home'); homeBtn.title = 'Hold the last frame and lay the bio on the court';
 homeBtn.addEventListener('click', () => { P.home.on = !P.home.on; homeBtn.classList.toggle('on', P.home.on); save(); if (UI.sel === 'home') showGroup(); });
 const back = el('a', 'plink', bar, 'Wireframe'); back.href = './';
@@ -810,6 +814,15 @@ function closeW(t) {
   const { tc } = slowWin(); if (t <= tc) return slowAt(t).w;
   const u = Math.min(1, (t - tc) / Math.max(1e-3, m.out ?? 0.6)); return 1 - u * u * (3 - 2 * u);
 }
+const watchAim = new THREE.Vector3(); let watchWho = null;
+function watchCam(who, off) { // the camera a few metres off the player's front, following his hips (eased, so it doesn't shake with them)
+  if (!who || !who.ready || !who.B.pelvis) return;
+  const hip = who.B.pelvis.getWorldPosition(new THREE.Vector3()); hip.y = Math.max(0.6, hip.y) + 0.15;
+  if (watchWho !== who || watchAim.distanceTo(hip) > 2) watchAim.copy(hip); else watchAim.lerp(hip, 0.25);
+  watchWho = who;
+  cam.position.set(watchAim.x + off[0], watchAim.y + off[1], watchAim.z + off[2]); cam.lookAt(watchAim);
+  if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); }
+}
 function camAt(t) { // the scene at loop time t, and the camera on it
   T.setFrame(t);
   const sc = T.shotCam;
@@ -840,6 +853,7 @@ window.__paintTick = (dt) => {
   if (show) { const so = T.sol, n0 = so && so.ok ? new THREE.Vector3(so.ux * so.vs, so.vy, so.uz * so.vs).normalize() : new THREE.Vector3(0, 0, -1); player.update(P.player, racketGroup, new THREE.Vector3(...T.S.ball.contact), n0, t, T.ballAt, R); }
   oppRacket.visible = P.opp.show && opp.ready;
   if (oppRacket.visible) { if (Math.abs(rk.L - oppL) > 1e-4) { oppL = rk.L; oppRacket.clear(); oppRacket.add(buildRacketModel(rk.L, RM2)); } opp.runPose(P.opp, P.player, oppRacket, t, oppPath, T.ballAt); }
+  if (UI.watch && UI.watch !== 'loop' && P.view.actors) watchCam(UI.watch === 'near' ? player : opp, UI.watch === 'near' ? [1.8, 0.35, -2.4] : [2.0, 0.4, 2.4]);
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
   const tx = P.home.on ? b + 100 : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: long after, the fast court down and the clay settled // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   placeSurface(tx); clayBounce(tx);
