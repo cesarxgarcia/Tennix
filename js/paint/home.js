@@ -54,8 +54,8 @@ export const HOME_DEFAULTS = {
   life: 24, // drops a screen takes before it goes dead; the damage builds drop by drop toward it (the first: a hairline)
   snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
   hold: 0.85, // how little the field gives (damping, 1 = none): 0.85 = one small overshoot, then still
-  letGo: 0.2, // s between the far side and the near side starting to sag
-  sag: 0.5, // s each point takes to lose the field: gravity eases in, like molasses, then it falls for real
+  letGo: 0.08, // s between the far side and the near side starting to sag
+  sag: 0.18, // s each point takes to lose the field: gravity eases in, like molasses, then it falls for real
 };
 
 // the projects, as on the cxg home: company, role, line (the emphasised part after |), two of its coded screens
@@ -426,7 +426,7 @@ export class Home {
         sl.release += h; let left = 0;
         for (const q of sl.hold) { const k = Math.min(1, Math.max(0, (sl.release - q.from) / Math.max(0.01, H.sag))), hold = 1 - k * k * (3 - 2 * k); if (hold <= 0) continue; left++;
           const wp = b.quaternion.vmult(q.lp), vp = b.velocity.vadd(b.angularVelocity.cross(wp));
-          b.applyForce(new CANNON.Vec3(-vp.x * 6 * m / N * hold, (G - vp.y * 6) * m / N * hold, -vp.z * 6 * m / N * hold), wp); }
+          b.applyForce(new CANNON.Vec3(-vp.x * 2 * m / N * hold, (G - vp.y * 2) * m / N * hold, -vp.z * 2 * m / N * hold), wp); } // a thin drag: it lets go and speeds up
         if (!left && sl.kind === 'disc') sl.release = -1;
         else if (!left) { sl.release = -1; // the field is gone: a last twist and drift as it drops, so it lands somewhere else every time
           b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), rnd(-1.2, 1.2), rnd(-0.6, 0.6)), b.angularVelocity);
