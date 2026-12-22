@@ -54,8 +54,8 @@ function fly(st, k, sNet, rec, t0 = 0) {
   return { yNet, tNet, land: st, t, fail: true };
 }
 
-function afterBounce(land, tLand, k, dur, rec) {
-  let st = [land[0], R, land[2] * BOUNCE.keep, -land[3] * BOUNCE.e];
+function afterBounce(land, tLand, k, dur, rec, keep = BOUNCE.keep) {
+  let st = [land[0], R, land[2] * keep, -land[3] * BOUNCE.e];
   let t = tLand;
   const tEnd = tLand + dur;
   while (t < tEnd) {
@@ -70,7 +70,7 @@ function afterBounce(land, tLand, k, dur, rec) {
         const f = (st[1] - R) / (st[1] - nx[1]);
         const l = st.map((x, j) => x + f * (nx[j] - x));
         t += f * DT; rec.push([t, ...l]);
-        st = [l[0], R, l[2] * BOUNCE.keep, -l[3] * BOUNCE.e];
+        st = [l[0], R, l[2] * keep, -l[3] * BOUNCE.e];
         landed = true; break;
       }
       st = nx; t += DT; rec.push([t, ...st]);
@@ -121,7 +121,7 @@ function solveApex(ball, g, k) {
   }
   const tLand = t, land = rec[N].slice(1);
   land[1] = R;
-  const tEnd = afterBounce(land, tLand, k, ball.after, rec);
+  const tEnd = afterBounce(land, tLand, k, ball.after, rec, ball.keep ?? BOUNCE.keep);
   const n = rec.length, T = new Float64Array(n), P = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const [t, x, y] = rec[i]; T[i] = t; P[i * 3] = g.cx + g.ux * x; P[i * 3 + 1] = y; P[i * 3 + 2] = g.cz + g.uz * x; }
   return {
@@ -178,7 +178,7 @@ export function solve(ball) {
 
   const rec = [[0, 0, y0, v[0], v[1]]];
   const f = fly([0, y0, v[0], v[1]], k, s, rec);
-  const tEnd = afterBounce(f.land, f.t, k, ball.after, rec);
+  const tEnd = afterBounce(f.land, f.t, k, ball.after, rec, ball.keep ?? BOUNCE.keep);
 
   const n = rec.length, T = new Float64Array(n), P = new Float32Array(n * 3);
   let apex = 0;
