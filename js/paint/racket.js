@@ -13,7 +13,7 @@ export const SPEC = {
   gripPerim: 0.108,    // grip size 4 1/4 in (#2), the octagon's perimeter
 };
 
-// string-bed outline: a slightly squared oval, a touch wider toward the tip (as Speed heads are)
+// (unused now: the bed is the traced ellipse) string-bed outline: a slightly squared oval, a touch wider toward the tip (as Speed heads are)
 function bedShape(a, b) {
   const m = 2.15, e = 0.05;
   return (t) => { const c = Math.cos(t), s = Math.sin(t);
@@ -64,76 +64,102 @@ function overgripTex() {
 
 export function makeMaterials() {
   return {
-    frame: new THREE.MeshPhysicalMaterial({ color: '#0b0c0e', roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    frame: new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, color: '#0b0c0e', roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
     grommet: new THREE.MeshStandardMaterial({ color: '#121315', roughness: 0.6 }),
-    grip: new THREE.MeshStandardMaterial({ color: '#f4f4f2', roughness: 0.85, map: overgripTex() }),
-    tape: new THREE.MeshStandardMaterial({ color: '#0d0e10', roughness: 0.45 }),
+    grip: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: '#f4f4f2', roughness: 0.85, map: overgripTex() }),
+    tape: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: '#0d0e10', roughness: 0.45 }),
     strings: new THREE.MeshStandardMaterial({ color: '#e8eaec', roughness: 0.45 }),
   };
 }
 
+// Measured off Head's own front photo of the Speed MP Legend 2025 (scale set by its 686 mm length;
+// the traced string bed comes out at 101 in², the spec's 100 in²). Distances in metres from the tip (d),
+// and out from the centre line (y), for one side; the other side is its mirror.
+const TRACE = {
+  bedA: 0.1225, bedB: 0.1695, bedC: 0.1815,   // string bed: a true ellipse, half width, half length, centre from the tip
+  side: 0.009, tip: 0.012,                    // frame width face-on: 9 mm down the sides, 12 mm at the tip (bumper)
+  leave: 0.312,                               // where the arms leave the head
+  arm: [[0.336, 0.0665, 0.0105], [0.356, 0.053, 0.010], [0.367, 0.0469, 0.0102], [0.400, 0.0302, 0.0108],
+        [0.433, 0.0166, 0.0115], [0.460, 0.0098, 0.012], [0.472, 0.0071, 0.0142]], // [d, centre y, width]
+  bridgeW: 0.009, bridgeEnd: 0.066,         // bridge: the bed ellipse's own bottom, 9 mm thick, run into the arms
+  grip: 0.495,                                // grip starts this far from the tip
+};
+
 export function buildRacketModel(hc, M) {
-  const G = new THREE.Group(), S = SPEC;
-  // string bed sized so its area is the 100 in² head (width/length 0.79, as real 100s)
-  const base = bedShape(1, 0.79), k = Math.sqrt(S.headArea / area(base)), bed = bedShape(k, 0.79 * k);
-  const N = 240, inner = [], mid = [];
-  for (let i = 0; i < N; i++) {
-    const t = i / N * Math.PI * 2, p = bed(t), q = bed(t + 1e-3), tan = q.clone().sub(p).normalize();
-    const out = new THREE.Vector2(tan.y, -tan.x); // outward (curve runs counter-clockwise)
-    inner.push(p); mid.push({ p: new THREE.Vector3(hc + p.x + out.x * S.side / 2, p.y + out.y * S.side / 2, 0), n: new THREE.Vector3(out.x, out.y, 0), t });
+  const G = new THREE.Group(), S = SPEC, T = TRACE;
+  const k = Math.sqrt(S.headArea / (Math.PI * T.bedA * T.bedB)); // trim the traced bed to exactly 100 in²
+  const A = T.bedA * k, B = T.bedB * k, tipX = hc + T.bedC * k, butt = tipX - S.length, gripTop = tipX - T.grip;
+  const X = (d) => tipX - d; // distance from the tip -> x
+  // one side of the frame tube, tip to butt: around the head (offset from the bed ellipse by half the frame),
+  // then down the traced arm into the shaft
+  const half = []; // {x, y, w, g}
+  for (let i = 0; i <= 120; i++) {
+    const th = i / 120 * Math.PI * 0.9, ex = -B * Math.cos(th), ey = A * Math.sin(th); // ex along the length (toward the tip negative)
+    const nx = -ex / (B * B), ny = ey / (A * A), nl = Math.hypot(nx, ny); // outward normal (in d, y)
+    const w = T.side + (T.tip - T.side) * Math.cos(Math.min(th, Math.PI / 2)) ** 8;
+    const d = T.bedC * k + ex - nx / nl * w / 2 * 1, y = ey + ny / nl * w / 2;
+    if (d > T.leave) break;
+    half.push({ d, y, w, g: 0.0016 });
   }
-  // head: the hoop with its grommet channel
-  G.add(new THREE.Mesh(sweep(mid, () => beamProfile(S.side, S.beam, 0.0018), true), M.frame));
-  // grommet strip in the channel, round the head (the bumper across the tip is part of it)
-  const strip = mid.map((q) => ({ p: q.p.clone().addScaledVector(q.n, S.side / 2 - 0.0012), n: q.n }));
-  G.add(new THREE.Mesh(sweep(strip, () => beamProfile(0.0026, S.beam * 0.34, 0, 16), true), M.grommet));
-  // where things sit along the handle
-  const tipX = hc + k + S.side, butt = tipX - S.length, capL = 0.012, gripTop = butt + 0.185, junction = hc - k - S.side - 0.095;
-  // throat and shaft: as real graphite frames are laid up, one tube. Each side leaves the hoop low,
-  // curves in as a throat arm, and the two sides run down the handle pressed together as the shaft.
-  const across = S.gripPerim / 8 * (1 + Math.SQRT2); // octagon across the flats for that perimeter
-  const half = 0.0105; // each side's width in the shaft (21 mm shaft); mine, no source gives it
-  for (const sgn of [1, -1]) {
-    const t0 = Math.PI - sgn * 0.62, i0 = Math.round(((t0 + 6.2832) % 6.2832) / 6.2832 * N) % N;
-    const pts = [], W = [], Gr = [];
-    for (let s2 = 10; s2 >= 0; s2--) { const q = mid[(i0 + sgn * s2 + N * 2) % N]; pts.push(q.p.clone()); W.push(S.side * (1 - 0.06 * s2 / 10)); Gr.push(0.0018); } // buried in the hoop, slightly inside it so no edge shows // ride the hoop in, buried
-    const P0 = pts.at(-1), dir = P0.clone().sub(pts.at(-2)).normalize();
-    const P3 = new THREE.Vector3(junction, sgn * (half / 2 - 0.0002), 0), P1 = P0.clone().addScaledVector(dir, 0.055), P2 = P3.clone().add(new THREE.Vector3(0.06, 0, 0));
-    const curve = new THREE.CubicBezierCurve3(P0, P1, P2, P3);
-    for (let i = 1; i <= 36; i++) { pts.push(curve.getPoint(i / 36)); W.push(THREE.MathUtils.lerp(S.side, half, (i / 36) ** 1.5)); Gr.push(0.0018 * Math.max(0, 1 - i / 8)); }
-    for (let i = 1; i <= 12; i++) { pts.push(new THREE.Vector3(junction - (junction - butt - 0.004) * i / 12, P3.y, 0)); W.push(half); Gr.push(0); }
-    let prev = null; const path = pts.map((p, i) => { const tn = (pts[i + 1] || p).clone().sub(pts[i - 1] || p).normalize(); let n = sideNormal(tn);
-      if (prev ? n.dot(prev) < 0 : n.y * sgn < 0) n.negate(); prev = n; return { p, n }; });
-    G.add(new THREE.Mesh(sweep(path, (i) => beamProfile(W[i], S.beam * (i < 11 ? 1 - 0.04 * (10 - i) / 10 : 1), Gr[i]), false), M.frame));
+  for (const [d, y, w] of T.arm) half.push({ d, y, w, g: 0.0016 * Math.max(0, 1 - (d - T.leave) / 0.03) });
+  for (let i = 1; i <= 6; i++) half.push({ d: 0.472 + (S.length - 0.004 - 0.472) * i / 6, y: 0.0071, w: 0.0142, g: 0 });
+  // both sides as one tube: butt, up one side, round the tip, down the other
+  const pts = [...half.slice().reverse().map((q) => ({ ...q, y: -q.y })), ...half.slice(1)];
+  const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(X(q.d), q.y, 0)), false, 'centripetal');
+  const n = 600, path = [], Wd = [], Gd = [];
+  // widths follow the nearest traced point by arc length
+  const lens = [0]; for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i].d - pts[i - 1].d, pts[i].y - pts[i - 1].y));
+  const at = (u, key) => { const L = u * lens.at(-1); let i = 1; while (i < lens.length - 1 && lens[i] < L) i++; const f = (L - lens[i - 1]) / (lens[i] - lens[i - 1] || 1); return pts[i - 1][key] + (pts[i][key] - pts[i - 1][key]) * f; };
+  let prev = null;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, p = curve.getPointAt(u), tn = curve.getTangentAt(u);
+    let nn = sideNormal(tn); if (prev ? nn.dot(prev) < 0 : nn.y > 0) nn.negate(); prev = nn; // first point is on the -y side: outward is -y
+    path.push({ p, n: nn }); Wd.push(at(u, 'w')); Gd.push(at(u, 'g'));
+  }
+  G.add(new THREE.Mesh(sweep(path, (i) => beamProfile(Wd[i], S.beam, Gd[i]), false), M.frame));
+  // grommet strip in the channel round the head
+  const strip = []; path.forEach((q, i) => { if (Gd[i] > 0.0012) strip.push({ p: q.p.clone().addScaledVector(q.n, Wd[i] / 2 - 0.0011), n: q.n }); });
+  G.add(new THREE.Mesh(sweep(strip, () => beamProfile(0.0024, S.beam * 0.34, 0, 16), false), M.grommet));
+  // bridge: the bottom of the bed ellipse itself, 9 mm thick (as traced), running on into the arms
+  {
+    const bp = [], bw = [], E = T.bridgeEnd * k;
+    for (let i = 0; i <= 60; i++) {
+      const y = -E + 2 * E * i / 60, d = T.bedC * k + B * Math.sqrt(Math.max(0, 1 - (y / A) ** 2)) + 0.0045; // centred 4.5 mm below the bed edge, as traced
+      const dd = -(B / A) * (y / A) / Math.sqrt(Math.max(1e-4, 1 - (y / A) ** 2)); // slope of d along y
+      const nn = new THREE.Vector3(-1, -dd, 0).normalize(); // in plane, toward the handle (-x)... perpendicular to the curve
+      const tn = new THREE.Vector3(-dd, 1, 0).normalize(); nn.copy(sideNormal(tn)); if (nn.x > 0) nn.negate();
+      bp.push({ p: new THREE.Vector3(X(d), y, 0), n: nn });
+      bw.push(T.bridgeW + 0.003 * Math.max(0, (Math.abs(y) - 0.045 * k) / (E - 0.045 * k)));
+    }
+    const tap = (i) => 1 - 0.45 * Math.max(0, 1 - Math.min(i, 60 - i) / 8) ** 2; // ends taper into the arms
+    G.add(new THREE.Mesh(sweep(bp, (i) => beamProfile(bw[i] * tap(i), S.beam * 0.94 * tap(i)), false), M.frame));
   }
   // handle: octagon, soft corners; overgrip wound over it, finishing tape at the top, butt cap at the end
-  const oct = (r, soft = 0.0016) => { // octagon with r to the flats, corners softened
+  const across = S.gripPerim / 8 * (1 + Math.SQRT2), r = across / 2;
+  const oct = (r, soft = 0.0016) => {
     const V = []; for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2, R = r / Math.cos(Math.PI / 8); V.push(new THREE.Vector2(Math.cos(a) * R, Math.sin(a) * R)); }
-    const pts = []; V.forEach((v, i) => { for (const w of [V[(i + 7) % 8], V[(i + 1) % 8]]) { const p = v.clone().add(w.clone().sub(v).normalize().multiplyScalar(soft)); pts.push([p.x, p.y]); } });
-    return pts; };
-  const line = (x0, x1, n = 2) => { const a = []; for (let i = 0; i <= n; i++) a.push({ p: new THREE.Vector3(x0 + (x1 - x0) * i / n, 0, 0), n: new THREE.Vector3(0, -1, 0) }); return a; };
-  const r = across / 2;
-  G.add(new THREE.Mesh(sweep(line(butt + capL, gripTop - 0.018, 8), () => oct(r + 0.0007), false), M.grip));
-  G.add(new THREE.Mesh(sweep(line(gripTop - 0.022, gripTop + 0.012, 6), (i) => oct(THREE.MathUtils.lerp(r + 0.0011, across * 0.47, Math.max(0, (i - 3) / 3))), false), M.tape));
-  const cap = sweep(line(butt, butt + capL), (i) => oct(r + (i ? 0.0014 : 0.0026)), false);
-  G.add(new THREE.Mesh(cap, M.frame));
-  const end = new THREE.Mesh(new THREE.CircleGeometry(r + 0.002, 8), M.frame); end.position.set(butt, 0, 0); end.rotation.y = -Math.PI / 2; end.rotation.x = Math.PI / 8; G.add(end);
-  // strings: 16 mains, 19 crosses, woven (each bends over and under the other at every crossing)
-  const span = (fn) => { const xs = []; for (let i = 0; i < N; i++) { const a = inner[i], b = inner[(i + 1) % N], v = fn(a, b); if (v !== null) xs.push(v); } return xs.sort((p, q) => p - q); };
-  const cut = (y) => span((a, b) => ((a.y - y) * (b.y - y) <= 0 && a.y !== b.y) ? a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y) : null);
-  const cutX = (x) => span((a, b) => ((a.x - x) * (b.x - x) <= 0 && a.x !== b.x) ? a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) : null);
-  const W2 = 0.79 * k, mainsY = [], crossX = [];
-  for (let i = 0; i < S.mains; i++) mainsY.push((i / (S.mains - 1) - 0.5) * 2 * (W2 - 0.019));       // ~14.6 mm apart
-  for (let j = 0; j < S.crosses; j++) crossX.push(-k + 0.021 + j / (S.crosses - 1) * (2 * k - 0.040)); // ~16 mm apart
-  const bend = S.gauge * 0.5, rad = S.gauge / 2, into = 0.004, group = [];
-  mainsY.forEach((y, i) => { const [x0, x1] = [cut(y)[0], cut(y).at(-1)], pts = [new THREE.Vector3(hc + x0 - into, y, 0)];
-    crossX.forEach((x, j) => { if (x > x0 && x < x1) pts.push(new THREE.Vector3(hc + x, y, bend * ((i + j) % 2 ? 1 : -1))); });
-    pts.push(new THREE.Vector3(hc + x1 + into, y, 0)); group.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 4, rad, 6, false)); });
-  crossX.forEach((x, j) => { const ys = cutX(x), y0 = ys[0], y1 = ys.at(-1), pts = [new THREE.Vector3(hc + x, y0 - into, 0)];
-    mainsY.forEach((y, i) => { if (y > y0 && y < y1) pts.push(new THREE.Vector3(hc + x, y, -bend * ((i + j) % 2 ? 1 : -1))); });
-    pts.push(new THREE.Vector3(hc + x, y1 + into, 0)); group.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 4, rad, 6, false)); });
-  for (const g of group) G.add(new THREE.Mesh(g, M.strings));
+    const out = []; V.forEach((v, i) => { for (const w of [V[(i + 7) % 8], V[(i + 1) % 8]]) { const q = v.clone().add(w.clone().sub(v).normalize().multiplyScalar(soft)); out.push([q.x, q.y]); } });
+    return out; };
+  const line = (x0, x1, m = 2) => { const a = []; for (let i = 0; i <= m; i++) a.push({ p: new THREE.Vector3(x0 + (x1 - x0) * i / m, 0, 0), n: new THREE.Vector3(0, -1, 0) }); return a; };
+  const capL = 0.012;
+  G.add(new THREE.Mesh(sweep(line(butt + capL, gripTop - 0.016, 8), () => oct(r + 0.0007), false), M.grip));
+  G.add(new THREE.Mesh(sweep(line(gripTop - 0.02, gripTop + 0.008, 6), (i) => oct(THREE.MathUtils.lerp(r + 0.0011, 0.0148, Math.max(0, (i - 3) / 3))), false), M.tape));
+  G.add(new THREE.Mesh(sweep(line(butt, butt + capL), (i) => oct(r + (i ? 0.0014 : 0.0026)), false), M.frame));
+  // strings: 16 mains, 19 crosses across the elliptical bed, woven over and under at every crossing
+  const mainsY = [], crossX = [];
+  for (let i = 0; i < S.mains; i++) mainsY.push((i / (S.mains - 1) - 0.5) * 2 * (A - 0.013));
+  for (let j = 0; j < S.crosses; j++) crossX.push(-B + 0.017 + j / (S.crosses - 1) * (2 * B - 0.038)); // from tip side to throat side
+  const hc0 = tipX - T.bedC * k, bend = S.gauge * 0.5, rad = S.gauge / 2, into = 0.004, tubes = [];
+  mainsY.forEach((y, i) => { const h = B * Math.sqrt(1 - (y / A) ** 2), pts = [new THREE.Vector3(hc0 - h - into, y, 0)];
+    crossX.forEach((x, j) => { if (Math.abs(x) < h) pts.push(new THREE.Vector3(hc0 - x, y, bend * ((i + j) % 2 ? 1 : -1))); });
+    pts.push(new THREE.Vector3(hc0 + h + into, y, 0)); pts.sort((a, b) => a.x - b.x);
+    tubes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 4, rad, 6, false)); });
+  crossX.forEach((x, j) => { const h = A * Math.sqrt(1 - (x / B) ** 2), pts = [new THREE.Vector3(hc0 - x, -h - into, 0)];
+    mainsY.forEach((y, i) => { if (Math.abs(y) < h) pts.push(new THREE.Vector3(hc0 - x, y, -bend * ((i + j) % 2 ? 1 : -1))); });
+    pts.push(new THREE.Vector3(hc0 - x, h + into, 0));
+    tubes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 4, rad, 6, false)); });
+  for (const g of tubes) G.add(new THREE.Mesh(g, M.strings));
   G.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  G.userData = { tipX, butt, bedLength: 2 * k, bedWidth: 2 * W2 };
+  G.userData = { tipX, butt, bedLength: 2 * B, bedWidth: 2 * A };
   return G;
 }
