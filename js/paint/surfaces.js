@@ -102,6 +102,15 @@ export function paintClay(cv, hcv, M, C, o, lines) {
 // Wimbledon: rye grass cut to 8 mm and mown in bands; across the middle of each baseline, where the
 // players live, it's worn thin and pale and, at the heart, down to the dry earth; lines painted on
 // the grass, broken where it's worn. o: { base, light, soil, lines, stripes, stripeW, wear }
+// The lawn's own unevenness, shared by the paint and the blades: mowing bands with wavy edges (the mower
+// never runs dead straight), clumps a hand across, and patches a metre or two across that grow thicker,
+// taller, yellower or bluer than their neighbours.
+const LN = { band: vnoise(4501), clump: vnoise(4502), patch: vnoise(4503), hue: vnoise(4504) };
+const bandWob = (x, z) => 0.16 * (fbm(LN.band, x * 0.45, z * 0.2, 3) - 0.5) * 2;
+export function lawnAt(x, z, o) {
+  const zz = z + bandWob(x, z);
+  return { band: Math.floor((zz + 0.3) / o.stripeW) & 1, clump: fbm(LN.clump, x * 6.5, z * 6.5, 3), patch: fbm(LN.patch, x * 0.7, z * 0.7, 4), hue: fbm(LN.hue, x * 0.35 + 3, z * 0.35, 3) };
+}
 export function paintGrass(cv, hcv, M, C, o, lines) {
   const g = cv.getContext('2d'), hg = hcv.getContext('2d'), W = cv.width, H = cv.height, L = C.half;
   const [gr0, gg0, gb0] = rgbOf(o.base), [sr, sg, sb] = rgbOf(o.soil), [yr, yg, yb] = rgbOf(o.light), n = vnoise(401), n2 = vnoise(402);
@@ -110,13 +119,15 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
     return o.wear * Math.max(0, Math.exp(-((x / 3.4) ** 2) - (((zz - 0.4) / 1.8) ** 2)) + 0.18 * Math.exp(-((x / 1.4) ** 2) - (((Math.abs(z) - C.svc) / 0.7) ** 2)) + warp * 0.45); }; // centred just behind the baseline, where they stand
   const worn = field(M, (x, z) => sstep(0.3, 0.7, wornAt(x, z) + (fbm(n2, x * 2, z * 2, 3) - 0.5) * 0.25), 512, 1024), bare = field(M, (x, z) => sstep(0.62, 0.78, wornAt(x, z) + (fbm(n2, x * 3, z * 3, 3) - 0.5) * 0.35), 512, 1024);
   const tuft = field(M, (x, z) => fbm(n, x * 7, z * 7, 3), 1024, 2048), soilT = field(M, (x, z) => 0.8 + 0.3 * fbm(n2, x * 1.5 + 7, z * 1.5, 4) + 0.12 * fbm(n, x * 9, z * 9, 2), 1024, 2048); // tufts left standing; earth paler where dry, darker where packed
+  const wob = field(M, bandWob, 512, 1024), lawn = field(M, (x, z) => { const l = lawnAt(x, z, o); return (l.clump - 0.5) * 0.16 + (l.patch - 0.5) * 0.14; }, 1024, 2048), hueF = field(M, (x, z) => lawnAt(x, z, o).hue, 256, 512);
   const tone = field(M, (x, z) => 1 + 0.06 * (fbm(n2, x / 3, z / 3, 4) - 0.5) * 2 - 0.1 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.9));
   const img = g.createImageData(W, H), himg = hg.createImageData(W, H);
-  for (let j = 0; j < H; j++) { const z = (j + 0.5) / H * 2 * M.RL - M.RL, band = Math.floor((z + 0.3) / o.stripeW) & 1, st = 1 + (band ? 0.045 : -0.045) * o.stripes;
+  for (let j = 0; j < H; j++) { const z = (j + 0.5) / H * 2 * M.RL - M.RL;
     for (let i = 0; i < W; i++) { const x = (i + 0.5) / W * 2 * M.RW - M.RW, q = (j * W + i) * 4;
+      const band = Math.floor((z + wob(x, z) + 0.3) / o.stripeW) & 1, st = 1 + (band ? 0.045 : -0.045) * o.stripes + lawn(x, z), hu = (hueF(x, z) - 0.5) * 2; // band, clumps and patches
       const w = worn(x, z), b = bare(x, z), h1 = hash(i, j, 5), h2 = hash(i, j, 6);
       const blade = 0.93 + h1 * 0.14, yel = h2 < 0.05 ? 1 : 0; // each pixel a few blades: some lighter, the odd yellow one
-      let cr = gr0 * blade * st, cg = gg0 * blade * st, cb = gb0 * blade * st;
+      let cr = gr0 * blade * st * (1 + 0.1 * hu), cg = gg0 * blade * st, cb = gb0 * blade * st * (1 - 0.12 * hu); // some patches yellower, some bluer
       if (yel) { cr = cr * 0.6 + yr * 0.4; cg = cg * 0.6 + yg * 0.4; cb = cb * 0.6 + yb * 0.4; }
       const ww = w * (1 - 0.5 * st + 0.5); // worn grass: thin, pale, dry; the stripes fade out
       cr += (yr * blade - cr) * ww * 0.6; cg += (yg * blade - cg) * ww * 0.6; cb += (yb * blade - cb) * ww * 0.6;

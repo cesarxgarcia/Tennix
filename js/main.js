@@ -1082,11 +1082,22 @@ function endFocusOf(out) {
   const d = f.y < -0.05 ? e.p[1] / -f.y : 20; // where its view meets the ground
   return out.set(e.p[0] + f.x * d, e.p[1] + f.y * d, e.p[2] + f.z * d);
 }
+// The ball turns back on itself at contact, so aiming straight at it whips the camera round in one frame.
+// Near contact the camera aims at the ball's average over a short window instead: the turn starts a
+// touch before contact and builds up, with no kink. Away from contact the window shrinks to nothing.
+const smTmp = new V3();
+function ballAimSmooth(t, out) {
+  const w = 0.25 * Math.exp(-((t / 0.4) ** 2));
+  if (w < 0.002) return ballAt(t, out);
+  out.set(0, 0, 0); let ws = 0;
+  for (let k = -20; k <= 20; k++) { const q = 1 - Math.abs(k) / 21; ballAt(t + w * k / 20, smTmp); out.addScaledVector(smTmp, q); ws += q; }
+  return out.multiplyScalar(1 / ws);
+}
 function aimCore(t, o) {
   const w = trackWeight(t);
   if (S.camera.track === 'off' || S.camera.track === false || !keys.length) return;
   if (S.camera.track === 'landing') ballAim.set(S.ball.bounce[0], R, S.ball.bounce[1]);
-  else ballAt(t, ballAim);
+  else ballAimSmooth(t, ballAim);
   if (w < 1) ballAim.lerp(endFocusOf(endFocus), 1 - w);
   const dx = ballAim.x - o.pos.x, dy = ballAim.y - o.pos.y, dz = ballAim.z - o.pos.z, d = Math.hypot(dx, dy, dz);
   if (d < 0.3) return;

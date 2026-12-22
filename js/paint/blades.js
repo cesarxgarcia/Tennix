@@ -3,6 +3,7 @@
 // Blades go where the camera sees them during the grass part of the loop: dense close to it, sparse far off
 // (and wider there, so they still cover); the painted court carries the colour between them.
 import * as THREE from 'three';
+import { lawnAt } from './surfaces.js';
 
 const VS = [[-1, 0], [1, 0], [-1, 0.45], [1, 0.45], [-1, 0.8], [1, 0.8], [0, 1]]; // one blade: two sides up its length, to a tip
 const IX = [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6];
@@ -61,10 +62,12 @@ export function makeBlades(scene) {
       for (let q = 0; q < m && n < N; q++) {
         const x = -M.RW + (i + r()) * cell, z = (j + r()) * cell, w = worn(x, z), b = bare(x, z);
         if (r() < b * 0.88) continue; // bare earth, the odd tuft left
-        const band = Math.floor((z + 0.3) / o.stripeW) & 1, yaw = (w > 0.5 ? r() * 6.283 : (band ? 0 : Math.PI)) + (r() - 0.5) * 1.1; // mown one way, then back
-        ip[n * 4] = x; ip[n * 4 + 1] = z; ip[n * 4 + 2] = yaw; ip[n * 4 + 3] = o.bladeH / 1000 * (0.65 + 0.7 * r()) * (1 - 0.55 * w);
-        iq[n * 4] = o.bladeW / 1000 * (0.7 + 0.6 * r()) * wide / 2; iq[n * 4 + 1] = o.lean * (0.6 + 0.8 * r()) * (1 - 0.4 * w); iq[n * 4 + 2] = 0; iq[n * 4 + 3] = yaw + Math.PI / 2 + (r() - 0.5) * 1.2;
-        const pi = ((Math.min(M.Hpx - 1, Math.max(0, M.Z(z) | 0))) * M.Wpx + Math.min(M.Wpx - 1, Math.max(0, M.X(x) | 0))) * 4, s = 0.82 + 0.36 * r(), y = r() < 0.04 ? 1 : 0;
+        const L = lawnAt(x, z, o);
+        if (r() < (1 - L.clump) * 0.45) continue; // thick in the clumps, thinner between them
+        const swirl = (L.patch - 0.5) * 2.4, yaw = (w > 0.5 ? r() * 6.283 : (L.band ? 0 : Math.PI) + swirl) + (r() - 0.5) * 1.3; // mown one way, then back; each patch lies its own way
+        ip[n * 4] = x; ip[n * 4 + 1] = z; ip[n * 4 + 2] = yaw; ip[n * 4 + 3] = o.bladeH / 1000 * (0.55 + 0.9 * r()) * (0.6 + 0.8 * L.clump) * (0.8 + 0.4 * L.patch) * (1 - 0.55 * w);
+        iq[n * 4] = o.bladeW / 1000 * (0.6 + 0.8 * r()) * wide / 2; iq[n * 4 + 1] = o.lean * (0.4 + 1.2 * r()) * (0.6 + 0.8 * L.patch) * (1 - 0.4 * w); iq[n * 4 + 2] = 0; iq[n * 4 + 3] = yaw + Math.PI / 2 + (r() - 0.5) * 1.2;
+        const pi = ((Math.min(M.Hpx - 1, Math.max(0, M.Z(z) | 0))) * M.Wpx + Math.min(M.Wpx - 1, Math.max(0, M.X(x) | 0))) * 4, s = (0.75 + 0.5 * r()) * (0.88 + 0.24 * L.clump), y = r() < 0.05 ? 1 : 0;
         for (let c = 0; c < 3; c++) ic[n * 3 + c] = Math.min(255, img[pi + c] * s * (y ? [1.25, 1.12, 0.8][c] : 1));
         n++;
       }

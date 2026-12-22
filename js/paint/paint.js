@@ -22,12 +22,12 @@ const rad = (d) => d * Math.PI / 180;
 
 // ---------- looks (paint.json) ----------
 const DEFAULTS = {
-  slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.002, hold: 0.35, dist: 0.45 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
+  slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.002, hold: 0.35, dist: 0.45, out: 0.6 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay just before the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
   cycle: { toClay: 0, clayLen: 0.35, toFast: 0.25, fastLen: 0.4 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
   clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 1 }, // Roland Garros: crushed brick
-  grass: { base: '#3f7330', light: '#9a9a62', soil: '#806b52', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 2.5, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
+  grass: { base: '#3f7330', light: '#9a9a62', soil: '#806b52', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
@@ -622,6 +622,7 @@ function showGroup() {
     num(m, 'slow', 'Speed at its slowest', '\u00d7', { min: 0.002, max: 0.5, step: 0.002, digits: 3 });
     num(m, 'hold', 'Held at its slowest', 's', { min: 0, max: 3, step: 0.05 });
     num(m, 'dist', 'Camera to the ball', 'm', { min: 0.15, max: 3, step: 0.01 });
+    num(m, 'out', 'Easing back out, after the centre', 's', { min: 0.15, max: 1.5, step: 0.05 });
     p.readout(s, 'Slow-mo on screen', () => slowLen().toFixed(2) + ' s');
     const c = P.cycle;
     p.note(s, 'Surfaces (Cycle in the bar): grass dissolves to clay just before the close-up, clay to fast after the bounce.');
@@ -693,13 +694,21 @@ function phaseSpin() {
 }
 const lookM = new THREE.Matrix4(), lookQ = new THREE.Quaternion(), toBall = new THREE.Vector3(), closeP = new THREE.Vector3();
 
+// How far in close on the ball the camera is. In: with the slow-mo. Out: over a longer stretch (P.slowmo.out,
+// loop seconds from the slow-mo's centre), so the ball outruns the camera and the gap opens without the
+// camera ever backing up.
+function closeW(t) {
+  const m = P.slowmo; if (!m.on) return 0;
+  const { tc } = slowWin(); if (t <= tc) return slowAt(t).w;
+  const u = Math.min(1, (t - tc) / Math.max(1e-3, m.out ?? 0.6)); return 1 - u * u * (3 - 2 * u);
+}
 function camAt(t) { // the scene at loop time t, and the camera on it
   T.setFrame(t);
   const sc = T.shotCam;
   cam.position.copy(sc.position); cam.quaternion.copy(sc.quaternion);
   if (cam.fov !== sc.fov) { cam.fov = sc.fov; cam.updateProjectionMatrix(); }
   ball.position.copy(T.ball.position); ball.quaternion.copy(T.ball.quaternion).premultiply(spinFix);
-  const sw = slowAt(t).w;
+  const sw = closeW(t);
   if (sw > 0) { // in close on the ball, looking straight at it
     toBall.copy(ball.position).sub(sc.position).normalize(); closeP.copy(ball.position).addScaledVector(toBall, -P.slowmo.dist);
     cam.position.lerp(closeP, sw);
