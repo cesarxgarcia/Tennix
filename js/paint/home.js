@@ -1,49 +1,65 @@
-// Home: the loop ends on the bird's-eye and the court becomes the page. The court is the background; three boxes
-// hold the content (back court: the bio; left service box: Confirmo, to come; right service box: the medley, to come).
-// Nothing is pasted on top: type is cut into the court, screens and the photo are glass slabs that fall onto it.
+// Home: the court is the page, seen from the still bird's-eye. Three sections, each inside its own lines:
+// the back court holds the bio (the photo on glass, the name and bio cut into the court); the left service box
+// Confirmo, the right one Penfold (each: two of its coded screens on glass, its company and role, and its line from
+// the cxg home, cut into the court).
 //
-// The bio section:
-// 1. The photo, on a glass slab (GlassFace, the Penfold hero's settings), drops from above as the loop lands and
-//    falls with real dynamics (cannon-es), a little differently every time, kept inside the back court's lines.
-//    Its fall pushes air: the clay thrown at the bounce is blown off where it lands, within a short range.
-// 2. The words are cut into the court one letter at a time, like stamps hitting pavement: the name heavy (cracks,
-//    chips, a jolt), then the bio quick, like a typewriter. A V-cut lit by the sun.
-// 3. Hover on the section is an anti-gravity field: the photo lifts to its place in the layout, square and level;
-//    the cuts glow from inside. Out of it, the field lets go from the far side first (the points furthest from where
-//    the cursor left drop first), so the exit decides how it tips, falls and settles.
+// 1. The glass falls for real: each slab is sized from the court (metres), weighs what a slab of glass that size
+//    weighs (2,500 kg/m³), and falls under gravity alone (no air brake: at these weights air does nothing). Each load
+//    it starts somewhere else in its section, turned and tilted differently, so it lands differently. The section's
+//    lines are a fence: a corner that goes over is pushed back in.
+// 2. The words are cut into the court one letter at a time: the name heavy (cracks, a jolt), the project lines
+//    lighter, the rest quick, like a typewriter. Each letter throws up dust and grains of the court, which land and
+//    stay where they fall; the glass blows them about as it comes down.
+// 3. Hover on a section is an anti-gravity field over all of it: its glass lifts to its place, square and level, and
+//    its cuts glow. Out of it, the field keeps hold of the points nearest where the cursor left (a hinge) and lets go
+//    of the far ones first, each a little earlier or later, with a small twist: it falls differently every time.
 import * as THREE from 'three';
 import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { GlassFace } from './glassface.js';
 
 export const HOME_DEFAULTS = {
-  on: false, // Home: the loop plays once, lands on the bird's-eye, then the home happens there
+  on: false, // Home: the court as the page, from the still bird's-eye
   top: 0.45, bottom: 0.45, side: 0.45, // m: the bio's room in the back court (under the baseline, above the service line, in from the singles lines)
   size: 1, // the bio's size, 1 = fitted to that room
   photo: 1, // the photo's size, against the name
+  pad: 0.3, // m: the projects' room, in from a service box's lines
   name: 'Cesar Garcia',
   bold: 'Founding designer, twice.',
   body: 'I started as a developer, then moved through graphic design and advertising. Now I’ve come full circle, with a decade in product. I work closely with engineering, solving hard problems in elegant, simple ways that humans understand. I’ve shipped to millions across multiple markets.',
-  // the drop
-  dropH: 3.5, // m above the court the photo lets go from
-  spread: 0.6, // m it may start off its place
+  // the fall
+  dropH: 3.5, // m above the court the glass lets go from
   tumble: 35, // ° of random tilt at the start
-  bounce: 0.25, // glass on the court
-  blow: 1, // how hard its fall blows the clay away
+  bounce: 0.12, // glass on a hard court
+  grip: 0.45, // friction, glass on a hard court
+  blow: 1, // how hard the falling glass blows the loose clay and grains away
   // the cut
-  stampAt: 0.15, // s after landing the first letter hits
+  stampAt: 0.15, // s after the start the first letter hits
   nameStep: 0.13, // s between the name's letters
+  titleStep: 0.05, // s between the letters of a project's line
   bodyStep: 0.012, // s between the bio's letters
   jitter: 0.35, // how uneven the rhythm is
   depth: 1.6, // cm, the deepest point of the cut
   dark: 0.45, // how dark the bottom of the cut is
   cracks: 1, // cracks round the name's letters
-  dust: 1, // chips and dust thrown up at each hit
-  shake: 1, // the jolt at each of the name's hits
+  dust: 1, // dust and grains thrown up at each hit
+  shake: 1, // the jolt at each of the name's hits and each heavy landing
   // the hover
-  lift: 0.35, // m the photo floats at
-  letGo: 0.35, // s the field takes to let go, far side first
+  lift: 0.35, // m the glass floats at
+  letGo: 0.2, // s the field takes to let go, far side first
   glow: 1, // the cuts' inner glow while hovered
 };
+
+// the projects, as on the cxg home: company, role, line (the emphasised part after |), two of its coded screens
+const BOXES = [
+  { id: 'confirmo', side: -1, co: 'Confirmo', role: 'Principal Product Designer', title: '3x payment success.|$135M recovered.', w: 402, h: 874, shots: ['assets/home/confirmo-1.jpg', 'assets/home/confirmo-2.jpg'] },
+  { id: 'penfold', side: 1, co: 'Penfold', role: 'Founding Designer', title: 'Pensions took days.|Ours took minutes.', w: 375, h: 812, shots: ['assets/home/penfold-1.jpg', 'assets/home/penfold-2.jpg'] },
+];
+const RHO = 2500; // kg/m³, glass
+const G = 9.81;
+// the Penfold hero's glass (bezel 16, stone 42, roughness 0.3, milk 0.12, reflections 1.2, no wear, white)
+const ST = 0.42;
+const GLASS = { bezel: 16, depth: 16, edge: 4.5, tiltX: 0, tiltY: 0, follow: 0, drift: 0, roughness: 0.3, milk: 0.12, reflections: 1.2, wear: 0, tint: '#ffffff',
+  jag: ST, paneSize: 120 - 95 * ST, panes: 400 + 1000 * ST, edgeLight: 1, edgeWidth: 2.4 };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const S = 3; // px per cm of court in the cut's maps
@@ -96,32 +112,44 @@ const GLOW_FRAG = CUT_HEAD + `
     gl_FragColor = vec4(uGlowCol * uGlow * pow(d, 0.6), 1.0); // brightest at the bottom of the cut
   }`;
 
+// one section's cut: its own maps over its own room
+class Cut {
+  constructor(scene) {
+    this.u = { tD: { value: null }, tT: { value: null }, uTex: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() }, uT: { value: -1 }, uTmax: { value: 1 }, uDur: { value: 0.05 },
+      uDepth: { value: 0.016 }, uTexel: { value: 0.01 / S }, uDark: { value: 0.45 }, uFlash: { value: 0.6 }, uGlow: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlowCol: { value: new THREE.Color('#eaf6ff') } };
+    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    this.cut = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2 }));
+    this.glow = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: GLOW_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }));
+    this.cut.position.y = 0.0006; this.glow.position.y = 0.0007; this.cut.renderOrder = 1; this.glow.renderOrder = 2;
+    this.cut.visible = this.glow.visible = false; scene.add(this.cut, this.glow);
+  }
+  set(D, Tm, w, h, R, Tmax) {
+    const dtx = (arr, filt) => { const x = new THREE.DataTexture(arr, w, h, THREE.RGBAFormat); x.magFilter = x.minFilter = filt; x.needsUpdate = true; return x; };
+    this.u.tD.value?.dispose(); this.u.tT.value?.dispose();
+    this.u.tD.value = dtx(D, THREE.LinearFilter); this.u.tT.value = dtx(Tm, THREE.NearestFilter);
+    this.u.uTex.value.set(1 / w, 1 / h); this.u.uTmax.value = Tmax; this.u.uBox.value.set(R.x0, R.z0, R.x1, R.z1);
+    for (const m of [this.cut, this.glow]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
+  }
+}
+
 export class Home {
   // hooks: { blowClay(x, z, range, strength) }
   constructor(renderer, scene, cam, COURT, P, hooks) {
     this.renderer = renderer; this.scene = scene; this.cam = cam; this.C = COURT; this.P = P; this.hooks = hooks;
     this.T = 0; this.active = false; this.fonts = new FontFace('TennixInter', "url('assets/fonts/Inter-var.woff2')", { weight: '100 900' }).load().then((f) => { document.fonts.add(f); }).catch(() => {});
 
-    // physics: the court; the back court's lines hold the photo in with a pull, not walls (nothing to lean on)
-    this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0), allowSleep: true });
-    this.world.solver.iterations = 14;
+    // physics: the court, and the glass on it. Small steps: thin heavy slabs at 8 m/s must not pass through the court.
+    this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G, 0), allowSleep: true });
+    this.world.solver.iterations = 20;
     this.world.addEventListener('preStep', () => this.forces(this.world.dt));
     this.groundMat = new CANNON.Material('court'); this.glassMat = new CANNON.Material('glass');
-    this.contact = new CANNON.ContactMaterial(this.groundMat, this.glassMat, { friction: 0.32, restitution: 0.25 });
+    this.contact = new CANNON.ContactMaterial(this.groundMat, this.glassMat, { friction: 0.45, restitution: 0.12, contactEquationStiffness: 1e8, contactEquationRelaxation: 3 });
     this.world.addContactMaterial(this.contact);
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.glassMat, this.glassMat, { friction: 0.3, restitution: 0.08, contactEquationStiffness: 1e8, contactEquationRelaxation: 3 }));
     const ground = new CANNON.Body({ mass: 0, material: this.groundMat }); ground.addShape(new CANNON.Plane()); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); this.world.addBody(ground);
 
-    // the cut
-    this.cutU = { tD: { value: null }, tT: { value: null }, uTex: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() }, uT: { value: -1 }, uTmax: { value: 1 }, uDur: { value: 0.05 },
-      uDepth: { value: 0.016 }, uTexel: { value: 0.01 / S }, uDark: { value: 0.45 }, uFlash: { value: 0.6 }, uGlow: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlowCol: { value: new THREE.Color('#eaf6ff') } };
-    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-    this.cut = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.cutU, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG, transparent: true, depthWrite: false,
-      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2 }));
-    this.glowM = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.cutU, vertexShader: CUT_VERT, fragmentShader: GLOW_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }));
-    this.cut.position.y = 0.0006; this.glowM.position.y = 0.0007; this.cut.renderOrder = 1; this.glowM.renderOrder = 2;
-    this.cut.visible = this.glowM.visible = false; scene.add(this.cut, this.glowM);
-
-    // chips and dust thrown up at each hit
+    // chalk dust at each hit, which thins out
     const N = this.DN = 4000; this.dP = new Float32Array(N * 3); this.dV = new Float32Array(N * 3); this.dL = new Float32Array(N); this.dA = new Float32Array(N); this.dS = new Float32Array(N); this.dC = new Float32Array(N * 3); this.dI = 0;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.dP, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.dA, 1)); g.setAttribute('s', new THREE.BufferAttribute(this.dS, 1)); g.setAttribute('c', new THREE.BufferAttribute(this.dC, 3));
@@ -129,231 +157,350 @@ export class Home {
       vertexShader: 'attribute float a; attribute float s; attribute vec3 c; varying float vA; varying vec3 vC; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vC = c; gl_PointSize = max(1.0, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vA < 0.002) discard; gl_FragColor = vec4(vC, vA * smoothstep(1.0, 0.4, d));\n#include <colorspace_fragment>\n}' });
     this.dust = new THREE.Points(g, this.dustMat); this.dust.frustumCulled = false; this.dust.renderOrder = 4; scene.add(this.dust);
+    // and the grains of court the cut throws out: they land and stay, like the clay's (same look as the clay grains)
+    const M = this.GN = 24000; this.gP = new Float32Array(M * 3); this.gV = new Float32Array(M * 3); this.gA = new Float32Array(M); this.gS = new Float32Array(M); this.gC = new Float32Array(M * 3); this.gM = new Uint8Array(M); this.gI = 0;
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.BufferAttribute(this.gP, 3)); gg.setAttribute('a', new THREE.BufferAttribute(this.gA, 1)); gg.setAttribute('s', new THREE.BufferAttribute(this.gS, 1)); gg.setAttribute('c', new THREE.BufferAttribute(this.gC, 3));
+    this.grainMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { vh: { value: 1000 } },
+      vertexShader: 'attribute float a; attribute float s; attribute vec3 c; varying float vA; varying vec3 vC; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vC = c; gl_PointSize = max(1.5, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying float vA; varying vec3 vC; void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0 || vA < 0.002) discard; gl_FragColor = vec4(vC * (1.0 - 0.35 * (q.y + 0.5)), vA * smoothstep(1.0, 0.6, d));\n#include <colorspace_fragment>\n}' });
+    this.grains = new THREE.Points(gg, this.grainMat); this.grains.frustumCulled = false; this.grains.renderOrder = 3; scene.add(this.grains);
 
-    // the photo on a glass slab (GlassFace with the Penfold hero's values: bezel 16, stone 42, roughness 0.3, milk 0.12, reflections 1.2, no wear, white)
-    const st = 0.42;
-    this.face = new GlassFace({ width: 375, height: 375, radius: 187.5, bezel: 16, depth: 16, edge: 4.5, tiltX: 0, tiltY: 0, follow: 0, drift: 0,
-      roughness: 0.3, milk: 0.12, reflections: 1.2, wear: 0, tint: '#ffffff', jag: st, paneSize: 120 - 95 * st, panes: 400 + 1000 * st, edgeLight: 1, edgeWidth: 2.4 });
-    this.face.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    this.face.group.visible = false; scene.add(this.face.group);
+    // the glass: every slab sees the scene drawn without the glass, at half size
     this.bdRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     this.bdRes = { value: new THREE.Vector2(1, 1) };
-    this.face.lip.material = new THREE.ShaderMaterial({
-      uniforms: { ...this.face.lipU, uRest: { value: this.face.group.matrixWorld }, tBd: { value: this.bdRT.texture }, uRes: this.bdRes, uK: { value: 1.6 }, uSat: { value: 1.25 }, uShade: { value: 0.15 }, uHi: { value: 0.25 }, uJ: { value: 40 } },
-      vertexShader: GROOVE_VERT, fragmentShader: GROOVE_FRAG, transparent: true, toneMapped: false, fog: false });
-    this.face.setBackdrop(this.bdRT.texture, 0.39);
-    const pc = document.createElement('canvas'); pc.width = pc.height = 750; this.photoTex = new THREE.CanvasTexture(pc);
+    this.qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); // a slab's face (+z) up, its top toward the far baseline
+    const loader = new THREE.TextureLoader();
+    const pc = document.createElement('canvas'); pc.width = pc.height = 750; const photoTex = new THREE.CanvasTexture(pc);
     const img = new Image(); img.src = 'assets/home/cesar.webp';
-    img.onload = () => { const x = pc.getContext('2d'); x.drawImage(img, 0, 0, 750, 750); this.photoTex.needsUpdate = true; };
-    this.face.setScreen(this.photoTex, 375, 375);
-    this.qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); // the slab's face (+z) up, its top toward the far baseline
+    img.onload = () => { pc.getContext('2d').drawImage(img, 0, 0, 750, 750); photoTex.needsUpdate = true; };
 
-    this.hover = false; this.field = 0; this.exit = null; this.release = -1;
-    this.events = []; this.ev = 0; this.shakeV = 0;
+    // the sections
+    const cl = this.C, lw = P.court.lineW;
+    this.secs = [{ id: 'bio', slabs: [this.slab('disc', 375, 375, 187.5, photoTex)], fence: { x0: -cl.Ws / 2 + lw, x1: cl.Ws / 2 - lw, z0: -cl.half + P.court.baseW, z1: -cl.svc - lw / 2 } }];
+    for (const B of BOXES) {
+      const x0 = B.side < 0 ? -cl.Ws / 2 + lw : lw / 2, x1 = B.side < 0 ? -lw / 2 : cl.Ws / 2 - lw;
+      this.secs.push({ id: B.id, B, slabs: B.shots.map((src) => { const blank = document.createElement('canvas'); blank.width = B.w; blank.height = B.h; blank.getContext('2d').fillStyle = '#fff'; blank.getContext('2d').fillRect(0, 0, B.w, B.h);
+        const sl = this.slab('rect', B.w, B.h, 0.066 * B.w, new THREE.CanvasTexture(blank));
+        loader.load(src, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; sl.face.setScreen(t, B.w, B.h); }); return sl; }),
+        fence: { x0, x1, z0: -cl.svc + lw / 2, z1: -0.02 } });
+    }
+    for (const s of this.secs) { s.cut = new Cut(scene); s.hover = false; s.field = 0; s.events = []; }
+    this.slabs = this.secs.flatMap((s) => s.slabs.map((sl) => Object.assign(sl, { sec: s })));
+    this.events = []; this.ev = 0; this.shakeV = 0; this.over = null;
     this.build();
   }
 
-  // ---------- the bio's layout, cut maps and the photo's place ----------
+  slab(kind, w, h, radius, tex) { // a glass slab with a screen on it, in design px; sized and weighed in build()
+    const face = new GlassFace({ width: w, height: h, radius, ...GLASS });
+    face.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    face.group.visible = false; this.scene.add(face.group);
+    face.lip.material = new THREE.ShaderMaterial({
+      uniforms: { ...face.lipU, uRest: { value: face.group.matrixWorld }, tBd: { value: this.bdRT.texture }, uRes: this.bdRes, uK: { value: 1.6 }, uSat: { value: 1.25 }, uShade: { value: 0.15 }, uHi: { value: 0.25 }, uJ: { value: 40 } },
+      vertexShader: GROOVE_VERT, fragmentShader: GROOVE_FRAG, transparent: true, toneMapped: false, fog: false });
+    face.setBackdrop(this.bdRT.texture, 0.39);
+    face.setScreen(tex, w, h);
+    return { kind, w, h, radius, face, body: null, dropped: false };
+  }
+
+  // ---------- sizes from the court, weights from the glass ----------
+  size(sl, widthM) { // the slab's screen is widthM wide; the glass round it, its thickness and its weight follow
+    const s = widthM / sl.w, b = GLASS.bezel, W2 = (sl.w + 2 * b) * s, H2 = (sl.h + 2 * b) * s, th = (GLASS.depth + 3.7) * s, rc = (sl.radius + b) * s;
+    sl.face.group.scale.setScalar(s);
+    const area = sl.kind === 'disc' ? Math.PI * (W2 / 2) ** 2 : W2 * H2 - (4 - Math.PI) * rc * rc;
+    Object.assign(sl, { s, W2, H2, th, kg: area * th * RHO, hx: W2 / 2, hz: H2 / 2 });
+    if (sl.body) this.world.removeBody(sl.body);
+    const body = sl.body = new CANNON.Body({ mass: sl.kg, material: this.glassMat, linearDamping: 0.01, angularDamping: 0.02, sleepSpeedLimit: 0.05, sleepTimeLimit: 0.5 });
+    body.addShape(sl.kind === 'disc' ? new CANNON.Cylinder(W2 / 2, W2 / 2, th, 40) : new CANNON.Box(new CANNON.Vec3(W2 / 2, th / 2, H2 / 2)));
+    body.addEventListener('collide', (e) => { // a heavy landing jolts the camera
+      const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 1.5 && this.active) this.shakeV = Math.min(0.004, this.shakeV + 1.5e-6 * sl.kg * v); });
+    this.world.addBody(body);
+    // the field holds it by points round its edge
+    const N = 12; sl.rim = [];
+    if (sl.kind === 'disc') for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; sl.rim.push(new CANNON.Vec3(Math.cos(a) * W2 / 2, 0, Math.sin(a) * W2 / 2)); }
+    else for (const [u, v] of [[-1, -1], [-1 / 3, -1], [1 / 3, -1], [1, -1], [1, -1 / 3], [1, 1 / 3], [1, 1], [1 / 3, 1], [-1 / 3, 1], [-1, 1], [-1, 1 / 3], [-1, -1 / 3]]) sl.rim.push(new CANNON.Vec3(u * W2 / 2, 0, v * H2 / 2));
+  }
+
+  // ---------- layouts, cut maps and the glass's places ----------
   room() { const C = this.C, H = this.P.home, lw = this.P.court.lineW; return { x0: -C.Ws / 2 + lw + H.side, x1: C.Ws / 2 - lw - H.side, z0: -C.half + this.P.court.baseW + H.top, z1: -C.svc - lw / 2 - H.bottom }; }
   layout(g, k, W) { // the cxg header, in cm, at k: photo, name, then the bold line and the bio, wrapped to W
     const H = this.P.home, ph = 72 * k * H.photo, ns = 38 * k, bs = 15.5 * k, lh = bs * 1.6;
     const fN = `800 ${ns}px TennixInter`, fB = `700 ${bs}px TennixInter`, fR = `400 ${bs}px TennixInter`;
     const rowH = Math.max(ph, ns * 1.1), out = { ph, rowH, ns, bs, fN, fB, fR, lines: [], k };
     const words = [...H.bold.split(/\s+/).filter(Boolean).map((w) => [w, fB]), ...H.body.split(/\s+/).filter(Boolean).map((w) => [w, fR])];
-    let line = [], x = 0;
-    for (const [w, f] of words) { g.font = f; const ww = g.measureText(w).width, sp = g.measureText(' ').width;
-      if (line.length && x + sp + ww > W) { out.lines.push(line); line = []; x = 0; }
-      const at = line.length ? x + sp : 0; line.push({ w, f, x: at }); x = at + ww; }
-    if (line.length) out.lines.push(line);
+    out.lines = this.wrap(g, words, W);
     out.top = rowH + 10 * k; out.lh = lh; out.h = out.top + out.lines.length * lh;
     return out;
   }
+  wrap(g, words, W) { // words: [word, font] or [word, font, '\n' before]; lines of {w, f, x}
+    const lines = []; let line = [], x = 0;
+    for (const [w, f, br] of words) { g.font = f; const ww = g.measureText(w).width, sp = g.measureText(' ').width;
+      if (line.length && (br || x + sp + ww > W)) { lines.push(line); line = []; x = 0; }
+      const at = line.length ? x + sp : 0; line.push({ w, f, x: at }); x = at + ww; }
+    if (line.length) lines.push(line);
+    return lines;
+  }
   async build() {
     await this.fonts; await document.fonts.ready;
-    const H = this.P.home, R = this.room(), W = (R.x1 - R.x0) * 100, Hh = (R.z1 - R.z0) * 100;
-    const mc = document.createElement('canvas').getContext('2d');
-    let k = 1; for (let i = 0; i < 8; i++) { const L = this.layout(mc, k, W); k *= Math.pow(Hh / L.h, 0.8); }
-    for (let i = 0; i < 40 && this.layout(mc, k, W).h > Hh; i++) k *= 0.99;
-    k *= H.size; const L = this.layout(mc, k, W); this.L = L; this.R = R;
-    // the photo's place: left of the name, as on cxg
-    this.slot = { x: R.x0 + L.ph / 200, z: R.z0 + L.rowH / 200, d: L.ph / 100 };
-    // maps (cm, S px a cm): the cut's depth (the letters times a blur of themselves: a V, deepest along each stroke), and when each texel arrives
-    const w = Math.round(W * S), h = Math.round(Hh * S);
-    const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.scale(S, S); return [c, x]; };
-    const [nC, nX] = mk(), [bC, bX] = mk(), [tC, tX] = mk(), [kC, kX] = mk(); // name, bio, times, cracks
-    for (const x of [nX, bX, tX, kX]) { x.fillStyle = '#000'; x.fillRect(0, 0, W, Hh); x.textBaseline = 'alphabetic'; }
-    const jit = () => 1 + (Math.random() * 2 - 1) * H.jitter;
+    const H = this.P.home, mc = document.createElement('canvas').getContext('2d'), jit = () => 1 + (Math.random() * 2 - 1) * H.jitter;
     const base = (f, lineTop, lhh) => { mc.font = f; const m = mc.measureText('Hg'); const a = m.fontBoundingBoxAscent, d = m.fontBoundingBoxDescent; return lineTop + (lhh - (a + d)) / 2 + a; };
     const ls = (g, v) => { if ('letterSpacing' in g) g.letterSpacing = v + 'px'; };
-    // each letter and when it hits: the name heavy and spaced out, then the bio fast, like a typewriter
-    let t = H.stampAt; const glyphs = [];
-    { const x0 = L.ph + 18 * k, y = base(L.fN, (L.rowH - L.ns * 1.1) / 2, L.ns * 1.1), sp = -0.03 * L.ns;
-      mc.font = L.fN; ls(mc, sp);
-      for (let i = 0; i < H.name.length; i++) { const ch = H.name[i]; if (ch === ' ') { t += H.nameStep * 0.6; continue; }
-        const a = mc.measureText(H.name.slice(0, i)).width, b = mc.measureText(H.name.slice(0, i + 1)).width;
-        glyphs.push({ ch, f: L.fN, x: x0 + a, x1: x0 + b, y, size: L.ns, t, heavy: true, ls: sp }); t += H.nameStep * jit(); }
-      ls(mc, 0); }
-    t += H.nameStep * 1.5;
-    L.lines.forEach((ln, li) => { const y = base(L.fR, L.top + li * L.lh, L.lh);
-      for (const wd of ln) { mc.font = wd.f;
-        for (let i = 0; i < wd.w.length; i++) { const a = mc.measureText(wd.w.slice(0, i)).width, b = mc.measureText(wd.w.slice(0, i + 1)).width;
-          glyphs.push({ ch: wd.w[i], f: wd.f, x: wd.x + a, x1: wd.x + b, y, size: L.bs, t, heavy: false, ls: 0 }); t += H.bodyStep * jit(); }
-        t += H.bodyStep * 1.5 * jit(); } });
-    this.Tmax = t + 0.5;
-    const timeCol = (tt) => { const v = Math.round(Math.min(1, tt / this.Tmax) * 65535); return `rgb(${v >> 8},${v & 255},0)`; };
-    const ev = [];
-    for (const G of glyphs) { // each letter's box in the time map, the letter in its cut map
-      tX.fillStyle = timeCol(G.t); tX.fillRect(G.x - 0.5, G.y - G.size * 1.0, G.x1 - G.x + 1, G.size * 1.35);
-      const X = G.heavy ? nX : bX; X.font = G.f; ls(X, G.ls); X.fillStyle = '#fff'; X.fillText(G.ch, G.x, G.y);
-      ev.push({ t: G.t, x: R.x0 + (G.x + G.x1) / 200, z: R.z0 + (G.y - G.size * 0.35) / 100, w: (G.x1 - G.x) / 100, heavy: G.heavy, size: G.size });
+    const letters = (glyphs, ln, y, size, kind, t, step, g = mc) => { // a line's letters and when each hits; returns the time after it
+      for (const wd of ln) { g.font = wd.f;
+        for (let i = 0; i < wd.w.length; i++) { const a = g.measureText(wd.w.slice(0, i)).width, b = g.measureText(wd.w.slice(0, i + 1)).width;
+          glyphs.push({ ch: wd.w[i], f: wd.f, x: wd.x + a, x1: wd.x + b, y, size, t, kind, ls: 0 }); t += step * jit(); }
+        t += step * 1.5 * jit(); }
+      return t;
+    };
+    this.events = [];
+    // the bio: the cxg header, fitted to the back court
+    { const R = this.room(), W = (R.x1 - R.x0) * 100, Hh = (R.z1 - R.z0) * 100;
+      let k = 1; for (let i = 0; i < 8; i++) { const L = this.layout(mc, k, W); k *= Math.pow(Hh / L.h, 0.8); }
+      for (let i = 0; i < 40 && this.layout(mc, k, W).h > Hh; i++) k *= 0.99;
+      k *= H.size; const L = this.layout(mc, k, W), sec = this.secs[0], sl = sec.slabs[0];
+      this.size(sl, L.ph / 100 * 375 / (375 + 2 * GLASS.bezel)); // the photo's glass as wide as the photo's place
+      sl.slot = { x: R.x0 + L.ph / 200, z: R.z0 + L.rowH / 200 };
+      let t = H.stampAt; const glyphs = [];
+      { const x0 = L.ph + 18 * k, y = base(L.fN, (L.rowH - L.ns * 1.1) / 2, L.ns * 1.1), sp = -0.03 * L.ns;
+        mc.font = L.fN; ls(mc, sp);
+        for (let i = 0; i < H.name.length; i++) { const ch = H.name[i]; if (ch === ' ') { t += H.nameStep * 0.6; continue; }
+          const a = mc.measureText(H.name.slice(0, i)).width, b = mc.measureText(H.name.slice(0, i + 1)).width;
+          glyphs.push({ ch, f: L.fN, x: x0 + a, x1: x0 + b, y, size: L.ns, t, kind: 'name', ls: sp }); t += H.nameStep * jit(); }
+        ls(mc, 0); }
+      t += H.nameStep * 1.5;
+      L.lines.forEach((ln, li) => { t = letters(glyphs, ln, base(L.fR, L.top + li * L.lh, L.lh), L.bs, 'body', t, H.bodyStep); });
+      this.cutMaps(sec, R, W, Hh, glyphs);
+    }
+    // the projects: company and role above, the two screens side by side, the line below; fitted to the service box
+    this.secs.slice(1).forEach((sec, si) => {
+      const B = sec.B, F = sec.fence, R = { x0: F.x0 + H.pad, x1: F.x1 - H.pad, z0: F.z0 + H.pad, z1: F.z1 - H.pad }, W = (R.x1 - R.x0) * 100, Hh = (R.z1 - R.z0) * 100;
+      const gap = 0.05 * W; let pw = (W - gap) / 2, ts = 0.15 * W, fit;
+      const plan = () => { const ws = ts * 0.5, fC = `700 ${ws}px TennixInter`, fRo = `400 ${ws}px TennixInter`, [a, b] = B.title.split('|');
+        const fT = `600 ${ts}px TennixInter`, fE = `800 ${ts}px TennixInter`;
+        const tl = this.wrap(mc, [...a.split(/\s+/).map((w) => [w, fT]), ...b.split(/\s+/).map((w) => [w, fE])], W);
+        const whoH = ws * 1.3, ph = pw * B.h / B.w, need = whoH + gap * 0.7 + ph + gap * 0.8 + tl.length * ts * 1.12;
+        return { ws, fC, fRo, tl, whoH, ph, need }; };
+      for (let i = 0; i < 80; i++) { fit = plan(); if (fit.need <= Hh) break; if (ts > 0.08 * W) ts *= 0.97; else pw *= 0.97; }
+      const y0 = (Hh - fit.need) / 2, gl = [];
+      // the who line: the company bold, the role after it
+      mc.font = fit.fC; const cw = mc.measureText(B.co + '  ').width;
+      let t = H.stampAt + 0.25 + 0.2 * si;
+      t = letters(gl, [{ w: B.co, f: fit.fC, x: 0 }, { w: B.role, f: fit.fRo, x: cw }].map((q) => q), base(fit.fC, y0, fit.whoH), fit.ws, 'body', t, H.bodyStep * 2.5);
+      // the screens' places
+      const py = y0 + fit.whoH + gap * 0.7;
+      sec.slabs.forEach((sl, i) => { this.size(sl, pw / 100 * B.w / (B.w + 2 * GLASS.bezel)); sl.slot = { x: R.x0 + (i * (pw + gap) + pw / 2) / 100, z: R.z0 + (py + fit.ph / 2) / 100 }; });
+      // the line, heavier, after the screens are down
+      const ty = py + fit.ph + gap * 0.8; t = Math.max(t, 1.4 + 0.2 * si);
+      fit.tl.forEach((ln, li) => { t = letters(gl, ln, base(ln[0].f, ty + li * ts * 1.12, ts * 1.12), ts, 'title', t, H.titleStep); });
+      this.cutMaps(sec, R, W, Hh, gl);
+    });
+    this.events.sort((a, b2) => a.t - b2.t);
+    this.ready = true; const was = this.active; this.reset(); if (was) this.land();
+  }
+  // a section's maps (cm, S px a cm): the cut's depth (the letters times a blur of themselves: a V, deepest along each
+  // stroke), and when each texel arrives; and its hits
+  cutMaps(sec, R, W, Hh, glyphs) {
+    const H = this.P.home, w = Math.round(W * S), h = Math.round(Hh * S);
+    const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.scale(S, S); x.fillStyle = '#000'; x.fillRect(0, 0, W, Hh); x.textBaseline = 'alphabetic'; return [c, x]; };
+    const [tC, tX] = mk(), [kC, kX] = mk(), sizes = new Map(); // times, cracks; a map per letter size
+    const Tmax = Math.max(...glyphs.map((q) => q.t)) + 0.5;
+    const timeCol = (tt) => { const v = Math.round(Math.min(1, tt / Tmax) * 65535); return `rgb(${v >> 8},${v & 255},0)`; };
+    const ls = (g, v) => { if ('letterSpacing' in g) g.letterSpacing = v + 'px'; };
+    for (const G2 of glyphs) {
+      const key = Math.round(G2.size * 10); if (!sizes.has(key)) sizes.set(key, { size: G2.size, cv: mk() });
+      tX.fillStyle = timeCol(G2.t); tX.fillRect(G2.x - 0.5, G2.y - G2.size * 1.0, G2.x1 - G2.x + 1, G2.size * 1.35);
+      const X = sizes.get(key).cv[1]; X.font = G2.f; ls(X, G2.ls); X.fillStyle = '#fff'; X.fillText(G2.ch, G2.x, G2.y);
+      this.events.push({ t: G2.t, x: R.x0 + (G2.x + G2.x1) / 200, z: R.z0 + (G2.y - G2.size * 0.35) / 100, w: (G2.x1 - G2.x) / 100, kind: G2.kind, size: G2.size });
     }
     // cracks round the name's letters: hairline cuts running out from the hit, arriving just after it
-    if (H.cracks > 0) for (const G of glyphs.filter((q) => q.heavy)) {
+    if (H.cracks > 0) for (const G2 of glyphs.filter((q) => q.kind === 'name')) {
       const n = Math.round(rnd(1, 3.5) * H.cracks);
       for (let c = 0; c < n; c++) {
-        let px = rnd(G.x, G.x1), py = Math.random() < 0.5 ? G.y + 1 : G.y - G.size * 0.72, a = (py > G.y ? 1 : -1) * Math.PI / 2 + rnd(-0.9, 0.9), len = rnd(8, 34) * H.cracks, wdt = rnd(0.5, 0.9);
-        kX.strokeStyle = '#fff'; tX.strokeStyle = timeCol(G.t + 0.03); kX.lineCap = tX.lineCap = 'round';
+        let px = rnd(G2.x, G2.x1), py = Math.random() < 0.5 ? G2.y + 1 : G2.y - G2.size * 0.72, a = (py > G2.y ? 1 : -1) * Math.PI / 2 + rnd(-0.9, 0.9), len = rnd(8, 34) * H.cracks, wdt = rnd(0.5, 0.9);
+        kX.strokeStyle = '#fff'; tX.strokeStyle = timeCol(G2.t + 0.03); kX.lineCap = tX.lineCap = 'round';
         while (len > 0 && wdt > 0.12) { const s = rnd(2, 6), nx = px + Math.cos(a) * s, ny = py + Math.sin(a) * s;
           for (const [X, lw] of [[kX, wdt], [tX, wdt + 1.2]]) { X.lineWidth = lw; X.beginPath(); X.moveTo(px, py); X.lineTo(nx, ny); X.stroke(); }
           px = nx; py = ny; a += rnd(-0.6, 0.6); len -= s; wdt *= 0.9; }
       }
     }
     const blur = (c, r) => { const o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d'); x.filter = `blur(${r}px)`; x.drawImage(c, 0, 0); return o; };
-    const nB = blur(nC, 0.075 * L.ns * S), bB = blur(bC, 0.04 * L.bs * S), kB = blur(kC, 0.6 * S);
     const px = (c) => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-    const [n, nb, b, bb, kk, kb, tt] = [nC, nB, bC, bB, kC, kB, tC].map(px);
-    const D = new Uint8Array(w * h * 4), Tm = new Uint8Array(w * h * 4);
     const v = (m, bl) => { const a = m / 255, q = Math.min(1, Math.max(0, (bl / 255 - 0.3) / 0.5)); return a * (0.25 + 0.75 * q); };
-    for (let i = 0; i < w * h; i++) { const o = i * 4;
-      D[o] = Math.round(255 * Math.min(1, Math.max(v(n[o], nb[o]), v(b[o], bb[o]), 0.55 * v(kk[o], kb[o])))); D[o + 3] = 255;
-      Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
-    const dtx = (arr, filt) => { const x = new THREE.DataTexture(arr, w, h, THREE.RGBAFormat); x.magFilter = x.minFilter = filt; x.needsUpdate = true; return x; };
-    this.cutU.tD.value?.dispose(); this.cutU.tT.value?.dispose();
-    this.cutU.tD.value = dtx(D, THREE.LinearFilter); this.cutU.tT.value = dtx(Tm, THREE.NearestFilter);
-    this.cutU.uTex.value.set(1 / w, 1 / h); this.cutU.uTmax.value = this.Tmax; this.cutU.uBox.value.set(R.x0, R.z0, R.x1, R.z1);
-    for (const m of [this.cut, this.glowM]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
-    this.events = ev.sort((a, b2) => a.t - b2.t);
-    // the slab: sized to the photo's place; the physics body to match
-    const s = this.slot.d / 375, D2 = (375 + 32) * s, th = (16 + 3.7) * s;
-    this.face.group.scale.setScalar(s); this.slab = { r: D2 / 2, th, s };
-    if (this.body) this.world.removeBody(this.body);
-    this.body = new CANNON.Body({ mass: 200, material: this.glassMat, linearDamping: 0.04, angularDamping: 0.06, sleepSpeedLimit: 0.04, sleepTimeLimit: 0.6 });
-    this.body.addShape(new CANNON.Cylinder(D2 / 2, D2 / 2, th, 32)); this.world.addBody(this.body);
-    const C = this.C, lw = this.P.court.lineW, r = D2 / 2; // the back court's lines: the slab's centre is kept a radius inside them
-    this.box = { x0: -C.Ws / 2 + lw + r, x1: C.Ws / 2 - lw - r, z0: -C.half + this.P.court.baseW + r, z1: -C.svc - lw / 2 - r };
-    const was = this.active; this.ready = true; this.reset(); if (was) this.land();
+    const layers = [...sizes.values()].map((L) => { const big = L.size >= 30; return [px(L.cv[0]), px(blur(L.cv[0], (big ? 0.075 : 0.04) * L.size * S)), 1]; });
+    layers.push([px(kC), px(blur(kC, 0.6 * S)), 0.55]);
+    const tt = px(tC), D = new Uint8Array(w * h * 4), Tm = new Uint8Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) { const o = i * 4; let d = 0;
+      for (const [m, bl, k] of layers) { if (m[o]) d = Math.max(d, k * v(m[o], bl[o])); }
+      D[o] = Math.round(255 * Math.min(1, d)); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
+    sec.cut.set(D, Tm, w, h, R, Tmax);
   }
   rebuild() { this.ready = false; this.build(); }
 
   // ---------- the sequence ----------
-  reset() { // before the loop lands: the photo held up out of sight, nothing cut yet
-    this.T = 0; this.active = false; this.ev = 0; this.release = -1; this.field = 0; this.dropped = false; this.hover = false;
-    this.dA.fill(0); this.dL.fill(0);
-    if (this.body) { this.body.type = CANNON.Body.KINEMATIC; this.body.position.set(0, 40, 0); this.body.velocity.setZero(); this.body.angularVelocity.setZero(); }
+  reset() { // nothing down yet: the glass held up out of sight, nothing cut, no grains
+    this.T = 0; this.active = false; this.ev = 0; this.over = null;
+    this.dA.fill(0); this.dL.fill(0); this.gA.fill(0); this.gM.fill(0);
+    for (const s of this.secs) { s.hover = false; s.field = 0; }
+    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false;
+      if (sl.body) { sl.body.type = CANNON.Body.KINEMATIC; sl.body.position.set(0, 60, 0); sl.body.velocity.setZero(); sl.body.angularVelocity.setZero(); } }
   }
-  drop() { // let go of the photo from above its place, a little off, tilted, turning
-    const H = this.P.home, b = this.body, sl = this.slot; if (!b) return;
-    this.contact.restitution = H.bounce;
-    b.type = CANNON.Body.DYNAMIC; b.mass = 200; b.updateMassProperties(); b.wakeUp();
-    b.position.set(sl.x + rnd(-1, 1) * H.spread, H.dropH + rnd(-0.3, 0.6), sl.z + rnd(-1, 1) * H.spread);
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(rnd(-1, 1) * H.tumble), rnd(-0.5, 0.5), THREE.MathUtils.degToRad(rnd(-1, 1) * H.tumble)));
+  land() { // boom: each slab falls in turn, the photo first, then Confirmo's, then Penfold's
+    this.active = true; this.T = 0; this.ev = 0;
+    this.secs.forEach((s, si) => s.slabs.forEach((sl, i) => { sl.dropAt = si === 0 ? 0 : 0.1 + 0.2 * (si - 1) + i * rnd(0.08, 0.3); sl.order = i; }));
+  }
+  drop(sl) { // let go from above somewhere in its section, turned and tilted, turning: a different landing every time
+    const H = this.P.home, b = sl.body, F = sl.sec.fence;
+    this.contact.restitution = H.bounce; this.contact.friction = H.grip;
+    b.type = CANNON.Body.DYNAMIC; b.mass = sl.kg; b.updateMassProperties(); b.wakeUp();
+    const mx = Math.min(sl.hx, sl.hz) * 0.6, n = sl.sec.slabs.length, wd = (F.x1 - F.x0) / n, X0 = F.x0 + sl.order * wd; // two screens: each starts over its own half, so they don't land on each other
+    b.position.set(rnd(X0 + mx, X0 + wd - mx), H.dropH + rnd(0, 0.6) + sl.order * 0.5, rnd(F.z0 + mx, F.z1 - mx));
+    const tb = THREE.MathUtils.degToRad(H.tumble), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-1, 1) * tb, rnd(-0.5, 0.5), rnd(-1, 1) * tb));
     b.quaternion.set(q.x, q.y, q.z, q.w);
-    b.velocity.set(rnd(-0.4, 0.4), rnd(-1, 0), rnd(-0.4, 0.4)); b.angularVelocity.set(rnd(-0.8, 0.8), rnd(-1.5, 1.5), rnd(-0.8, 0.8)); // turning, never enough to land face down
-    this.dropped = true;
+    b.velocity.set(rnd(-0.5, 0.5), rnd(-1, 0), rnd(-0.5, 0.5)); b.angularVelocity.set(rnd(-0.8, 0.8), rnd(-1.2, 1.2), rnd(-0.8, 0.8)); // never enough to land face down
+    sl.dropped = true; sl.release = -1;
   }
-  land() { this.active = true; this.T = 0; this.ev = 0; this.drop(); } // the loop is on the bird's-eye: boom
 
-  // ---------- the hover: an anti-gravity field over the whole section ----------
+  // ---------- the hover: an anti-gravity field over a whole section ----------
   pointer(ndc) { // ndc: {x, y} on the frame, or null when the pointer is off it
-    let inside = false;
-    if (ndc && this.R) { const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, this.cam); const p = new THREE.Vector3();
-      if (rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p)) {
-        const C = this.C, lw = this.P.court.lineW; inside = p.x > -C.Ws / 2 + lw && p.x < C.Ws / 2 - lw && p.z > -C.half && p.z < -C.svc; // the back court
-        if (inside) this.last = { x: p.x, z: p.z }; } }
-    if (inside && !this.hover && this.active) { this.hover = true; this.release = -1; this.body?.wakeUp(); }
-    if (!inside && this.hover) { this.hover = false; this.exit = this.last; this.release = 0; this.body?.wakeUp(); }
+    let on = null, p = new THREE.Vector3();
+    if (ndc && this.ready) { const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, this.cam);
+      if (rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p)) on = this.secs.find((s) => p.x > s.fence.x0 && p.x < s.fence.x1 && p.z > s.fence.z0 && p.z < s.fence.z1) || null; }
+    if (on === this.over) { if (on) this.last = { x: p.x, z: p.z }; return; }
+    if (this.over) this.letGo(this.over, this.last);
+    this.over = on && this.active ? on : null;
+    if (this.over) { this.last = { x: p.x, z: p.z }; this.over.hover = true; for (const sl of this.over.slabs) { sl.release = -1; sl.body?.wakeUp(); } }
+  }
+  letGo(sec, E) { // the field keeps hold of the points nearest the exit (a hinge) and lets go of the far ones first
+    const H = this.P.home; sec.hover = false; if (!E) return;
+    for (const sl of sec.slabs) { if (!sl.dropped) continue; const b = sl.body; b.wakeUp();
+      const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, at: wp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
+      const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
+      for (const q of pts) q.until = H.letGo * (1 - (q.d - dmin) / (dmax - dmin)) * rnd(0.6, 1.4); // each a little earlier or later
+      sl.hold = pts; sl.release = 0;
+      b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.5, 0.5), rnd(-1, 1), rnd(-0.5, 0.5)), b.angularVelocity); // and a small twist as it goes
+    }
   }
 
-  // the field's forces, on every physics step (cannon clears forces after each step)
+  // the field's and the fence's forces, on every physics step (cannon clears forces after each step)
   forces(h) {
-    const H = this.P.home, b = this.body; if (!b || !this.dropped) return;
-    const m = b.mass, g = 9.82;
-    if (this.hover) { // the field: lift to the photo's place, square and level, bobbing a little
-      const sl = this.slot, K = 34, Cd = 9, tgt = new CANNON.Vec3(sl.x, H.lift + this.slab.th / 2 + 0.02 * Math.sin(performance.now() / 600), sl.z);
-      const e = tgt.vsub(b.position), f = e.scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * g; b.applyForce(f);
-      const qc = b.quaternion, qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w); // from where it is to level, facing up, square
-      if (qe.w < 0) { qe.x = -qe.x; qe.y = -qe.y; qe.z = -qe.z; qe.w = -qe.w; }
-      const I = m * this.slab.r * this.slab.r / 4, ang = new CANNON.Vec3(qe.x * 2, qe.y * 2, qe.z * 2);
-      b.applyTorque(ang.scale(40 * I).vsub(b.angularVelocity.scale(10 * I)));
-    } else if (this.release >= 0 && this.exit) {
-      // letting go: each point round the rim keeps the field until its time; the points furthest from where the cursor left go first
-      this.release += h; const N = 12, pts = [], E = this.exit;
-      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, wp = b.quaternion.vmult(new CANNON.Vec3(Math.cos(a) * this.slab.r, 0, Math.sin(a) * this.slab.r)); pts.push([wp, Math.hypot(b.position.x + wp.x - E.x, b.position.z + wp.z - E.z)]); }
-      const dmin = Math.min(...pts.map((q) => q[1])), dmax = Math.max(...pts.map((q) => q[1])) + 1e-6;
-      let held = 0;
-      for (const [wp, d] of pts) { const until = H.letGo * (1 - (d - dmin) / (dmax - dmin)); if (this.release > until) continue; held++;
-        const vp = b.velocity.vadd(b.angularVelocity.cross(wp)); b.applyForce(new CANNON.Vec3(-vp.x * m * 0.5 / N, m * g / N - vp.y * m * 3 / N, -vp.z * m * 0.5 / N), wp); }
-      if (!held) this.release = -1;
-    }
-    if (!this.hover) { // the pull of the box lines: past them it's drawn back in, and slowed, so it never slides or bounces out
-      const B = this.box, p = b.position, ex = p.x < B.x0 ? p.x - B.x0 : p.x > B.x1 ? p.x - B.x1 : 0, ez = p.z < B.z0 ? p.z - B.z0 : p.z > B.z1 ? p.z - B.z1 : 0;
-      if (ex || ez) { b.wakeUp(); b.applyForce(new CANNON.Vec3((-60 * ex - (ex ? 8 * b.velocity.x : 0)) * m, 0, (-60 * ez - (ez ? 8 * b.velocity.z : 0)) * m)); }
+    const H = this.P.home;
+    for (const sl of this.slabs) {
+      const b = sl.body; if (!b || !sl.dropped) continue;
+      const m = sl.kg, N = sl.rim.length;
+      if (sl.sec.hover) { // the field: lift to its place, square and level, bobbing a little
+        const K = 34, Cd = 9, tgt = new CANNON.Vec3(sl.slot.x, H.lift + sl.th / 2 + 0.02 * Math.sin(performance.now() / 600 + sl.order), sl.slot.z);
+        const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
+        const qc = b.quaternion, qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
+        if (qe.w < 0) { qe.x = -qe.x; qe.y = -qe.y; qe.z = -qe.z; qe.w = -qe.w; }
+        const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4;
+        b.applyTorque(new CANNON.Vec3(qe.x * 2, qe.y * 2, qe.z * 2).scale(40 * I).vsub(b.angularVelocity.scale(10 * I)));
+        continue;
+      }
+      if (sl.release >= 0) { // letting go: the held points stay where they were (a hinge), the rest fall freely
+        sl.release += h; let held = 0;
+        for (const q of sl.hold) { if (sl.release > q.until) continue; held++; }
+        for (const q of sl.hold) { if (sl.release > q.until) continue;
+          const wp = b.quaternion.vmult(q.lp), p = wp.vadd(b.position), vp = b.velocity.vadd(b.angularVelocity.cross(wp));
+          b.applyForce(new CANNON.Vec3((q.at.x - p.x) * 400 * m / N - vp.x * 40 * m / N, m * G / held + (q.at.y - p.y) * 400 * m / N - vp.y * 40 * m / N, (q.at.z - p.z) * 400 * m / N - vp.z * 40 * m / N), wp); }
+        if (!held) sl.release = -1;
+      }
+      // glass lands face up: if it is going over (knocked by the other slab), it is turned back before it can land face down
+      const up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
+      if (up.y < 0.3 && b.position.y < 1.5) { const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4, ax = up.cross(new CANNON.Vec3(0, 1, 0)); b.wakeUp();
+        b.applyTorque(ax.scale(60 * I * (0.3 - up.y)).vsub(b.angularVelocity.scale(4 * I))); }
+      // the fence: a corner over the section's lines is pushed back in, and slowed, so nothing slides or bounces out
+      const F = sl.sec.fence;
+      for (const lp of sl.rim) { const wp = b.quaternion.vmult(lp), p = wp.vadd(b.position);
+        const ex = p.x < F.x0 ? p.x - F.x0 : p.x > F.x1 ? p.x - F.x1 : 0, ez = p.z < F.z0 ? p.z - F.z0 : p.z > F.z1 ? p.z - F.z1 : 0;
+        if (!ex && !ez) continue;
+        b.wakeUp(); // pushed at its centre, so the fence never props it up like a wall
+        b.applyForce(new CANNON.Vec3(ex ? (-150 * ex - 6 * b.velocity.x) * m / N : 0, 0, ez ? (-150 * ez - 6 * b.velocity.z) * m / N : 0)); }
     }
   }
 
   // ---------- each frame ----------
   update(dt, sunDir) {
     if (!this.ready) return;
-    const H = this.P.home, u = this.cutU, b = this.body;
-    this.cut.visible = this.glowM.visible = this.dust.visible = H.on; this.face.group.visible = H.on && this.dropped;
-    if (!H.on) return;
-    u.uDepth.value = H.depth / 100; u.uDark.value = H.dark; u.uSun.value.copy(sunDir);
+    const H = this.P.home, on = H.on;
+    this.dust.visible = this.grains.visible = on;
+    for (const s of this.secs) { s.cut.cut.visible = s.cut.glow.visible = on; }
+    for (const sl of this.slabs) sl.face.group.visible = on && sl.dropped;
+    if (!on) return;
     if (this.active) this.T += dt;
-    u.uT.value = this.active ? this.T : -1;
-    this.field += ((this.hover ? 1 : 0) - this.field) * Math.min(1, dt * (this.hover ? 5 : 3));
-    u.uGlow.value = this.field * 0.35 * H.glow;
-    // hits: dust and chips, and a jolt for the name's letters
+    for (const s of this.secs) { const u = s.cut.u;
+      u.uDepth.value = H.depth / 100; u.uDark.value = H.dark; u.uSun.value.copy(sunDir); u.uT.value = this.active ? this.T : -1;
+      s.field += ((s.hover ? 1 : 0) - s.field) * Math.min(1, dt * (s.hover ? 5 : 3)); u.uGlow.value = s.field * 0.35 * H.glow; }
+    for (const sl of this.slabs) if (this.active && !sl.dropped && this.T >= sl.dropAt) this.drop(sl);
+    // hits: dust and grains, and a jolt for the name's letters
     while (this.active && this.ev < this.events.length && this.events[this.ev].t <= this.T) this.hit(this.events[this.ev++]);
-    this.stepDust(dt);
+    this.stepDust(dt); this.stepGrains(dt);
     this.shakeV *= Math.exp(-dt * 14);
-    if (!b || !this.dropped) return;
-    this.world.step(1 / 120, Math.min(dt, 1 / 20), 6);
-    // the air it pushes as it comes down blows the loose clay away from under it, within a short range
-    if (this.hooks.blowClay && b.velocity.y < -0.2) {
-      let low = 1e9; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, wp = b.quaternion.vmult(new CANNON.Vec3(Math.cos(a) * this.slab.r, 0, Math.sin(a) * this.slab.r)); low = Math.min(low, b.position.y + wp.y); }
-      const near = Math.max(0, 1 - low / 0.6); if (near > 0) this.hooks.blowClay(b.position.x, b.position.z, this.slab.r * 1.9, -b.velocity.y * near * near * H.blow * dt * 9);
+    if (!this.slabs.some((sl) => sl.dropped)) return;
+    this.world.step(1 / 240, Math.min(dt, 1 / 15), 16);
+    for (const sl of this.slabs) { if (!sl.dropped) continue; const b = sl.body;
+      // the air it pushes as it comes down blows the loose clay and grains away from under it, within a short range
+      if (b.velocity.y < -0.2) {
+        let low = 1e9; for (const lp of sl.rim) low = Math.min(low, b.position.y + b.quaternion.vmult(lp).y);
+        const near = Math.max(0, 1 - low / 0.6), big = Math.sqrt(sl.W2 * sl.H2 / 0.8);
+        if (near > 0) { const r = Math.max(sl.hx, sl.hz) * 1.6 + 0.3, f = -b.velocity.y * near * near * H.blow * dt * 9 * Math.min(2.5, big);
+          this.hooks.blowClay?.(b.position.x, b.position.z, r, f); this.blowGrains(b.position.x, b.position.z, r, f); } }
+      sl.face.group.position.set(b.position.x, b.position.y, b.position.z);
+      sl.face.group.quaternion.copy(new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).multiply(this.qFlat));
     }
-    const q = new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).multiply(this.qFlat);
-    this.face.group.position.set(b.position.x, b.position.y, b.position.z); this.face.group.quaternion.copy(q);
   }
   get shake() { return this.shakeV * this.P.home.shake; } // the jolt to add to the camera, radians
+  get stats() { return this.slabs.map((sl) => ({ section: sl.sec.id, w: +sl.W2.toFixed(3), h: +sl.H2.toFixed(3), th: +sl.th.toFixed(4), kg: +sl.kg.toFixed(1) })); }
   hit(e) {
-    const H = this.P.home, n = Math.round((e.heavy ? 70 : 5) * H.dust);
-    const chalk = new THREE.Color('#e9f0f6'), chip = new THREE.Color(this.P.court.inside).multiplyScalar(0.8);
-    for (let i = 0; i < n; i++) { const j = this.dI = (this.dI + 1) % this.DN, a = Math.random() * Math.PI * 2, sp = e.heavy ? rnd(0.6, 3.2) : rnd(0.2, 0.9), up = e.heavy ? rnd(0.5, 2.6) : rnd(0.2, 0.8);
+    const H = this.P.home, heavy = e.kind === 'name', mid = e.kind === 'title';
+    // the chalky puff
+    const n = Math.round((heavy ? 50 : mid ? 14 : 2) * H.dust), chalk = new THREE.Color('#e9f0f6');
+    for (let i = 0; i < n; i++) { const j = this.dI = (this.dI + 1) % this.DN, a = Math.random() * Math.PI * 2, sp = heavy ? rnd(0.6, 3) : rnd(0.2, 1);
       this.dP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.dP[j * 3 + 1] = 0.01; this.dP[j * 3 + 2] = e.z + rnd(-0.2, 0.2) * e.size / 100;
-      this.dV[j * 3] = Math.cos(a) * sp; this.dV[j * 3 + 1] = up; this.dV[j * 3 + 2] = Math.sin(a) * sp;
-      const isChip = Math.random() < 0.35, c = isChip ? chip : chalk; this.dC[j * 3] = c.r; this.dC[j * 3 + 1] = c.g; this.dC[j * 3 + 2] = c.b;
-      this.dL[j] = isChip ? rnd(2, 5) : rnd(0.5, 1.4); this.dS[j] = isChip ? rnd(0.006, 0.014) : rnd(0.016, 0.04) * (e.heavy ? 1.6 : 1); this.dA[j] = isChip ? 1 : 0.55; }
-    if (e.heavy) this.shakeV = Math.min(0.004, this.shakeV + 0.0022);
+      this.dV[j * 3] = Math.cos(a) * sp; this.dV[j * 3 + 1] = heavy ? rnd(0.5, 2.4) : rnd(0.2, 0.9); this.dV[j * 3 + 2] = Math.sin(a) * sp;
+      this.dC[j * 3] = chalk.r; this.dC[j * 3 + 1] = chalk.g; this.dC[j * 3 + 2] = chalk.b;
+      this.dL[j] = rnd(0.5, 1.4); this.dS[j] = rnd(0.016, 0.04) * (heavy ? 1.6 : 1); this.dA[j] = 0.55; }
+    // the grains of court the cut throws out: they land and stay where they fall
+    const m = Math.round((heavy ? 140 : mid ? 45 : 9) * H.dust), base = new THREE.Color(this.P.court.inside), c = new THREE.Color();
+    for (let i = 0; i < m; i++) { const j = this.gI = (this.gI + 1) % this.GN, a = Math.random() * Math.PI * 2, sp = heavy ? rnd(0.3, 2.6) : mid ? rnd(0.2, 1.4) : rnd(0.1, 0.6);
+      this.gP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.gP[j * 3 + 1] = 0.005; this.gP[j * 3 + 2] = e.z + rnd(-0.25, 0.25) * e.size / 100;
+      this.gV[j * 3] = Math.cos(a) * sp; this.gV[j * 3 + 1] = heavy ? rnd(0.4, 2.2) : mid ? rnd(0.3, 1.3) : rnd(0.1, 0.6); this.gV[j * 3 + 2] = Math.sin(a) * sp;
+      c.copy(base).lerp(new THREE.Color('#ffffff'), rnd(0.15, 0.55)).multiplyScalar(rnd(0.85, 1.1)); // the court ground up: paler than its coat
+      this.gC[j * 3] = c.r; this.gC[j * 3 + 1] = c.g; this.gC[j * 3 + 2] = c.b;
+      this.gS[j] = (heavy ? rnd(0.008, 0.028) : mid ? rnd(0.007, 0.022) : rnd(0.005, 0.016)); this.gA[j] = 1; this.gM[j] = 1; }
+    if (heavy) this.shakeV = Math.min(0.004, this.shakeV + 0.0022);
   }
   stepDust(dt) {
     for (let j = 0; j < this.DN; j++) { if (this.dL[j] <= 0) { this.dA[j] = 0; continue; }
-      const o = j * 3, dusty = this.dS[j] > 0.015; this.dL[j] -= dt; this.dV[o + 1] -= (dusty ? 2.5 : 9.8) * dt;
-      const drag = Math.exp(-dt * (dusty ? 3 : 0.4)); this.dV[o] *= drag; this.dV[o + 2] *= drag;
+      const o = j * 3; this.dL[j] -= dt; this.dV[o + 1] -= 2.5 * dt;
+      const drag = Math.exp(-dt * 3); this.dV[o] *= drag; this.dV[o + 2] *= drag;
       this.dP[o] += this.dV[o] * dt; this.dP[o + 1] += this.dV[o + 1] * dt; this.dP[o + 2] += this.dV[o + 2] * dt;
       if (this.dP[o + 1] < 0.003) { this.dP[o + 1] = 0.003; this.dV[o + 1] *= -0.25; this.dV[o] *= 0.5; this.dV[o + 2] *= 0.5; }
-      if (dusty) this.dA[j] = Math.min(0.55, this.dL[j]); // dust thins out; chips stay till their time is up
-    }
+      this.dA[j] = Math.min(0.55, this.dL[j]); }
     const g = this.dust.geometry.attributes; g.position.needsUpdate = g.a.needsUpdate = g.s.needsUpdate = g.c.needsUpdate = true;
     this.dustMat.uniforms.vh.value = this.renderer.domElement.height;
   }
-  // the glass needs the scene behind it: drawn without the slab, at half size, before the frame
+  stepGrains(dt) { // in flight they fall; on the court they slide to a stop and stay
+    let any = false;
+    for (let j = 0; j < this.GN; j++) { if (!this.gM[j]) continue; any = true; const o = j * 3;
+      this.gV[o + 1] -= G * dt; this.gP[o] += this.gV[o] * dt; this.gP[o + 1] += this.gV[o + 1] * dt; this.gP[o + 2] += this.gV[o + 2] * dt;
+      if (this.gP[o + 1] <= 0.003) { this.gP[o + 1] = 0.003;
+        if (this.gV[o + 1] < -0.8) { this.gV[o + 1] *= -0.2; this.gV[o] *= 0.6; this.gV[o + 2] *= 0.6; } // a little hop
+        else { this.gV[o + 1] = 0; const fr = Math.exp(-dt * 9); this.gV[o] *= fr; this.gV[o + 2] *= fr; if (Math.hypot(this.gV[o], this.gV[o + 2]) < 0.01) this.gM[j] = 0; } } }
+    const g = this.grains.geometry.attributes; if (any) g.position.needsUpdate = true; g.a.needsUpdate = g.s.needsUpdate = g.c.needsUpdate = true;
+    this.grainMat.uniforms.vh.value = this.renderer.domElement.height;
+  }
+  blowGrains(x, z, range, s) {
+    for (let j = 0; j < this.GN; j++) { if (!this.gA[j]) continue; const o = j * 3, dx = this.gP[o] - x, dz = this.gP[o + 2] - z, d = Math.hypot(dx, dz); if (d > range || d < 1e-4) continue;
+      const f = s * Math.pow(1 - d / range, 1.5) * (0.6 + 0.8 * Math.random()); this.gV[o] += dx / d * f; this.gV[o + 2] += dz / d * f; this.gV[o + 1] += f * 0.35 * Math.random(); this.gM[j] = 1; }
+  }
+  // the glass needs the scene behind it: drawn without the glass, at half size, before the frame
   backdrop() {
-    if (!this.face.group.visible) return;
+    const vis = this.slabs.filter((sl) => sl.face.group.visible); if (!vis.length) return;
     const r = this.renderer, sz = r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(4, sz.x >> 1), h = Math.max(4, sz.y >> 1);
     if (this.bdRT.width !== w || this.bdRT.height !== h) this.bdRT.setSize(w, h);
     this.bdRes.value.set(w, h);
-    this.face.group.visible = false; r.setRenderTarget(this.bdRT); r.render(this.scene, this.cam); r.setRenderTarget(null); this.face.group.visible = true;
+    for (const sl of vis) sl.face.group.visible = false;
+    r.setRenderTarget(this.bdRT); r.render(this.scene, this.cam); r.setRenderTarget(null);
+    for (const sl of vis) sl.face.group.visible = true;
   }
 }

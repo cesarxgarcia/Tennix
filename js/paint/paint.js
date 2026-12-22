@@ -438,7 +438,7 @@ function clayBounce(t) {
 }
 
 const club = new Club(scene, ground);
-const home = new Home(renderer, scene, cam, COURT, P, { blowClay });
+const home = new Home(renderer, scene, cam, COURT, P, { blowClay }); window.__home = home; // for checks from the console
 if (HOMEONLY) P.home.on = true;
 homeBtn.classList.toggle('on', P.home.on);
 let homeLanded = false, homeClock = 0;
