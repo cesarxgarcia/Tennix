@@ -154,8 +154,43 @@ scene.add(buildCourt(), buildNet(), sideDots);
 const editor = new THREE.Group();
 scene.add(editor);
 
-const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 16, 12), tone(new THREE.MeshBasicMaterial({ wireframe: true }), 'ball'));
+// The ball: solid, in the ball colour, with a thick white seam (the real ball's curve) and a
+// CG logo, painted on it so the spin reads at any rpm. Repainted when the theme changes.
+const ballTex = new THREE.CanvasTexture(document.createElement('canvas'));
+ballTex.colorSpace = THREE.SRGBColorSpace;
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), new THREE.MeshBasicMaterial({ map: ballTex }));
 scene.add(ballMesh);
+function paintBall() {
+  const W = 1024, H = 512, w = 512, h = 256, SEAM = 0.1; // seam half-width, radians
+  // the seam: a closed curve on the sphere; turned so the clear patch for the logo sits on the equator
+  const seamPts = (swap) => { const b = 0.25, a = 1 - b, z = 2 * Math.sqrt(a * b), p = [];
+    for (let i = 0; i < 240; i++) { const t = i / 240 * Math.PI * 2, v = [a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), z * Math.sin(2 * t)];
+      p.push(swap ? [v[0], v[2], v[1]] : v); } return p; };
+  const dirOf = (px, py, ww, hh) => { const th = (py + 0.5) / hh * Math.PI, ph = (px + 0.5) / ww * Math.PI * 2;
+    return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; };
+  const near = (pts, d) => { let m = -2; for (const q of pts) { const c = q[0] * d[0] + q[1] * d[1] + q[2] * d[2]; if (c > m) m = c; } return Math.acos(Math.min(1, m)); };
+  let best = null;
+  for (const swap of [false, true]) { const pts = seamPts(swap); let far = { d: -1 };
+    for (let py = 4; py < 64; py += 4) for (let px = 0; px < 128; px += 4) { const d = near(pts, dirOf(px, py, 128, 64)); if (d > far.d) far = { d, px, py }; }
+    const lat = Math.abs(far.py / 64 - 0.5); if (!best || lat < best.lat) best = { pts, far, lat }; }
+  const small = document.createElement('canvas'); small.width = w; small.height = h;
+  const sg = small.getContext('2d'), img = sg.createImageData(w, h);
+  const hx = parseInt(C.ball.slice(1), 16), yb = [hx >> 16 & 255, hx >> 8 & 255, hx & 255];
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const d = near(best.pts, dirOf(px, py, w, h)), k = Math.min(1, Math.max(0, (SEAM - d) / 0.02 + 0.5)), o = (py * w + px) * 4; // soft edge
+    for (let c = 0; c < 3; c++) img.data[o + c] = Math.round(yb[c] + (255 - yb[c]) * k);
+    img.data[o + 3] = 255;
+  }
+  sg.putImageData(img, 0, 0);
+  const cv = ballTex.image; cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(small, 0, 0, W, H);
+  // the logo, on the clear patch (and its twin on the far side)
+  g.fillStyle = '#16181d'; g.font = '800 92px Geist, Inter, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const lx = best.far.px / 128 * W, ly = best.far.py / 64 * H;
+  for (const x of [lx, (lx + W / 2) % W]) g.fillText('CG', x, ly);
+  ballTex.needsUpdate = true;
+}
+paintBall();
 const traj = new THREE.Line(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial({ transparent: true, opacity: 0.5 }), 'ball'));
 const aimTicks = new THREE.LineSegments(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial(), 'cam'));
 const camPath = new THREE.Line(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial({ transparent: true, opacity: 0.75 }), 'cam'));
@@ -170,6 +205,35 @@ bounceRing.position.y = 0.004;
 const netRing = new THREE.Line(ringGeo(0.12), tone(new THREE.LineBasicMaterial(), 'ball'));
 netRing.rotation.x = Math.PI / 2;
 editor.add(bounceRing, netRing);
+// The landing pulse: two yellow rings ripple out on the court as the ball touches down.
+// They live in the scene (not the editor), so the shot shows them too.
+const PULSE = { life: 0.6, reach: 1.2, gap: 0.12 }; // seconds each ring lives, metres it spreads to, seconds between the rings
+const pulses = [0, 1].map(() => { const l = new THREE.Line(ringGeo(1, 64), tone(new THREE.LineBasicMaterial({ transparent: true }), 'ball')); l.visible = false; scene.add(l); return l; });
+// The ball's shadow on the court, straight below it (light from overhead): a soft disc that
+// grows fainter and wider as the ball rises, so its height reads at a glance.
+const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.55, 'rgba(255,255,255,0.6)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), tone(new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }), 'shadow'));
+shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 1; scene.add(shadow);
+function sizeShadow() { // after the view sets the ball's size
+  const h = Math.max(0, ballMesh.position.y - R);
+  shadow.position.set(ballMesh.position.x, 0.004, ballMesh.position.z);
+  shadow.scale.setScalar(ballMesh.scale.x * R * 2.6 * (1 + h * 0.35));
+  shadow.material.opacity = 0.85 / (1 + h * 0.8); // dark: it dims the court lines and grid beneath it
+  shadow.visible = ballMesh.visible;
+}
+function placePulse(t) {
+  const tb = S.timing.ballBounce, [bx, bz] = S.ball.bounce;
+  pulses.forEach((l, k) => {
+    const u = (t - tb - k * PULSE.gap) / PULSE.life;
+    l.visible = u > 0 && u < 1;
+    if (!l.visible) return;
+    const e = 1 - (1 - u) * (1 - u) * (1 - u); // fast out, easing as it spreads
+    l.position.set(bx, 0.006, bz); l.scale.setScalar(Math.max(0.01, e * PULSE.reach));
+    l.material.opacity = (1 - u) * (1 - u);
+  });
+}
 
 const racket = new Racket(C.racket, C.arm);
 tone(racket.mat, 'racket'); tone(racket.armMat, 'arm');
@@ -1297,6 +1361,7 @@ function updateFrustum() {
 function setFrame(t) {
   ballAt(t, ballMesh.position);
   spinBall(t);
+  placePulse(t);
   camAt(t);
   racket.update(S, t, sol);
   updateFrustum();
@@ -1534,6 +1599,7 @@ function applyTheme() {
   setTheme(darkMQ.matches ? 'dark' : 'light');
   for (const r of [rDir, rShot]) r.setClearColor(C.clear);
   retone(scene);
+  paintBall();
   const h = handleFor(U.sel);
   for (const m of handles) m.material.color.set(m === h ? C.sel : C[m.userData.tone]);
 }
@@ -1687,6 +1753,7 @@ function tick(now) {
     camPath.visible = frus.visible = lookLine.visible = aimTicks.visible = cOn;
     for (const h of handles) h.visible = handleShown(h);
     placeRings();
+    sizeShadow();
     sideDots.visible = dirCam === dirOrtho && Math.abs(dirCam.getWorldDirection(tmpDir).y) < 0.5; // side-on
     setLineView(dirCanvas.clientWidth, dirCanvas.clientHeight);
     rDir.render(scene, dirCam);
@@ -1696,6 +1763,7 @@ function tick(now) {
     for (const h of handles) h.visible = false;
     racket.group.visible = ballMesh.visible = traj.visible = trajIn.visible = bounceRing.visible = netRing.visible = camPath.visible = aimTicks.visible = true;
     sideDots.visible = false;
+    sizeShadow();
     setLineView(shotCanvas.clientWidth, shotCanvas.clientHeight);
     rShot.render(scene, shotCam);
     frus.visible = lookLine.visible = true;
