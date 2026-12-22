@@ -50,7 +50,7 @@ export const HOME_DEFAULTS = {
   sep: 0.6, // m between stacked screens when pulled (the front one above), so they knock into each other as they fall
   glassBounce: 0.3, // glass on glass
   photoTilt: null, // degrees the photo, pulled, leans its face toward the camera (null: square to the camera)
-  crackAt: 2, // the knocks a slab takes before it cracks (each hard landing counts about (speed/10 m/s)²); chips fly from the second hard knock on
+  life: 24, // drops a screen takes before it goes dead; the damage builds drop by drop toward it (the first: a hairline)
   snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
   hold: 0.85, // how little the field gives (damping, 1 = none): 0.85 = one small overshoot, then still
   letGo: 0.2, // s between the far side and the near side starting to sag
@@ -163,6 +163,21 @@ export class Home {
       vertexShader: 'attribute float a; attribute float s; attribute vec3 c; varying float vA; varying vec3 vC; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vC = c; gl_PointSize = max(1.5, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying float vA; varying vec3 vC; void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0 || vA < 0.002) discard; gl_FragColor = vec4(vC * (1.0 - 0.35 * (q.y + 0.5)), vA * smoothstep(1.0, 0.6, d));\n#include <colorspace_fragment>\n}' });
     this.grains = new THREE.Points(gg, this.grainMat); this.grains.frustumCulled = false; this.grains.renderOrder = 3; scene.add(this.grains);
+    // bits of glass chipped off: clear glass, no screen in them; splinter shaped, some catch the light; they bounce, then stay
+    const NB = this.BN = 4000; this.bP = new Float32Array(NB * 3); this.bV = new Float32Array(NB * 3); this.bA = new Float32Array(NB); this.bS = new Float32Array(NB); this.bR = new Float32Array(NB); this.bM = new Uint8Array(NB); this.bI = 0;
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.BufferAttribute(this.bP, 3)); bg.setAttribute('a', new THREE.BufferAttribute(this.bA, 1)); bg.setAttribute('s', new THREE.BufferAttribute(this.bS, 1)); bg.setAttribute('r', new THREE.BufferAttribute(this.bR, 1));
+    this.bitMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { vh: { value: 1000 } },
+      vertexShader: 'attribute float a; attribute float s; attribute float r; varying float vA; varying float vR; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vR = r; gl_PointSize = max(3.0, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `varying float vA; varying float vR; void main() {
+        vec2 q = (gl_PointCoord - 0.5) * 2.0; float t = vR * 6.2832; q = mat2(cos(t), -sin(t), sin(t), cos(t)) * q;
+        vec2 n1 = vec2(0.0, 1.0), n2 = normalize(vec2(0.87 + 0.5 * fract(vR * 7.0), -0.5)), n3 = normalize(vec2(-0.87, -0.5 + 0.6 * fract(vR * 13.0)));
+        float d = max(max(dot(q, n1), dot(q, n2)), dot(q, n3)) / (0.35 + 0.3 * fract(vR * 3.0)); if (d > 1.0 || vA < 0.002) discard;
+        float edge = smoothstep(0.55, 1.0, d), glint = step(0.7, fract(vR * 31.0)) * smoothstep(0.3, -0.4, dot(q, vec2(0.6, 0.8)));
+        gl_FragColor = vec4(mix(vec3(0.82, 0.9, 0.95), vec3(1.0), min(1.0, edge * 0.7 + glint)), vA * min(1.0, 0.45 + 0.55 * edge + 0.8 * glint));
+#include <colorspace_fragment>
+      }` });
+    this.bits = new THREE.Points(bg, this.bitMat); this.bits.frustumCulled = false; this.bits.renderOrder = 3; scene.add(this.bits);
 
     // the glass: every slab sees the scene drawn without the glass, at half size
     this.bdRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
@@ -198,7 +213,7 @@ export class Home {
       vertexShader: GROOVE_VERT, fragmentShader: GROOVE_FRAG, transparent: true, toneMapped: false, fog: false });
     face.setBackdrop(this.bdRT.texture, 0.39);
     face.setScreen(tex, w, h);
-    return { kind, w, h, radius, face, tex, body: null, dropped: false, dmg: 0, cracks: 0 };
+    return { kind, w, h, radius, face, tex, body: null, dropped: false, drops: 0, cracks: 0, tips: [] };
   }
 
   // ---------- sizes from the court, weights from the glass ----------
@@ -338,9 +353,9 @@ export class Home {
   // ---------- the sequence ----------
   reset() { // nothing down yet: the glass held up out of sight, nothing cut, no grains
     this.T = 0; this.active = false; this.ev = 0; this.over = null;
-    this.dA.fill(0); this.dL.fill(0); this.gA.fill(0); this.gM.fill(0);
+    this.dA.fill(0); this.dL.fill(0); this.gA.fill(0); this.gM.fill(0); this.bA.fill(0); this.bM.fill(0);
     for (const s of this.secs) { s.hover = false; s.field = 0; }
-    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false; if (sl.body) sl.body.collisionResponse = true; sl.dmg = 0; if (sl.cracks) this.mend(sl);
+    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false; if (sl.body) sl.body.collisionResponse = true; sl.drops = 0; if (sl.base) this.mend(sl);
       if (sl.body) { sl.body.type = CANNON.Body.KINEMATIC; sl.body.position.set(0, 60, 0); sl.body.velocity.setZero(); sl.body.angularVelocity.setZero(); } }
   }
   land() { // boom: each slab falls in turn, the photo first, then Confirmo's
@@ -378,7 +393,7 @@ export class Home {
     for (const sl of sec.slabs) { if (!sl.dropped) continue; const b = sl.body; b.wakeUp(); b.collisionResponse = true;
       const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
       const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
-      for (const q of pts) q.from = H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later
+      for (const q of pts) q.from = sl.kind === 'disc' ? 0 : H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later (the photo lets go all round at once: it drops straight down, at its tilt)
       sl.hold = pts; sl.release = 0;
     }
   }
@@ -407,7 +422,8 @@ export class Home {
         for (const q of sl.hold) { const k = Math.min(1, Math.max(0, (sl.release - q.from) / Math.max(0.01, H.sag))), hold = 1 - k * k * (3 - 2 * k); if (hold <= 0) continue; left++;
           const wp = b.quaternion.vmult(q.lp), vp = b.velocity.vadd(b.angularVelocity.cross(wp));
           b.applyForce(new CANNON.Vec3(-vp.x * 6 * m / N * hold, (G - vp.y * 6) * m / N * hold, -vp.z * 6 * m / N * hold), wp); }
-        if (!left) { sl.release = -1; // the field is gone: a last twist and drift as it drops, so it lands somewhere else every time
+        if (!left && sl.kind === 'disc') sl.release = -1;
+        else if (!left) { sl.release = -1; // the field is gone: a last twist and drift as it drops, so it lands somewhere else every time
           b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), rnd(-1.2, 1.2), rnd(-0.6, 0.6)), b.angularVelocity);
           b.velocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), 0, rnd(-0.6, 0.6)), b.velocity); }
       }
@@ -440,8 +456,8 @@ export class Home {
     for (const sl of this.slabs) if (this.active && !sl.dropped && this.T >= sl.dropAt) this.drop(sl);
     // hits: dust and grains, and a jolt for the name's letters
     while (this.active && this.ev < this.events.length && this.events[this.ev].t <= this.T) this.hit(this.events[this.ev++]);
-    this.stepDust(dt); this.stepGrains(dt);
-    this.dmgT = (this.dmgT || 0) + dt; if (this.dmgT > 1 / 20) { for (const sl of this.slabs) if (sl.cracks && (sl.blots?.length || sl.cols?.length || sl.rows?.length)) this.paintDmg(sl, this.dmgT); this.dmgT = 0; } // the dead display spreads, the stuck columns flicker
+    this.stepDust(dt); this.stepGrains(dt); this.stepBits(dt);
+    this.dmgT = (this.dmgT || 0) + dt; if (this.dmgT > 1 / 20) { for (const sl of this.slabs) if (sl.base && ((sl.dead && sl.dead.t < 1) || (!sl.dead && (sl.blots.length || sl.cols.length || sl.rows.length)))) this.paintDmg(sl, this.dmgT); this.dmgT = 0; } // the dead display spreads, the stuck columns flicker
     this.shakeV *= Math.exp(-dt * 14);
     if (!this.slabs.some((sl) => sl.dropped)) return;
     this.world.step(1 / 240, Math.min(dt, 1 / 15), 16);
@@ -466,74 +482,95 @@ export class Home {
   }
 
   // ---------- knocks: a jolt, chips, cracks ----------
-  knock(sl, e) {
+  knock(sl, e) { // every real drop wears the glass a little more, and the damage compounds toward 'life' drops
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), now = this.T; if (!this.active || v < 1.5) return;
     if (now - (sl.lastKnock ?? -9) < 0.25) return; sl.lastKnock = now; // one knock per landing, not one per contact point
     this.shakeV = Math.min(0.004, this.shakeV + 1.5e-6 * sl.body.mass * v);
-    if (v < 2.5) return;
+    if (v < 4) return; // a drop, not a bounce or a nudge
     const H = this.P.home, b = sl.body, r = e.contact.bi === b ? e.contact.ri : e.contact.rj, at = r.vadd(b.position);
-    const before = sl.dmg; sl.dmg += (v / 10) ** 2;
-    if (before > 0.3) this.chips(at, Math.round(Math.min(40, 6 + sl.dmg * 10) * Math.min(1, v / 6))); // worn glass chips at the edge it lands on
-    if (Math.floor(sl.dmg / H.crackAt) > Math.floor(before / H.crackAt)) { // and cracks, from where it was hit
-      const lp = b.quaternion.conjugate().vmult(r); this.crack(sl, lp.x / sl.s + sl.w / 2, lp.z / sl.s + sl.h / 2, v); }
+    const n = ++sl.drops, s = Math.min(1, n / H.life), lp = b.quaternion.conjugate().vmult(r), px = lp.x / sl.s + sl.w / 2, py = lp.z / sl.s + sl.h / 2;
+    if (n >= 2) { this.chips(at, Math.round(1 + 30 * s * s + rnd(0, 2))); this.notch(sl, px, py, s); } // from the second drop the edge chips, more each time
+    this.crack(sl, px, py, n);
   }
-  chips(at, n) { // splinters of glass, thrown out from the knock: they land and stay, glinting
-    for (let i = 0; i < n; i++) { const j = this.gI = (this.gI + 1) % this.GN, a = Math.random() * Math.PI * 2, sp = rnd(0.3, 2.2);
-      this.gP[j * 3] = at.x; this.gP[j * 3 + 1] = Math.max(0.01, at.y); this.gP[j * 3 + 2] = at.z;
-      this.gV[j * 3] = Math.cos(a) * sp; this.gV[j * 3 + 1] = rnd(0.5, 2.5); this.gV[j * 3 + 2] = Math.sin(a) * sp;
-      const l = rnd(0.82, 1.0); this.gC[j * 3] = l * 0.93; this.gC[j * 3 + 1] = l * 0.97; this.gC[j * 3 + 2] = l;
-      this.gS[j] = rnd(0.004, 0.014); this.gA[j] = 1; this.gM[j] = 1; }
+  chips(at, n) { // bits of glass thrown out from the knock
+    for (let i = 0; i < n; i++) { const j = this.bI = (this.bI + 1) % this.BN, a = Math.random() * Math.PI * 2, sp = rnd(0.4, 2.4);
+      this.bP[j * 3] = at.x; this.bP[j * 3 + 1] = Math.max(0.01, at.y); this.bP[j * 3 + 2] = at.z;
+      this.bV[j * 3] = Math.cos(a) * sp; this.bV[j * 3 + 1] = rnd(1, 3.2); this.bV[j * 3 + 2] = Math.sin(a) * sp;
+      this.bS[j] = rnd(0.02, 0.06); this.bR[j] = Math.random(); this.bA[j] = 1; this.bM[j] = 1; } // size in proportion: the glass is ~17x a phone's, so a 1-3 mm chip is 2-6 cm
   }
-  // a cracked screen, as a phone's: the glass breaks in a spider web from where it was hit (rays, rings between them, a
-  // crushed centre that catches the light), and each shard of the web sits a little off: the picture under it is shifted
-  // and turned a hair, so nothing lines up across a crack. Behind the glass the display goes: a blot of dead pixels with
-  // a coloured fringe spreads from the hit, lines of stuck colour cross the whole screen (up and down, some across), a row
-  // smears. The coin cracks too; it has no display.
+  stepBits(dt) { // glass bounces off the court a few times, skids, and stays
+    let any = false;
+    for (let j = 0; j < this.BN; j++) { if (!this.bM[j]) continue; any = true; const o = j * 3;
+      this.bV[o + 1] -= G * dt; this.bP[o] += this.bV[o] * dt; this.bP[o + 1] += this.bV[o + 1] * dt; this.bP[o + 2] += this.bV[o + 2] * dt;
+      if (this.bP[o + 1] <= 0.003) { this.bP[o + 1] = 0.003;
+        if (this.bV[o + 1] < -0.5) { this.bV[o + 1] *= -0.42; this.bV[o] *= 0.75; this.bV[o + 2] *= 0.75; this.bR[j] = (this.bR[j] + rnd(0.1, 0.4)) % 1; } // a bounce, and a turn
+        else { this.bV[o + 1] = 0; const fr = Math.exp(-dt * 5); this.bV[o] *= fr; this.bV[o + 2] *= fr; if (Math.hypot(this.bV[o], this.bV[o + 2]) < 0.01) this.bM[j] = 0; } } }
+    const g = this.bits.geometry.attributes; if (any) g.position.needsUpdate = true; g.a.needsUpdate = g.s.needsUpdate = g.r.needsUpdate = true;
+    this.bitMat.uniforms.vh.value = this.renderer.domElement.height;
+  }
+  notch(sl, px, py, s) { // where a bit came off, the glass's edge has a bite out of it (the screen under it stays)
+    this.dmgLayers(sl); const g = sl.web.getContext('2d'), k = sl.web.width / sl.w; let ex, ey, nx, ny;
+    if (sl.kind === 'disc') { const c = sl.w / 2, a = Math.atan2(py - c, px - c); ex = c + Math.cos(a) * (c - 1); ey = c + Math.sin(a) * (c - 1); nx = -Math.cos(a); ny = -Math.sin(a); }
+    else { const d = [px, sl.w - px, py, sl.h - py], m = d.indexOf(Math.min(...d)); ex = m === 0 ? 1 : m === 1 ? sl.w - 1 : Math.min(sl.w - 8, Math.max(8, px)); ey = m === 2 ? 1 : m === 3 ? sl.h - 1 : Math.min(sl.h - 8, Math.max(8, py)); nx = m === 0 ? 1 : m === 1 ? -1 : 0; ny = m === 2 ? 1 : m === 3 ? -1 : 0; }
+    const sz = rnd(2, 4) + 10 * s, tx = -ny, ty = nx, pts = [];
+    for (let i = 0; i <= 6; i++) { const u = i / 6 * 2 - 1, dep = sz * (1 - u * u) * rnd(0.5, 1.1); pts.push([ex + tx * u * sz + nx * dep, ey + ty * u * sz + ny * dep]); }
+    g.save(); g.scale(k, k); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.fillStyle = 'rgba(255,255,255,0.28)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 0.8; g.stroke(); g.restore();
+    this.paintDmg(sl, 0);
+  }
+  // a cracked screen, as a phone's, built up drop by drop: the first drop leaves a hairline; each one after runs the old
+  // cracks on and breaks a bigger web where it hit (rays, then rings, then a crushed centre). Under the web each shard sits a
+  // little off, more as it gets worse. The display goes in stages: lines first, then dead blots, then smears; at 'life'
+  // drops it dies. The photo is paper: its glass cracks, the paper under it stays whole.
   dmgLayers(sl) {
     if (sl.base) return; const cv = sl.tex.image, mk = () => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; return c; };
-    sl.base = mk(); sl.base.getContext('2d').drawImage(cv, 0, 0); sl.web = mk(); sl.disp = mk(); sl.blots = []; sl.cols = []; sl.rows = []; sl.smears = []; sl.shards = [];
+    sl.base = mk(); sl.base.getContext('2d').drawImage(cv, 0, 0); sl.web = mk(); sl.disp = mk(); sl.blots = []; sl.cols = []; sl.rows = []; sl.smears = []; sl.shards = []; sl.tips = []; sl.dead = null;
   }
-  crack(sl, px, py, v) {
+  crack(sl, px, py, n) {
     this.dmgLayers(sl);
-    const k = sl.tex.image.width / sl.w, g = sl.web.getContext('2d'), sev = Math.min(1, v / 10);
+    const H = this.P.home, s = Math.min(1, n / H.life), D = Math.min(sl.w, sl.h), k = sl.tex.image.width / sl.w, g = sl.web.getContext('2d');
     px = Math.min(sl.w - 4, Math.max(4, px)); py = Math.min(sl.h - 4, Math.max(4, py));
+    if (sl.kind === 'disc') { const c = sl.w / 2, d = Math.hypot(px - c, py - c); if (d > c - 4) { px = c + (px - c) * (c - 4) / d; py = c + (py - c) * (c - 4) / d; } }
     g.save(); g.scale(k, k); g.lineCap = 'round'; g.lineJoin = 'round';
-    const L = Math.min(sl.w, sl.h) * (0.45 + 0.6 * sev), n = 7 + Math.floor(Math.random() * 6), rays = [];
     const stroke = (pts, w, a = 0.9) => { for (const [col, lw, o] of [[`rgba(0,0,0,${0.35 * a})`, w + 0.7, 0.5], [`rgba(255,255,255,${a})`, w, 0]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + o, y + o) : g.moveTo(x + o, y + o))); g.stroke(); } };
+    // the old cracks run on
+    const run = sl.tips.slice().sort(() => Math.random() - 0.5).slice(0, 3 + Math.round(9 * s)); // some of the old cracks run on
+    for (const t of run) { const pts = [[t.x, t.y]], len = D * rnd(0.03, 0.1) * (0.4 + s); let l = 0;
+      while (l < len) { const st = rnd(5, 14); t.a += rnd(-0.25, 0.25); t.x += Math.cos(t.a) * st; t.y += Math.sin(t.a) * st; l += st; pts.push([t.x, t.y]); }
+      stroke(pts, t.w); t.w = Math.max(0.5, t.w * 0.9); }
+    // the new break, bigger as the glass weakens
+    const L = D * (0.04 + 0.7 * Math.pow(s, 0.8)), nr = Math.max(1, Math.round(1 + 11 * s + rnd(-1, 1.5))), rays = [];
     const ray = (x, y, a, len, w, depth, keep) => { const pts = [[x, y]]; let l = 0;
-      while (l < len) { const st = rnd(5, 16); a += rnd(-0.28, 0.28); x += Math.cos(a) * st; y += Math.sin(a) * st; l += st; pts.push([x, y]);
-        if (depth < 2 && Math.random() < 0.07) ray(x, y, a + rnd(-1, 1), (len - l) * rnd(0.3, 0.7), w * 0.7, depth + 1, false); }
-      stroke(pts, w); if (keep) rays.push(pts); };
-    for (let i = 0; i < n; i++) ray(px, py, i / n * Math.PI * 2 + rnd(-0.25, 0.25), L * rnd(0.55, 1), rnd(0.8, 1.5), 0, true);
-    // a point, and a stretch, along a ray (by distance along it)
+      while (l < len) { const st = rnd(4, 14); a += rnd(-0.28, 0.28); x += Math.cos(a) * st; y += Math.sin(a) * st; l += st; pts.push([x, y]);
+        if (depth < 2 && n >= 3 && Math.random() < 0.07) ray(x, y, a + rnd(-1, 1), (len - l) * rnd(0.3, 0.7), w * 0.7, depth + 1, false); }
+      stroke(pts, w); if (keep) rays.push(pts); sl.tips.push({ x, y, a, w }); if (sl.tips.length > 40) sl.tips.shift(); };
+    const a0 = rnd(0, 6.283); for (let i = 0; i < nr; i++) ray(px, py, a0 + i / nr * Math.PI * 2 + rnd(-0.25, 0.25), L * rnd(0.55, 1), rnd(0.6, 1.0) + 0.6 * s, 0, true);
     const at = (pts, r) => { let acc = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + d >= r) { const t = (r - acc) / d; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } acc += d; } return null; };
     const slice = (pts, r0, r1) => { const out = [at(pts, r0)]; let acc = 0; for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc > r0 && acc < r1) out.push(pts[i]); } out.push(at(pts, r1)); return out; };
-    // the rings, and the shards they cut: each shard moved and turned a little, more near the hit
-    for (let i = 0; i < rays.length; i++) { const A = rays[i], B = rays[(i + 1) % rays.length], nr = 2 + Math.floor(Math.random() * 3);
+    if (n >= 3 && rays.length >= 3) for (let i = 0; i < rays.length; i++) { // rings, and the shards they cut
+      const A = rays[i], B = rays[(i + 1) % rays.length], nring = Math.min(4, 1 + Math.floor(s * 4 + rnd(0, 1.5)));
       let rA0 = 0, rB0 = 0, mid0 = null;
-      for (let j = 1; j <= nr; j++) { const r = L * 0.1 * j ** 1.45, rA = r * rnd(0.85, 1.15), rB = r * rnd(0.85, 1.15), a = at(A, rA), b = at(B, rB); if (!a || !b) break;
+      for (let j = 1; j <= nring; j++) { const r = L * 0.1 * j ** 1.45, rA = r * rnd(0.85, 1.15), rB = r * rnd(0.85, 1.15), a = at(A, rA), b = at(B, rB); if (!a || !b) break;
         const mid = [(a[0] + b[0]) / 2 + rnd(-3, 3), (a[1] + b[1]) / 2 + rnd(-3, 3)]; stroke([a, mid, b], rnd(0.5, 1), 0.75);
-        const poly = [...slice(A, rA0, rA), mid, ...slice(B, rB0, rB).reverse()]; if (mid0) poly.push(mid0);
-        const cx = poly.reduce((s2, p) => s2 + p[0], 0) / poly.length, cy = poly.reduce((s2, p) => s2 + p[1], 0) / poly.length, off = rnd(1.5, 4.5) * (0.6 + sev) / Math.sqrt(j), ang = rnd(0, 6.283);
-        sl.shards.push({ poly, cx, cy, dx: Math.cos(ang) * off, dy: Math.sin(ang) * off, rot: rnd(-0.008, 0.008), tint: Math.random() < 0.5 ? `rgba(255,255,255,${rnd(0.03, 0.08)})` : `rgba(0,0,0,${rnd(0.005, 0.025)})` });
+        if (sl.kind === 'rect') { const poly = [...slice(A, rA0, rA), mid, ...slice(B, rB0, rB).reverse()]; if (mid0) poly.push(mid0);
+          const cx = poly.reduce((q, p) => q + p[0], 0) / poly.length, cy = poly.reduce((q, p) => q + p[1], 0) / poly.length, off = rnd(1.5, 4.5) * (0.3 + 1.2 * s) / Math.sqrt(j), ang = rnd(0, 6.283);
+          sl.shards.push({ poly, cx, cy, dx: Math.cos(ang) * off, dy: Math.sin(ang) * off, rot: rnd(-0.008, 0.008) * (0.3 + s), tint: Math.random() < 0.5 ? `rgba(255,255,255,${rnd(0.03, 0.08)})` : `rgba(0,0,0,${rnd(0.005, 0.025)})` }); }
         rA0 = rA; rB0 = rB; mid0 = mid; } }
-    // the crushed centre
-    for (let i = 0; i < 26; i++) { const a = rnd(0, 6.283), r = rnd(0, 16) * (0.6 + sev), x = px + Math.cos(a) * r, y = py + Math.sin(a) * r, sz = rnd(1.5, 5);
+    if (n >= 3) for (let i = 0; i < 4 + 22 * s; i++) { const a = rnd(0, 6.283), r = rnd(0, 16) * (0.3 + s), x = px + Math.cos(a) * r, y = py + Math.sin(a) * r, sz = rnd(1.5, 5); // the crushed centre
       g.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${rnd(0.15, 0.5)})` : `rgba(0,0,0,${rnd(0.1, 0.35)})`;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-sz, sz), y + rnd(-sz, sz)); g.lineTo(x + rnd(-sz, sz), y + rnd(-sz, sz)); g.closePath(); g.fill(); }
     g.restore(); sl.cracks++;
-    if (sl.kind === 'rect') { // the display behind it
+    if (sl.kind === 'rect' && !sl.dead) { // the display behind it, in stages
       const fr = ['#7a2cff', '#18ff9a', '#ff2bd6', '#2be6ff', '#ffe14a'], pick = () => fr[Math.floor(Math.random() * fr.length)];
       const blot = (x, y, rmax, delay) => sl.blots.push({ x, y, r: 0, rmax, t: -delay, fringe: pick(), h: Array.from({ length: 5 }, (_, i) => [rnd(0, 0.35) / (i + 1), rnd(0, 6.283)]) });
-      blot(px, py, rnd(25, 70) * (0.5 + sev), 0);
-      for (let i = 0; i < Math.floor(rnd(0, 3.5)); i++) { const a = rnd(0, 6.283), d = rnd(20, 70); blot(px + Math.cos(a) * d, py + Math.sin(a) * d, rnd(10, 35) * (0.5 + sev), rnd(0.4, 2.5)); }
-      // lines across the whole screen: a bunch up and down through the hit, some across; some solid, some broken into pixels of two colours
       const line = (pos, len) => { const col = Math.random() < 0.2 ? '#ffffff' : pick(), col2 = Math.random() < 0.4 ? pick() : null, segs = [];
         if (col2) for (let t = 0; t < len; t += rnd(2, 14)) segs.push([t, rnd(1, 8)]);
         return { pos, w: rnd(0.6, 2.4), col, col2, segs, flick: rnd(0, 1) }; };
-      if (Math.random() < 0.85) { const nb = 1 + Math.floor(rnd(0, 6)), x0 = px + rnd(-40, 40); for (let i = 0; i < nb; i++) sl.cols.push(line(x0 + i * rnd(1.5, 5), sl.h)); }
-      if (Math.random() < 0.5) { const nb = 1 + Math.floor(rnd(0, 3)), y0 = py + rnd(-60, 60); for (let i = 0; i < nb; i++) sl.rows.push(line(y0 + i * rnd(1.5, 5), sl.w)); }
-      if (Math.random() < 0.5) sl.smears.push({ y: py + rnd(-20, 20), h: rnd(6, 30), dir: Math.random() < 0.5 ? 1 : -1 });
+      if (n >= 5 && Math.random() < 0.3 + 0.6 * s) { const nb = 1 + Math.floor(rnd(0, 1 + 5 * s)), x0 = px + rnd(-40, 40); for (let i = 0; i < nb; i++) sl.cols.push(line(x0 + i * rnd(1.5, 5), sl.h)); }
+      if (n >= 8 && Math.random() < 0.2 + 0.5 * s) { const nb = 1 + Math.floor(rnd(0, 1 + 2 * s)), y0 = py + rnd(-60, 60); for (let i = 0; i < nb; i++) sl.rows.push(line(y0 + i * rnd(1.5, 5), sl.w)); }
+      if (n >= 6 && Math.random() < 0.25 + 0.5 * s) { blot(px, py, rnd(15, 45) * (0.4 + 1.4 * s), 0); if (n >= 14) for (let i = 0; i < Math.floor(rnd(0, 3)); i++) { const a = rnd(0, 6.283), d = rnd(20, 70); blot(px + Math.cos(a) * d, py + Math.sin(a) * d, rnd(10, 35) * (0.4 + s), rnd(0.4, 2.5)); } }
+      if (n >= 10 && Math.random() < 0.5) sl.smears.push({ y: py + rnd(-20, 20), h: rnd(6, 30), dir: Math.random() < 0.5 ? 1 : -1 });
+      if (n >= H.life) sl.dead = { t: 0 }; // the phone dies: a last flicker, then black under the broken glass
     }
     this.paintDmg(sl, 0);
   }
@@ -554,6 +591,8 @@ export class Home {
       d.shadowColor = b.fringe; d.shadowBlur = Math.max(2, b.r * 0.35) * k; d.fillStyle = b.fringe; shape(1.06); d.fill();
       d.shadowColor = 'rgba(0,0,0,0.9)'; d.shadowBlur = 3 * k; d.fillStyle = '#020203'; shape(1); d.fill(); d.shadowBlur = 0; }
     d.restore(); d.shadowBlur = 0;
+    if (sl.dead) { sl.dead.t += dt; const a = Math.min(1, sl.dead.t / 0.8), fl = a < 1 && Math.random() < 0.5 ? Math.random() * 0.6 : 0; // dead: it flickers out to black
+      d.fillStyle = `rgba(6,7,9,${Math.min(1, a + fl)})`; d.fillRect(0, 0, cv.width, cv.height); }
     const g = cv.getContext('2d'); g.drawImage(sl.disp, 0, 0);
     for (const s2 of sl.shards) { // each shard shows the display a little moved and turned
       g.save(); g.scale(k, k); g.beginPath(); s2.poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip();
@@ -561,7 +600,7 @@ export class Home {
       g.drawImage(sl.disp, 0, 0, sl.w, sl.h); g.fillStyle = s2.tint; g.fillRect(-20, -20, sl.w + 40, sl.h + 40); g.restore(); }
     g.drawImage(sl.web, 0, 0); sl.tex.needsUpdate = true;
   }
-  mend(sl) { if (!sl.base) return; const g = sl.tex.image.getContext('2d'); g.drawImage(sl.base, 0, 0); sl.tex.needsUpdate = true; sl.cracks = 0; sl.web.getContext('2d').clearRect(0, 0, sl.web.width, sl.web.height); sl.blots = []; sl.cols = []; sl.rows = []; sl.smears = []; sl.shards = []; } // a new load: new glass
+  mend(sl) { if (!sl.base) return; const g = sl.tex.image.getContext('2d'); g.drawImage(sl.base, 0, 0); sl.tex.needsUpdate = true; sl.cracks = 0; sl.web.getContext('2d').clearRect(0, 0, sl.web.width, sl.web.height); sl.blots = []; sl.cols = []; sl.rows = []; sl.smears = []; sl.shards = []; sl.tips = []; sl.dead = null; } // a new load: new glass
 
   get shake() { return this.shakeV * this.P.home.shake; } // the jolt to add to the camera, radians
   get stats() { return this.slabs.map((sl) => ({ section: sl.sec.id, w: +sl.W2.toFixed(3), h: +sl.H2.toFixed(3), th: +sl.th.toFixed(4), kg: +sl.kg.toFixed(1) })); }

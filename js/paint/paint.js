@@ -791,7 +791,7 @@ function showGroup() {
     num(H, 'shrink', 'Glass size, against its frame (pulled up, it grows into it)', '\u00d7', { min: 0.4, max: 1, step: 0.01 });
     num(H, 'sep', 'Gap between stacked screens when pulled', 'm', { min: 0, max: 2, step: 0.05 });
     num(H, 'glassBounce', 'Bounce, glass on glass', '', { min: 0, max: 0.9, step: 0.01 });
-    num(H, 'crackAt', 'Knocks before a crack', '', { min: 0.2, max: 5, step: 0.1 });
+    num(H, 'life', 'Drops before a screen dies', '', { min: 2, max: 60, step: 1, digits: 0 });
     num(H, 'snap', 'Snap into place (higher = harder)', '', { min: 3, max: 40, step: 1, digits: 0 });
     num(H, 'hold', 'Field give (1 = no overshoot)', '', { min: 0.3, max: 1.2, step: 0.05 });
     num(H, 'letGo', 'Far side starts to sag before the near side by', 's', { min: 0, max: 1.5, step: 0.05 });
