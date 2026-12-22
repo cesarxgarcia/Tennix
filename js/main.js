@@ -38,7 +38,7 @@ let sol = null;
 const rig = new ShotRig();
 let keys = []; // shots resolved to their moments, in time order
 const M = {}; // markers
-window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; }, get shotCam() { return shotCam; }, get dirCam() { return dirCam; }, get rings() { return aimRings; }, camAt: (t) => camAt(t, false), ballAt: (t, o) => ballAt(t, o) }; // console access while tuning
+window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; }, get shotCam() { return shotCam; }, get dirCam() { return dirCam; }, get rings() { return aimRings; }, get knobs() { return aimKnobs; }, camAt: (t) => camAt(t, false), ballAt: (t, o) => ballAt(t, o) }; // console access while tuning
 
 // ---------- history + saving ----------
 let undo = [], redo = [], committed = '';
@@ -302,6 +302,7 @@ const knobGeo = new THREE.SphereGeometry(1, 12, 8);
 const mkKnob = () => { const m = new THREE.Mesh(knobGeo, new THREE.MeshBasicMaterial({ color: C.cam, depthTest: false, transparent: true })); m.renderOrder = 12; return m; };
 const aimRings = { pan: mkRing(), tilt: mkRing() }, aimKnobs = { pan: mkKnob(), tilt: mkKnob() };
 scene.add(aimRings.pan, aimRings.tilt, aimKnobs.pan, aimKnobs.tilt);
+const ringShown = { pan: false, tilt: false };
 let ringHot = null, ringDrag = null, ringsOn = false; // ringsOn: drawn in the Director view this frame
 const ringShot = () => U.sel && U.sel.kind === 'cam' && S.shots[U.sel.idx] ? U.sel.idx : -1;
 // World size of one screen pixel at a point, in the Director view.
@@ -310,27 +311,46 @@ function pxAt(q) {
   if (dirCam === dirOrtho) return (dirOrtho.top - dirOrtho.bottom) / dirOrtho.zoom / H;
   return 2 * dirCam.position.distanceTo(q) * Math.tan(rad(dirCam.fov / 2)) / H;
 }
-const RING_PX = 120; // ring radius on screen
+// The rings sit just outside the move arrows (their tips reach 0.6 of the arrows' scale),
+// so the dots on the rings never land on an arrow.
+function arrowScale(c) {
+  const f = dirCam === dirOrtho ? (dirOrtho.top - dirOrtho.bottom) / dirOrtho.zoom
+    : dirCam.position.distanceTo(c) * Math.min(1.9 * Math.tan(rad(dirCam.fov / 2)) / dirCam.zoom, 7);
+  return f * tc.size / 4;
+}
+// The tilt ring stands along the heading; in Side view it faces you, so it reads as a full circle.
+const viewDir = () => dirCam.getWorldDirection(new V3());
 function ringPlane(k, sh) {
   const c = new V3(...sh.p);
-  const n = k === 'pan' ? new V3(0, 1, 0) : rightOf(sh.yaw).normalize(); // the tilt ring stands along the heading
-  return { c, n, r: RING_PX * pxAt(c) };
+  let n = new V3(0, 1, 0);
+  if (k === 'tilt') {
+    const v = viewDir(); v.y = 0;
+    n = U.view === 'side' && v.lengthSq() > 1e-6 ? v.normalize() : rightOf(sh.yaw).normalize();
+  }
+  // The heading laid into the tilt ring: up/down is measured from it.
+  let f = forwardOf(sh.yaw, 0, new V3()); f.addScaledVector(n, -f.dot(n));
+  if (k === 'tilt' && f.lengthSq() < 0.01) f = new V3(0, 1, 0).cross(n);
+  return { c, n, f: f.normalize(), r: 1.05 * arrowScale(c) };
 }
+// A ring seen edge on is only a line: it hides and can't be grabbed (Top shows the flat ring, Side the upright one).
+const edgeOn = (P) => Math.abs(viewDir().dot(P.n)) < 0.15;
 function placeRings() {
   const i = ringShot(), on = i >= 0 && U.show.cam !== false && U.show.stops !== false && U.group === 'camera';
   ringsOn = on;
-  for (const k of ['pan', 'tilt']) { aimRings[k].visible = aimKnobs[k].visible = on; }
+  for (const k of ['pan', 'tilt']) { aimRings[k].visible = aimKnobs[k].visible = ringShown[k] = on; }
   if (!on) return;
   const sh = S.shots[i];
   for (const k of ['pan', 'tilt']) {
-    const { c, n, r } = ringPlane(k, sh), ring = aimRings[k];
+    const P = ringPlane(k, sh), { c, n, r } = P, ring = aimRings[k];
+    const shown = !edgeOn(P); ring.visible = aimKnobs[k].visible = ringShown[k] = shown;
+    if (!shown) continue;
     ring.position.copy(c); ring.scale.setScalar(r);
     ring.quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
     const hot = ringDrag ? ringDrag.k === k : ringHot === k, col = hot ? C.sel : C.cam;
     ring.material.color.set(col); ring.material.opacity = hot ? 1 : 0.8;
-    const d = k === 'pan' ? forwardOf(sh.yaw, 0, tmpDir) : forwardOf(sh.yaw, sh.pitch, tmpDir);
+    const d = k === 'pan' ? forwardOf(sh.yaw, 0, tmpDir) : tmpDir.copy(P.f).multiplyScalar(Math.cos(rad(sh.pitch))).add(new V3(0, -Math.sin(rad(sh.pitch)), 0));
     aimKnobs[k].position.copy(c).addScaledVector(d, r);
-    aimKnobs[k].scale.setScalar(5 * pxAt(aimKnobs[k].position));
+    aimKnobs[k].scale.setScalar(7 * pxAt(aimKnobs[k].position));
     aimKnobs[k].material.color.set(col);
   }
 }
@@ -347,11 +367,19 @@ function ringHit(ray, P, minCos) {
 }
 function ringUnder(e) {
   const i = ringShot();
-  if (i < 0 || !ringsOn || tc.axis !== null) return null;
-  const ray = rayAt(e), sh = S.shots[i];
-  let best = null, bestD = 9; // within 9 px of the ring
+  if (i < 0 || !ringsOn) return null;
+  // The dots win over everything, the move arrows included: within 16 px of one, it's yours.
+  const r = dirCanvas.getBoundingClientRect();
   for (const k of ['pan', 'tilt']) {
-    const P = ringPlane(k, sh), hit = ringHit(ray, P, 0.12);
+    if (!ringShown[k]) continue;
+    const q = aimKnobs[k].position.clone().project(dirCam);
+    if (Math.hypot(r.left + (q.x + 1) / 2 * r.width - e.clientX, r.top + (1 - q.y) / 2 * r.height - e.clientY) < 16) return k;
+  }
+  if (tc.axis !== null) return null;
+  const ray = rayAt(e), sh = S.shots[i];
+  let best = null, bestD = 12; // within 12 px of the ring
+  for (const k of ['pan', 'tilt']) {
+    const P = ringPlane(k, sh), hit = edgeOn(P) ? null : ringHit(ray, P, 0.12);
     if (!hit) continue;
     const dpx = Math.abs(hit.distanceTo(P.c) - P.r) / pxAt(hit);
     if (dpx < bestD) { bestD = dpx; best = k; }
@@ -359,7 +387,7 @@ function ringUnder(e) {
   return best;
 }
 function turnByRing(e) {
-  const sh = S.shots[ringDrag.i], P = ringPlane(ringDrag.k, sh), hit = ringHit(rayAt(e), P, 0.02);
+  const sh = S.shots[ringDrag.i], P = ringDrag.P, hit = ringHit(rayAt(e), P, 0.02);
   if (!hit) return;
   const d = hit.sub(P.c);
   if (ringDrag.k === 'pan') {
@@ -369,7 +397,7 @@ function turnByRing(e) {
     while (yaw - sh.yaw < -180) yaw += 360;
     sh.yaw = r3(yaw);
   } else {
-    const h = d.dot(forwardOf(sh.yaw, 0, tmpDir));
+    const h = d.dot(P.f);
     sh.pitch = r3(clamp(Math.atan2(-d.y, h) * 180 / Math.PI, -89, 90));
   }
   sh.set = true;
@@ -382,6 +410,7 @@ dirCanvas.addEventListener('pointerdown', (e) => {
   if (!k) return;
   e.stopImmediatePropagation(); e.preventDefault();
   ringDrag = { k, i: ringShot(), id: e.pointerId };
+  ringDrag.P = ringPlane(k, S.shots[ringDrag.i]); // held for the whole drag, so nothing flips mid-move
   try { dirCanvas.setPointerCapture(e.pointerId); } catch (_) {}
   orbit.enabled = false; dirCanvas.style.cursor = 'grabbing';
 }, { capture: true });
