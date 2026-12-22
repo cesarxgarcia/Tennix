@@ -71,11 +71,17 @@ export class Player {
     const B = this.B, h = wp(B.hand_r), hqi = wq(B.hand_r).invert();
     const fing0 = wp(B.middle_01_r).sub(h), lat0 = wp(B.index_01_r).sub(wp(B.pinky_01_r));
     let palm0 = new V().crossVectors(lat0, fing0);
-    if (palm0.dot(wp(B.pelvis).sub(h)) < 0) palm0.negate(); // palms face in at rest
+    if (palm0.dot(wp(B.pelvis).sub(h)) > 0) palm0.negate(); // out of the palm (MakeHuman's A-pose has the palms turned back and out)
     const lat = lat0.applyQuaternion(hqi).normalize(), fing1 = fing0.clone().applyQuaternion(hqi).normalize();
     const palm = palm0.applyQuaternion(hqi); palm.addScaledVector(lat, -palm.dot(lat)).normalize();
     const hand = new V().crossVectors(palm, lat), s = Math.sign(hand.dot(fing1)) || 1;
     this.hand = { lat, palm, fing: hand.multiplyScalar(s).normalize(), s, len: wp(B.middle_01_r).distanceTo(h) };
+    // how a hand holds a handle: across the palm on a diagonal, from the heel of the palm (by the
+    // little finger) to the base of the index finger; kept in the hand's own space
+    const toL = (w) => w.clone().sub(h).applyQuaternion(hqi), pk = wp(B.pinky_01_r);
+    const i1 = wp(B.index_01_r), i2 = wp(B.index_02_r);
+    this.gripL = { heel: this.hand.lat.clone().multiplyScalar(-0.035).addScaledVector(this.hand.fing, 0.035), // the heel of the hand, under the little finger
+      idx: toL(i1.clone().lerp(i2, 0.4)) }; // the index finger's first segment
     // rest rotations in model space (the model sits at the origin, unturned, while loading)
     this.rw = {}; for (const n of ['foot_l', 'foot_r']) this.rw[n] = wq(B[n]);
     this.headFwd = new V(0, 0, 1).applyQuaternion(wq(B.head).invert()); // the face's forward, in head space
@@ -115,7 +121,7 @@ export class Player {
   // o: settings; racket: the paint racket group (its model's userData.butt = handle end, local x,
   // the head's centre at local x = L); contact: world contact point; n0: the face's normal at
   // contact in the loop; t: loop time, contact at 0
-  update(o, racket, contact, n0, t) {
+  update(o, racket, contact, n0, t, ballAt, R) {
     if (!this.ready) return;
     this.root.visible = o.show; if (!o.show) return;
     const key = JSON.stringify([o, contact.toArray(), n0.toArray(), racket.children[0] && racket.children[0].userData.butt]);
@@ -125,10 +131,24 @@ export class Player {
       this.th = Math.atan2(n0.x, n0.z) - Math.atan2(nm.x, nm.z) + rad(o.yaw);
       this.sc = this.calfLen / this.moShank;
       this.off = new V(); this.pose(o, racket, 0);
-      const miss = contact.clone().sub(this.headNow);
+      // the strings meet the ball, they don't cut it: at contact the face sits one ball radius behind its centre
+      const N0 = new V(0, 0, 1).applyQuaternion(racket.quaternion);
+      const miss = contact.clone().addScaledVector(N0, -R).sub(this.headNow);
       this.off.set(miss.x + o.x, miss.y, miss.z + o.z);
+      // through impact the racket gives speed to the ball; here it slows just enough to stay behind
+      // the loop's ball (80% of the ball's speed off the strings), then eases back to full speed over 0.15 s
+      this.pose(o, racket, 0); const h0 = this.headNow.clone(), N = new V(0, 0, 1).applyQuaternion(racket.quaternion);
+      this.pose(o, racket, 0.004 * o.speed); const vr = this.headNow.clone().sub(h0).dot(N) / 0.004;
+      const vb = ballAt(0.004, new V()).sub(ballAt(0, new V())).dot(N) / 0.004;
+      this.kOut = vr > 0 ? Math.min(1, 0.8 * vb / vr) : 1;
+      this.tauT = [0]; for (let i = 1, a = 0; i <= 3000; i++) { const s = (i - 0.5) * 0.002, u = Math.min(1, s / 0.15); a += 0.002 * (this.kOut + (1 - this.kOut) * u * u * (3 - 2 * u)); this.tauT.push(a); }
     }
-    this.pose(o, racket, t * o.speed + o.shift);
+    this.pose(o, racket, this.tau(t) * o.speed + o.shift);
+  }
+  tau(t) { // swing time from loop time: as is before contact, held back through impact after
+    if (t <= 0 || !this.tauT) return t;
+    const x = t / 0.002, i = Math.min(this.tauT.length - 2, Math.floor(x));
+    return x >= this.tauT.length - 1 ? this.tauT[this.tauT.length - 1] + (t - 6) : this.tauT[i] + (this.tauT[i + 1] - this.tauT[i]) * (x - i);
   }
   map(p) { return p.clone().multiplyScalar(this.sc).applyAxisAngle(UP, this.th).add(this.off); } // capture to court
   dir(v) { return v.clone().applyAxisAngle(UP, this.th); }
@@ -161,27 +181,55 @@ export class Player {
     }
     // racket: the captured racket's turn, in his right hand
     const X = this.dir(m.rk[1]).normalize(), N = this.dir(m.rk[2]); N.addScaledVector(X, -N.dot(X)).normalize();
-    const hl = this.hand, ga = rad(o.gripAngle);
-    const latL = hl.lat.clone().multiplyScalar(Math.cos(ga)).addScaledVector(hl.fing, Math.sin(ga)).normalize();
-    const fingL = new V().crossVectors(hl.palm, latL).multiplyScalar(hl.s).normalize();
-    const fingW = new V().crossVectors(N, X).multiplyScalar(hl.s).normalize();
-    const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, fingW, N).multiply(new THREE.Matrix4().makeBasis(latL, fingL, hl.palm).transpose()));
+    const hl = this.hand, G = this.gripL;
+    const hd = G.idx.clone().sub(G.heel).normalize(), pl = hl.palm.clone().addScaledVector(hd, -hl.palm.dot(hd)).normalize();
+    const Nw = N.clone().applyAxisAngle(X, rad(o.gripTurn)); // the palm behind the strings, turned by the grip
+    const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Nw, new V().crossVectors(X, Nw)).multiply(new THREE.Matrix4().makeBasis(hd, pl, new V().crossVectors(hd, pl)).transpose()));
     const k = this.armLen / this.moArm;
     for (const s of ['r', 'l']) {
       const S = wp(B['upperarm_' + s]), W = S.clone().add(this.dir(m['wri_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
       const E = S.clone().add(this.dir(m['elb_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
       twoBone(B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], W, E.clone().addScaledVector(E.clone().sub(S.clone().lerp(W, 0.5)).normalize(), 0.3));
-      if (s === 'r') { setWorldQ(B.hand_r, handQ); this.curl('r', o.fingers); }
+      if (s === 'r') {
+        // the forearm takes the hand's turn about its own length (it is the forearm that rolls, not the wrist)
+        const Ax = wp(B.hand_r).sub(wp(B.lowerarm_r)).normalize();
+        const want = hl.palm.clone().applyQuaternion(handQ), now = hl.palm.clone().applyQuaternion(wq(B.hand_r));
+        const fl = (v) => v.addScaledVector(Ax, -v.dot(Ax)).normalize(), a1 = fl(now), a2 = fl(want);
+        turnWorld(B.lowerarm_r, Ax, Math.atan2(Ax.dot(new V().crossVectors(a1, a2)), a1.dot(a2)) * o.roll);
+        setWorldQ(B.hand_r, handQ);
+      }
       else { const hd = this.dir(m.hnd_l[0].clone().sub(m.wri_l[0])); aim(B.hand_l, wp(B.middle_01_l).sub(wp(B.hand_l)), hd); this.curl('l', 0.35); }
     }
-    // the racket where the hand holds it
-    const grip = wp(B.hand_r).addScaledVector(hl.fing.clone().applyQuaternion(handQ), hl.len * o.gripDepth).addScaledVector(hl.palm.clone().applyQuaternion(handQ), 0.03);
+    // the racket where the hand holds it: the handle's axis runs along that diagonal, a handle's
+    // radius plus the palm's flesh out from the bones, the butt cap at the heel of the palm
     const model = racket.children[0];
     if (model) {
+      const hw = wp(B.hand_r), H = hw.clone().add(G.heel.clone().addScaledVector(pl, o.depth).applyQuaternion(handQ));
       racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new V().crossVectors(N, X), N));
-      racket.position.copy(grip).addScaledVector(X, -(model.userData.butt + o.gripUp));
+      racket.position.copy(H).addScaledVector(X, -(model.userData.butt + o.cap));
       racket.updateMatrixWorld(true);
       this.headNow = racket.position.clone().addScaledVector(X, model.userData.butt + 0.515);
+      this.wrap(H, X, hl.palm.clone().applyQuaternion(handQ), o);
+    }
+  }
+  // each finger closes round the handle until its tip reaches it (a handle 35 mm across)
+  wrap(H, X, palmW, o) {
+    const B = this.B, r = 0.0175 + 0.008 + o.tight;
+    const off = (p) => { const d = p.clone().sub(H); return d.addScaledVector(X, -d.dot(X)).length(); };
+    for (const f of ['index', 'middle', 'ring', 'pinky', 'thumb']) {
+      const bs = [1, 2, 3].map((i) => B[`${f}_0${i}_r`]); if (bs.some((b) => !b)) continue;
+      const rest = bs.map((b) => b.quaternion.clone());
+      const tip = () => { const a = wp(bs[1]), c = wp(bs[2]); return c.clone().addScaledVector(c.clone().sub(a).normalize(), a.distanceTo(c) * 0.75); };
+      const pose = (k) => {
+        bs.forEach((b, i) => b.quaternion.copy(rest[i])); bs[0].updateMatrixWorld(true);
+        const w = f === 'thumb' ? [0.45, 0.8, 0.6] : [1, 1.1, 0.75];
+        bs.forEach((b, i) => {
+          const c = i < 2 ? wp(bs[i + 1]) : tip(), d = c.sub(wp(b)).normalize(); // each joint bends on its own hinge, toward the palm
+          turnWorld(b, new V().crossVectors(d, palmW).normalize(), k * w[i]);
+        });
+      };
+      let k = 0, last = Infinity; for (; k <= 1.8; k += 0.05) { pose(k); const dd = off(tip()); if (dd <= r) break; if (dd > last) { k -= 0.05; pose(k); break; } last = dd; } // closes until the tip meets the handle
+      const least = { index: 1.25, thumb: 0.9 }[f]; if (least && k < least) pose(least); // the index wraps round too (no trigger finger), the thumb closes over
     }
   }
   curl(s, k) { // close the fingers toward the palm, round the handle

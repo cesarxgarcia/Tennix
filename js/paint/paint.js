@@ -19,12 +19,12 @@ const rad = (d) => d * Math.PI / 180;
 
 // ---------- looks (paint.json) ----------
 const DEFAULTS = {
-  slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.01, hold: 0.4, dist: 0.3 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
+  slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.002, hold: 0.35, dist: 0.45 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
-  player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, gripUp: 0.07, gripDepth: 0.55, gripAngle: 25, fingers: 1 }, // near-side player: a captured pro forehand
+  player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0.005, depth: 0.03, gripTurn: 0, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
@@ -377,10 +377,11 @@ function showGroup() {
     num(o, 'yaw', 'Turn', '°', { min: -45, max: 45, step: 1, digits: 0 });
     num(o, 'speed', 'Swing speed', '×', { min: 0.5, max: 1.5, step: 0.01 });
     num(o, 'shift', 'Swing earlier / later', 's', { min: -0.1, max: 0.1, step: 0.005, digits: 3 });
-    num(o, 'gripUp', 'Hand up the handle', 'm', { min: 0.03, max: 0.15, step: 0.005, digits: 3 });
-    num(o, 'gripDepth', 'Handle in the hand', '', { min: 0.2, max: 1, step: 0.01 });
-    num(o, 'gripAngle', 'Handle across the palm', '°', { min: -10, max: 60, step: 1, digits: 0 });
-    num(o, 'fingers', 'Fingers closed', '', { min: 0, max: 1.4, step: 0.05 });
+    num(o, 'cap', 'Butt cap below the heel of the palm', 'm', { min: -0.03, max: 0.05, step: 0.001, digits: 3 });
+    num(o, 'depth', 'Handle out from the palm', 'm', { min: 0, max: 0.06, step: 0.001, digits: 3 });
+    num(o, 'gripTurn', 'Grip turned on the handle', '°', { min: -60, max: 60, step: 1, digits: 0 });
+    num(o, 'tight', 'Fingers looser (+) or tighter (−)', 'm', { min: -0.01, max: 0.02, step: 0.001, digits: 3 });
+    num(o, 'roll', 'Forearm rolls with the hand', '', { min: 0, max: 1, step: 0.05 });
   } else if (UI.sel === 'light') {
     const L = P.light;
     p.note(s, 'Noon: the sun high, shadows short and under things.');
@@ -444,7 +445,7 @@ function slowAt(t) {
   const m = P.slowmo; if (!m.on) return { f: 1, w: 0 };
   const { ts, te, tc, d } = slowWin(); if (t <= ts || t >= te) return { f: 1, w: 0 };
   const u = t < tc - d ? (t - ts) / Math.max(1e-6, tc - d - ts) : t > tc + d ? (te - t) / Math.max(1e-6, te - tc - d) : 1;
-  return { f: 1 - (1 - m.slow) * u, w: u * u * (3 - 2 * u) }; // speed falls straight in (a quick dip); the camera eases
+  return { f: 1 - (1 - m.slow) * u * u, w: u * u * (3 - 2 * u) }; // speed holds, then dives to near stop (a short dip); the camera eases
 }
 function slowLen() { if (!P.slowmo.on) return 0; const { ts, te } = slowWin(); let s = 0; for (let t = ts; t < te;) { const h = 1 / 240 * P.loopRate * slowAt(t).f; t += h; s += 1 / 240; if (s > 60) break; } return s; }
 // the ball's spin is turned once, by a fixed amount, so a CG faces the camera at the slow-mo's centre
@@ -481,7 +482,7 @@ window.__paintTick = (dt) => {
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
   racketGroup.visible = show;
   if (show) { if (Math.abs(rk.L - racketL) > 1e-4) buildRacket(rk.L); racketGroup.position.copy(rk.group.position); racketGroup.quaternion.copy(rk.group.quaternion); }
-  if (show) { const so = T.sol, n0 = so && so.ok ? new THREE.Vector3(so.ux * so.vs, so.vy, so.uz * so.vs).normalize() : new THREE.Vector3(0, 0, -1); player.update(P.player, racketGroup, new THREE.Vector3(...T.S.ball.contact), n0, t); }
+  if (show) { const so = T.sol, n0 = so && so.ok ? new THREE.Vector3(so.ux * so.vs, so.vy, so.uz * so.vs).normalize() : new THREE.Vector3(0, 0, -1); player.update(P.player, racketGroup, new THREE.Vector3(...T.S.ball.contact), n0, t, T.ballAt, R); }
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
   renderer.render(scene, cam);
