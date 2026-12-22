@@ -232,7 +232,11 @@ function paintCourt() {
 }
 const groundGrain = grain.clone(); groundGrain.repeat.set(600, 600); groundGrain.needsUpdate = true;
 const groundMat = new THREE.MeshStandardMaterial({ normalMap: groundGrain });
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), groundMat);
+// the lawn round the club, with a hole where the court lies: nothing under the court to flicker through it when the camera is high
+const groundGeo = (() => { const sh = new THREE.Shape([[-300, -300], [300, -300], [300, 300], [-300, 300]].map(([x, y]) => new THREE.Vector2(x, y)));
+  sh.holes.push(new THREE.Path([[-RW, -RL], [-RW, RL], [RW, RL], [RW, -RL]].map(([x, y]) => new THREE.Vector2(x, y))));
+  const g = new THREE.ShapeGeometry(sh), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + 300) / 600, (p.getY(i) + 300) / 600); return g; })();
+const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
 const courtGrain = grain.clone(); courtGrain.repeat.set(2 * RW * 2, 2 * RL * 2); courtGrain.needsUpdate = true;
 const courtMat = new THREE.MeshStandardMaterial({ map: courtTex, normalMap: courtGrain });
@@ -450,7 +454,7 @@ function replayHome() { t = T.range()[0]; holdLeft = 0; homeLanded = false; home
 refreshBtn.addEventListener('click', () => dropAgain());
 function dropAgain() { grOff.fill(0); grVel.fill(0); home.reset(); if (homeLanded) { homeClock = 0; home.land(); } }
 let homeKey = '', homeT = null; // the cut is redrawn when its words or room change
-function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
+function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.shrink, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
@@ -772,7 +776,10 @@ function showGroup() {
     num(H, 'dust', 'Chips and dust at each hit', '', { min: 0, max: 3, step: 0.1 });
     num(H, 'shake', 'Jolt at each of the name\u2019s hits', '', { min: 0, max: 4, step: 0.1 });
     p.note(s, 'The hover');
-    num(H, 'lift', 'Floats at', 'm', { min: 0.05, max: 1.5, step: 0.05 });
+    num(H, 'shrink', 'Glass size, against its frame (pulled up, it grows into it)', '\u00d7', { min: 0.4, max: 1, step: 0.01 });
+    num(H, 'sep', 'Gap between stacked screens when pulled', 'm', { min: 0, max: 2, step: 0.05 });
+    num(H, 'glassBounce', 'Bounce, glass on glass', '', { min: 0, max: 0.9, step: 0.01 });
+    num(H, 'crackAt', 'Knocks before a crack', '', { min: 0.2, max: 5, step: 0.1 });
     num(H, 'snap', 'Snap into place (higher = harder)', '', { min: 3, max: 40, step: 1, digits: 0 });
     num(H, 'letGo', 'Far side starts to sag before the near side by', 's', { min: 0, max: 1.5, step: 0.05 });
     num(H, 'sag', 'Each point loses the field over', 's', { min: 0, max: 2, step: 0.05 });

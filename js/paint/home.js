@@ -46,7 +46,10 @@ export const HOME_DEFAULTS = {
   dust: 1, // dust and grains thrown up at each hit
   shake: 1, // the jolt at each of the name's hits and each heavy landing
   // the hover
-  lift: 0.35, // m the glass floats at
+  shrink: 0.8, // the glass is this much of the size it is framed at: pulled up toward the camera, it grows into its frame
+  sep: 0.6, // m between stacked screens when pulled (the front one above), so they knock into each other as they fall
+  glassBounce: 0.3, // glass on glass
+  crackAt: 2, // the knocks a slab takes before it cracks (each hard landing counts about (speed/10 m/s)²); chips fly from the second hard knock on
   snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
   letGo: 0.2, // s between the far side and the near side starting to sag
   sag: 0.5, // s each point takes to lose the field: gravity eases in, like molasses, then it falls for real
@@ -139,7 +142,7 @@ export class Home {
     this.groundMat = new CANNON.Material('court'); this.glassMat = new CANNON.Material('glass');
     this.contact = new CANNON.ContactMaterial(this.groundMat, this.glassMat, { friction: 0.45, restitution: 0.12, contactEquationStiffness: 1e8, contactEquationRelaxation: 3 });
     this.world.addContactMaterial(this.contact);
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.glassMat, this.glassMat, { friction: 0.3, restitution: 0.08, contactEquationStiffness: 1e8, contactEquationRelaxation: 3 }));
+    this.world.addContactMaterial(this.glass2 = new CANNON.ContactMaterial(this.glassMat, this.glassMat, { friction: 0.3, restitution: 0.3, contactEquationStiffness: 1e8, contactEquationRelaxation: 3 }));
     const ground = new CANNON.Body({ mass: 0, material: this.groundMat }); ground.addShape(new CANNON.Plane()); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); this.world.addBody(ground);
 
     // chalk dust at each hit, which thins out
@@ -163,19 +166,19 @@ export class Home {
     this.bdRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     this.bdRes = { value: new THREE.Vector2(1, 1) };
     this.qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); // a slab's face (+z) up, its top toward the far baseline
-    const loader = new THREE.TextureLoader();
     const pc = document.createElement('canvas'); pc.width = pc.height = 750; const photoTex = new THREE.CanvasTexture(pc);
     const img = new Image(); img.src = 'assets/home/cesar.webp';
     img.onload = () => { pc.getContext('2d').drawImage(img, 0, 0, 750, 750); photoTex.needsUpdate = true; };
+    const shot = (src, w, h) => { const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      const im = new Image(); im.src = src; im.onload = () => { g.drawImage(im, 0, 0, cv.width, cv.height); t.needsUpdate = true; }; return t; };
 
     // the sections
     const cl = this.C, lw = P.court.lineW;
     this.secs = [{ id: 'bio', slabs: [this.slab('disc', 375, 375, 187.5, photoTex)], fence: { x0: -cl.Ws / 2 + lw, x1: cl.Ws / 2 - lw, z0: -cl.half + P.court.baseW, z1: -cl.svc - lw / 2 } }];
     for (const B of BOXES) {
       const x0 = B.side < 0 ? -cl.Ws / 2 + lw : lw / 2, x1 = B.side < 0 ? -lw / 2 : cl.Ws / 2 - lw;
-      this.secs.push({ id: B.id, B, slabs: B.shots.map((src) => { const blank = document.createElement('canvas'); blank.width = B.w; blank.height = B.h; blank.getContext('2d').fillStyle = '#fff'; blank.getContext('2d').fillRect(0, 0, B.w, B.h);
-        const sl = this.slab('rect', B.w, B.h, 0.066 * B.w, new THREE.CanvasTexture(blank));
-        loader.load(src, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; sl.face.setScreen(t, B.w, B.h); }); return sl; }),
+      this.secs.push({ id: B.id, B, slabs: B.shots.map((src) => this.slab('rect', B.w, B.h, 0.066 * B.w, shot(src, B.w, B.h))),
         fence: { x0, x1, z0: -cl.svc + lw / 2, z1: -0.02 } });
     }
     for (const s of this.secs) { s.cut = new Cut(scene); s.hover = false; s.field = 0; s.events = []; }
@@ -193,7 +196,7 @@ export class Home {
       vertexShader: GROOVE_VERT, fragmentShader: GROOVE_FRAG, transparent: true, toneMapped: false, fog: false });
     face.setBackdrop(this.bdRT.texture, 0.39);
     face.setScreen(tex, w, h);
-    return { kind, w, h, radius, face, body: null, dropped: false };
+    return { kind, w, h, radius, face, tex, body: null, dropped: false, dmg: 0, cracks: 0 };
   }
 
   // ---------- sizes from the court, weights from the glass ----------
@@ -205,8 +208,7 @@ export class Home {
     if (sl.body) this.world.removeBody(sl.body);
     const body = sl.body = new CANNON.Body({ mass: sl.kg * this.P.home.weight, material: this.glassMat, linearDamping: 0.01, angularDamping: 0.02, sleepSpeedLimit: 0.05, sleepTimeLimit: 0.5 });
     body.addShape(sl.kind === 'disc' ? new CANNON.Cylinder(W2 / 2, W2 / 2, th, 40) : new CANNON.Box(new CANNON.Vec3(W2 / 2, th / 2, H2 / 2)));
-    body.addEventListener('collide', (e) => { // a heavy landing jolts the camera
-      const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 1.5 && this.active) this.shakeV = Math.min(0.004, this.shakeV + 1.5e-6 * sl.body.mass * v); });
+    body.addEventListener('collide', (e) => this.knock(sl, e)); // a heavy landing jolts the camera, and the glass wears
     this.world.addBody(body);
     // the field holds it by points round its edge
     const N = 12; sl.rim = [];
@@ -251,7 +253,7 @@ export class Home {
       let k = 1; for (let i = 0; i < 8; i++) { const L = this.layout(mc, k, W); k *= Math.pow(Hh / L.h, 0.8); }
       for (let i = 0; i < 40 && this.layout(mc, k, W).h > Hh; i++) k *= 0.99;
       k *= H.size; const L = this.layout(mc, k, W), sec = this.secs[0], sl = sec.slabs[0];
-      this.size(sl, L.ph / 100 * 375 / (375 + 2 * GLASS.bezel)); // the photo's glass as wide as the photo's place
+      this.size(sl, L.ph / 100 * 375 / (375 + 2 * GLASS.bezel) * H.shrink); // the photo's glass: the photo's place, shrunk (it grows into it when pulled)
       sl.slot = { x: R.x0 + L.ph / 200, z: R.z0 + L.rowH / 200 };
       let t = H.stampAt; const glyphs = [];
       { const x0 = L.ph + 18 * k, y = base(L.fN, (L.rowH - L.ns * 1.1) / 2, L.ns * 1.1), sp = -0.03 * L.ns;
@@ -282,8 +284,8 @@ export class Home {
       t = letters(gl, [{ w: B.co, f: fit.fC, x: cx0 + 26 * u }, { w: B.role, f: fit.fC, x: cx0 + 26 * u + cw }], base(fit.fC, y0, fit.whoH), fit.ws, 'body', t, H.bodyStep * 2.5);
       // the screens' places: the stack, centred
       const py = y0 + fit.whoH + 22 * u;
-      sec.slabs.forEach((sl, i) => { const dx = (i ? X : -X) * fit.sw, dy = (i ? -Y : Y) * fit.sh; this.size(sl, fit.sw / 100);
-        sl.slot = { x: R.x0 + (W / 2 + dx) / 100, z: R.z0 + (py + fit.sh * (0.5 + Y) + dy) / 100, up: i ? 0 : sl.th + 0.03 }; }); // the front one floats just above the back one
+      sec.slabs.forEach((sl, i) => { const dx = (i ? X : -X) * fit.sw, dy = (i ? -Y : Y) * fit.sh; this.size(sl, fit.sw / 100 * H.shrink);
+        sl.slot = { x: R.x0 + (W / 2 + dx) / 100, z: R.z0 + (py + fit.sh * (0.5 + Y) + dy) / 100, up: i ? 0 : 1 }; }); // the front one floats above the back one
       // the line, after the screens are down
       const ty = py + fit.sh * (1 + 2 * Y) + 48 * u; t = Math.max(t, 1.4 + 0.2 * si);
       fit.tl.forEach((ln, li) => { t = letters(gl, ln.map((q) => ({ ...q, x: q.x + cx0 + 26 * u })), base(ln[0].f, ty + li * fit.ts * 1.15, fit.ts * 1.15), fit.ts, 'title', t, H.titleStep); });
@@ -336,7 +338,7 @@ export class Home {
     this.T = 0; this.active = false; this.ev = 0; this.over = null;
     this.dA.fill(0); this.dL.fill(0); this.gA.fill(0); this.gM.fill(0);
     for (const s of this.secs) { s.hover = false; s.field = 0; }
-    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false; if (sl.body) sl.body.collisionResponse = true;
+    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false; if (sl.body) sl.body.collisionResponse = true; sl.dmg = 0; if (sl.cracks) this.mend(sl);
       if (sl.body) { sl.body.type = CANNON.Body.KINEMATIC; sl.body.position.set(0, 60, 0); sl.body.velocity.setZero(); sl.body.angularVelocity.setZero(); } }
   }
   land() { // boom: each slab falls in turn, the photo first, then Confirmo's
@@ -345,7 +347,7 @@ export class Home {
   }
   drop(sl) { // let go from above somewhere in its section, turned and tilted, turning: a different landing every time
     const H = this.P.home, b = sl.body, F = sl.sec.fence;
-    this.contact.restitution = H.bounce; this.contact.friction = H.grip;
+    this.contact.restitution = H.bounce; this.contact.friction = H.grip; this.glass2.restitution = H.glassBounce;
     b.type = CANNON.Body.DYNAMIC; b.mass = sl.kg * H.weight; b.updateMassProperties(); b.wakeUp();
     const mx = Math.min(sl.hx, sl.hz) * 0.6, n = sl.sec.slabs.length, wd = (F.x1 - F.x0) / n, X0 = F.x0 + sl.order * wd; // two screens: each starts over its own half, so they don't land on each other
     b.position.set(rnd(X0 + mx, X0 + wd - mx), H.dropH + rnd(0, 0.6) + sl.order * 0.5, rnd(F.z0 + mx, F.z1 - mx));
@@ -372,7 +374,6 @@ export class Home {
       const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
       for (const q of pts) q.from = H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later
       sl.hold = pts; sl.release = 0;
-      b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.25, 0.25), rnd(-0.5, 0.5), rnd(-0.25, 0.25)), b.angularVelocity); // and a small twist as it goes
     }
   }
 
@@ -383,7 +384,10 @@ export class Home {
       const b = sl.body; if (!b || !sl.dropped) continue;
       const m = b.mass, N = sl.rim.length;
       if (sl.sec.hover) { // the field: lift to its place, square and level, bobbing a little
-        const w = H.snap, K = w * w, Cd = 2 * 0.6 * w, tgt = new CANNON.Vec3(sl.slot.x, H.lift + sl.th / 2 + (sl.slot.up || 0) + 0.02 * Math.sin(performance.now() / 600 + sl.order), sl.slot.z);
+        // its place: on the camera's line through where it is framed on the court, as high as it takes to look that size
+        // (seen from the camera a slab at height y looks cy / (cy - y) times bigger: at its shrink, it fills its frame)
+        const c = this.cam.position, y = c.y * (1 - H.shrink) + (sl.slot.up ? H.sep : 0) + 0.02 * Math.sin(performance.now() / 600 + sl.order), fr = y / c.y;
+        const w = H.snap, K = w * w, Cd = 2 * 0.6 * w, tgt = new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
         const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
         const qc = b.quaternion, qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
         if (qe.w < 0) { qe.x = -qe.x; qe.y = -qe.y; qe.z = -qe.z; qe.w = -qe.w; }
@@ -396,7 +400,9 @@ export class Home {
         for (const q of sl.hold) { const k = Math.min(1, Math.max(0, (sl.release - q.from) / Math.max(0.01, H.sag))), hold = 1 - k * k * (3 - 2 * k); if (hold <= 0) continue; left++;
           const wp = b.quaternion.vmult(q.lp), vp = b.velocity.vadd(b.angularVelocity.cross(wp));
           b.applyForce(new CANNON.Vec3(-vp.x * 6 * m / N * hold, (G - vp.y * 6) * m / N * hold, -vp.z * 6 * m / N * hold), wp); }
-        if (!left) sl.release = -1;
+        if (!left) { sl.release = -1; // the field is gone: a last twist and drift as it drops, so it lands somewhere else every time
+          b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), rnd(-1.2, 1.2), rnd(-0.6, 0.6)), b.angularVelocity);
+          b.velocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), 0, rnd(-0.6, 0.6)), b.velocity); }
       }
       // glass lands face up: if it is going over (knocked by the other slab), it is turned back before it can land face down
       const up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
@@ -442,6 +448,42 @@ export class Home {
       sl.face.group.quaternion.copy(new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).multiply(this.qFlat));
     }
   }
+  // ---------- knocks: a jolt, chips, cracks ----------
+  knock(sl, e) {
+    const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), now = this.T; if (!this.active || v < 1.5) return;
+    if (now - (sl.lastKnock ?? -9) < 0.25) return; sl.lastKnock = now; // one knock per landing, not one per contact point
+    this.shakeV = Math.min(0.004, this.shakeV + 1.5e-6 * sl.body.mass * v);
+    if (v < 2.5) return;
+    const H = this.P.home, b = sl.body, r = e.contact.bi === b ? e.contact.ri : e.contact.rj, at = r.vadd(b.position);
+    const before = sl.dmg; sl.dmg += (v / 10) ** 2;
+    if (before > 0.3) this.chips(at, Math.round(Math.min(40, 6 + sl.dmg * 10) * Math.min(1, v / 6))); // worn glass chips at the edge it lands on
+    if (Math.floor(sl.dmg / H.crackAt) > Math.floor(before / H.crackAt)) { // and cracks, from where it was hit
+      const lp = b.quaternion.conjugate().vmult(r); this.crack(sl, lp.x / sl.s + sl.w / 2, lp.z / sl.s + sl.h / 2, v); }
+  }
+  chips(at, n) { // splinters of glass, thrown out from the knock: they land and stay, glinting
+    for (let i = 0; i < n; i++) { const j = this.gI = (this.gI + 1) % this.GN, a = Math.random() * Math.PI * 2, sp = rnd(0.3, 2.2);
+      this.gP[j * 3] = at.x; this.gP[j * 3 + 1] = Math.max(0.01, at.y); this.gP[j * 3 + 2] = at.z;
+      this.gV[j * 3] = Math.cos(a) * sp; this.gV[j * 3 + 1] = rnd(0.5, 2.5); this.gV[j * 3 + 2] = Math.sin(a) * sp;
+      const l = rnd(0.82, 1.0); this.gC[j * 3] = l * 0.93; this.gC[j * 3 + 1] = l * 0.97; this.gC[j * 3 + 2] = l;
+      this.gS[j] = rnd(0.004, 0.014); this.gA[j] = 1; this.gM[j] = 1; }
+  }
+  crack(sl, px, py, v) { // a crack across the screen from (px, py), design px: rays running out, branching, with a crushed spot where it hit
+    const cv = sl.tex.image, g = cv.getContext('2d'), k = cv.width / sl.w; if (!sl.base) { sl.base = document.createElement('canvas'); sl.base.width = cv.width; sl.base.height = cv.height; sl.base.getContext('2d').drawImage(cv, 0, 0); }
+    px = Math.min(sl.w - 4, Math.max(4, px)); py = Math.min(sl.h - 4, Math.max(4, py));
+    g.save(); g.scale(k, k); g.lineCap = 'round'; g.lineJoin = 'round';
+    const L = Math.min(sl.w, sl.h) * (0.35 + 0.5 * Math.min(1, v / 10)), rays = 5 + Math.floor(Math.random() * 5);
+    const line = (pts, w) => { for (const [col, lw, o] of [['rgba(0,0,0,0.28)', w + 0.6, 0.6], ['rgba(255,255,255,0.85)', w, 0]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + o, y + o) : g.moveTo(x + o, y + o))); g.stroke(); } };
+    const ray = (x, y, a, len, w, depth) => { const pts = [[x, y]]; let l = 0;
+      while (l < len) { const st = rnd(6, 18); a += rnd(-0.35, 0.35); x += Math.cos(a) * st; y += Math.sin(a) * st; l += st; pts.push([x, y]);
+        if (depth < 2 && Math.random() < 0.08) ray(x, y, a + rnd(-1.1, 1.1) , (len - l) * rnd(0.3, 0.7), w * 0.7, depth + 1); }
+      line(pts, w); };
+    for (let i = 0; i < rays; i++) ray(px, py, i / rays * Math.PI * 2 + rnd(-0.3, 0.3), L * rnd(0.4, 1), rnd(0.9, 1.6), 0);
+    for (let ring = 0; ring < 2; ring++) { const rr = rnd(6, 16) * (ring + 1); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 0.8; g.beginPath(); g.arc(px, py, rr, rnd(0, 6.3), rnd(0, 6.3) + rnd(1.5, 4)); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.55)'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(px + rnd(-5, 5), py + rnd(-5, 5), rnd(0.5, 1.8), 0, 7); g.fill(); }
+    g.restore(); sl.tex.needsUpdate = true; sl.cracks++;
+  }
+  mend(sl) { const cv = sl.tex.image; cv.getContext('2d').drawImage(sl.base, 0, 0); sl.tex.needsUpdate = true; sl.cracks = 0; } // a new load: new glass
+
   get shake() { return this.shakeV * this.P.home.shake; } // the jolt to add to the camera, radians
   get stats() { return this.slabs.map((sl) => ({ section: sl.sec.id, w: +sl.W2.toFixed(3), h: +sl.H2.toFixed(3), th: +sl.th.toFixed(4), kg: +sl.kg.toFixed(1) })); }
   hit(e) {
