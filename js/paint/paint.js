@@ -3,11 +3,13 @@
 // in paint.json. Pick a thing on the left of the bar, tune it in the panel.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { COURT, netHeightAt } from '../state.js';
 import { R } from '../ball.js';
 import { paintSkin } from '../ballskin.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
+import { wearSurface, wearMarks } from './wear.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -16,12 +18,12 @@ const rad = (d) => d * Math.PI / 180;
 // ---------- looks (paint.json) ----------
 const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
-  court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.1, grain: 0.35, rough: 0.8 }, // AO: lighter blue in play, darker around
+  court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.1, grain: 0.6, rough: 0.8, wear: 0.6 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.045 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
   racket: { show: true, frame: '#17191d', accent: '#d9ef3b', strings: '#e8eaec', grip: '#f1f1f1' },
-  light: { elev: 75, azim: 30, sun: 2.2, sky: 0.45, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
-  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#5a7a3a', trees: 160, treeNear: 8, treeFar: 30, pineShare: 0.55, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
+  light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
+  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
@@ -89,6 +91,40 @@ let cloudCover = -1;
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envScene = new THREE.Scene(), envSky = new Sky(); envSky.scale.setScalar(4000); envScene.add(envSky);
 let envRT = null;
+// photographed skies (Poly Haven, CC0). The sun in the photo is turned to where our sun is.
+const SKIES = { cloudy: 'assets/sky/kloofendal_48d_partly_cloudy_puresky.hdr', clear: 'assets/sky/kloofendal_43d_clear_puresky.hdr' };
+const hdr = {}; // name -> { tex, env, sunAz }
+function loadSky(name) {
+  if (hdr[name]) return hdr[name].p;
+  const o = hdr[name] = {};
+  o.p = new RGBELoader().setDataType(THREE.FloatType).loadAsync(SKIES[name]).then((t) => {
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    // where the sun is in the photo: the brightest pixel
+    const { data, width: w, height: h } = t.image; let best = -1, bi = 0;
+    for (let i = 0; i < w * h; i++) { const v = data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]; if (v > best) { best = v; bi = i; } }
+    const u = (bi % w + 0.5) / w, ph = 2 * Math.PI * (u - 0.5);
+    o.sunAz = Math.atan2(Math.cos(ph), Math.sin(ph)); // angle from +z toward +x
+    o.tex = t; o.env = pmrem.fromEquirectangular(t).texture;
+    return o;
+  });
+  return o.p;
+}
+let skyToken = 0;
+async function applySky(L, dir) {
+  const tok = ++skyToken;
+  if (L.skyMap === 'drawn' || !SKIES[L.skyMap]) {
+    sky.visible = true; scene.background = null;
+    if (envRT) envRT.dispose();
+    envRT = pmrem.fromScene(envScene, 0.02); scene.environment = envRT.texture;
+    cloudMat.visible = L.clouds > 0;
+    return;
+  }
+  const o = await loadSky(L.skyMap); if (tok !== skyToken) return;
+  sky.visible = false; cloudMat.visible = false;
+  scene.background = o.tex; scene.environment = o.env;
+  const turn = -(rad(L.azim) - o.sunAz); // turns the photo so its sun sits at our sun's bearing
+  scene.backgroundRotation.set(0, turn, 0); scene.environmentRotation.set(0, turn, 0);
+}
 function applyLight() {
   const L = P.light, dir = new THREE.Vector3().setFromSphericalCoords(1, rad(90 - L.elev), rad(L.azim));
   for (const s of [sky, envSky]) {
@@ -97,12 +133,12 @@ function applyLight() {
     u.sunPosition.value.copy(dir);
   }
   sun.position.copy(dir).multiplyScalar(60); sun.intensity = L.sun;
-  if (envRT) envRT.dispose();
-  envRT = pmrem.fromScene(envScene, 0.02);
-  scene.environment = envRT.texture; scene.environmentIntensity = L.sky;
+  scene.environmentIntensity = L.sky; scene.backgroundIntensity = 1;
   renderer.toneMappingExposure = L.exposure;
   if (L.clouds !== cloudCover) { cloudCover = L.clouds; if (cloudMat.map) cloudMat.map.dispose(); cloudMat.map = L.clouds > 0 ? cloudTex(L.clouds * 0.5) : null; cloudMat.visible = L.clouds > 0; cloudMat.needsUpdate = true; }
   scene.fog = L.fog > 0 ? new THREE.FogExp2(new THREE.Color('#c8d5e0'), L.fog) : null;
+  applySky(L, dir);
+  if (typeof club !== 'undefined') club.light(sun, new THREE.Color('#9fb6cf'), L.sky * 2.6);
 }
 
 // ---------- court ----------
@@ -133,10 +169,12 @@ function paintCourt() {
   g.fillStyle = c.outside; g.fillRect(0, 0, courtCv.width, courtCv.height);
   const W = COURT.W / 2, L = COURT.half, Ws = COURT.Ws / 2, S = COURT.svc;
   g.fillStyle = c.inside; g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
+  const M = { X, Z, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
+  wearSurface(g, M, COURT, c.wear);
   g.fillStyle = c.lines;
   const lw = c.lineW, bw = c.baseW;
-  const hl = (x1, x2, z, w) => g.fillRect(X(x1), Z(z - w / 2), (x2 - x1) * sx, w * sz); // across the court
-  const vl = (x, z1, z2, w) => g.fillRect(X(x - w / 2), Z(z1), w * sx, (z2 - z1) * sz);   // along it
+  const hl = (x1, x2, z, w) => { g.fillRect(X(x1), Z(z - w / 2), (x2 - x1) * sx, w * sz); M.lines.push([x1, z - w / 2, x2, z - w / 2], [x2, z + w / 2, x1, z + w / 2]); }; // across the court
+  const vl = (x, z1, z2, w) => { g.fillRect(X(x - w / 2), Z(z1), w * sx, (z2 - z1) * sz); M.lines.push([x - w / 2, z1, x - w / 2, z2], [x + w / 2, z2, x + w / 2, z1]); };   // along it
   // lines sit inside the court they mark (baselines and sidelines are part of the court)
   hl(-W, W, -L + bw / 2, bw); hl(-W, W, L - bw / 2, bw);
   vl(-W + lw / 2, -L, L, lw); vl(W - lw / 2, -L, L, lw);
@@ -144,9 +182,11 @@ function paintCourt() {
   hl(-Ws, Ws, -S, lw); hl(-Ws, Ws, S, lw);
   vl(0, -S, S, lw);
   vl(0, -L, -L + 0.1, lw); vl(0, L - 0.1, L, lw);
+  const hx = parseInt(c.inside.slice(1), 16), rgb = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the paint, for flecks over the lines
+  wearMarks(g, M, COURT, c.wear, rgb);
   courtTex.needsUpdate = true;
   courtMat.roughness = groundMat.roughness = c.rough;
-  courtMat.normalScale.setScalar(c.grain); groundMat.normalScale.setScalar(c.grain);
+  courtMat.normalScale.setScalar(c.grain);
 }
 const groundGrain = grain.clone(); groundGrain.repeat.set(600, 600); groundGrain.needsUpdate = true;
 const groundMat = new THREE.MeshStandardMaterial({ normalMap: groundGrain });
@@ -154,10 +194,15 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), groundMat);
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
 const courtGrain = grain.clone(); courtGrain.repeat.set(2 * RW * 2, 2 * RL * 2); courtGrain.needsUpdate = true;
 const courtMat = new THREE.MeshStandardMaterial({ map: courtTex, normalMap: courtGrain });
+// scanned acrylic grain (Poly Haven 'Rubberized Track', CC0): bumps and shine, one tile per 1.2 m
+for (const [src, key] of [['assets/tex/rubberized_track_nor_gl.jpg', 'normalMap'], ['assets/tex/rubberized_track_rough.jpg', 'roughnessMap']]) {
+  new THREE.TextureLoader().load(src, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.repeat.set(2 * RW / 1.2, 2 * RL / 1.2); courtMat[key] = t; courtMat.needsUpdate = true; });
+}
 const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
 court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
 
 const club = new Club(scene, ground);
+window.__paint = { scene, cam, renderer, sun, get P() { return P; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -257,6 +302,7 @@ function showGroup() {
     num(c, 'lineW', 'Line width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
     num(c, 'baseW', 'Baseline width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
     num(c, 'grain', 'Grain', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'wear', 'Wear and dirt', '', { min: 0, max: 1.5, step: 0.05 });
     num(c, 'rough', 'Roughness', '', { min: 0, max: 1, step: 0.02 });
   } else if (UI.sel === 'club') {
     const c = P.club;
@@ -269,6 +315,8 @@ function showGroup() {
     p.check(s, 'No Excuses name on the windscreens', { get: () => c.logo, set: (v) => (c.logo = v) });
     col(c, 'grass', 'Grass beyond the fence');
     num(c, 'trees', 'Trees', '', { min: 0, max: 600, step: 10, digits: 0 });
+    p.check(s, 'Scanned trees (Poly Haven)', { get: () => c.real, set: (v) => (c.real = v) });
+    num(c, 'treeline', 'Far treeline', '', { min: 0, max: 1000, step: 20, digits: 0 });
     num(c, 'pineShare', 'Share of umbrella pines', '', { min: 0, max: 1, step: 0.05 });
     num(c, 'treeNear', 'Trees from the fence', 'm', { min: 0, max: 30, step: 0.5 });
     num(c, 'treeFar', 'Tree band depth', 'm', { min: 5, max: 120, step: 1 });
@@ -295,7 +343,8 @@ function showGroup() {
     num(L, 'sun', 'Sun strength', '', { min: 0, max: 10, step: 0.1 });
     num(L, 'sky', 'Sky light', '', { min: 0, max: 3, step: 0.05 });
     num(L, 'haze', 'Haze', '', { min: 0, max: 20, step: 0.5 });
-    num(L, 'clouds', 'Clouds', '', { min: 0, max: 1, step: 0.05 });
+    p.seg(s, 'Sky', [['cloudy', 'Photo, some clouds'], ['clear', 'Photo, clear'], ['drawn', 'Drawn']], { get: () => L.skyMap, set: (v) => { L.skyMap = v; } });
+    num(L, 'clouds', 'Clouds (drawn sky)', '', { min: 0, max: 1, step: 0.05 });
     num(L, 'fog', 'Air (distance haze)', '', { min: 0, max: 0.03, step: 0.001, digits: 3 });
     num(L, 'exposure', 'Exposure', '', { min: 0.1, max: 3, step: 0.05 });
   } else if (UI.sel === 'loop') {

@@ -1,9 +1,13 @@
 // The club around the court: chain-link fence on posts, windscreens with the No Excuses name,
 // grass beyond the fence and trees all round. Built from the looks in paint.json (P.club).
 import * as THREE from 'three';
+import { Trees, KINDS } from './trees.js';
 
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 const IMG = Promise.all([loadImg('assets/no-excuses-mark.png'), loadImg('assets/no-excuses-words.png')]);
+const texLoad = (src, srgb) => new Promise((res) => new THREE.TextureLoader().load(src, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; res(t); }, undefined, () => res(null)));
+// scanned grass (Poly Haven, CC0): its light and shade, its bumps, its shine; the colour stays a picker
+const GRASS = Promise.all([texLoad('assets/tex/sparse_grass_detail.jpg', true), texLoad('assets/tex/sparse_grass_nor_gl.jpg'), texLoad('assets/tex/sparse_grass_rough.jpg')]);
 
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -55,12 +59,16 @@ export class Club {
     this.leafMat = new THREE.MeshStandardMaterial({ roughness: 0.95, normalMap: leafNormal(), normalScale: new THREE.Vector2(1.6, 1.6) });
     this.barkMat = new THREE.MeshStandardMaterial({ color: '#4a3b2e', roughness: 1 });
     this.blobs = [blobGeo(1), blobGeo(2), blobGeo(3)];
+    this.photo = new Trees();
   }
+  light(sun, skyCol, skyI) { this.photo.light(sun, skyCol, skyI, new THREE.Color(this.grassCol || '#6f9645')); }
   async build(c, RW, RL) {
-    const [mark, words] = await IMG;
-    this.group.clear();
-    // grass beyond the fence
-    const gm = this.ground.material; gm.map = this.grass; this.grass.repeat.set(30, 30); gm.color.set(c.grass); gm.needsUpdate = true;
+    const [[mark, words], [gd, gn, gr]] = await Promise.all([IMG, GRASS, this.photo.ready]);
+    this.group.clear(); this.grassCol = c.grass;
+    // grass beyond the fence: one scan tile per 2.5 m
+    const gm = this.ground.material, rep = 600 / 2.5;
+    for (const t of [gd, gn, gr]) if (t) t.repeat.set(rep, rep);
+    Object.assign(gm, { map: gd || this.grass, normalMap: gn, roughnessMap: gr, roughness: 1 }); gm.normalScale.setScalar(1); gm.color.set(c.grass); gm.needsUpdate = true;
     if (c.fence) this.fence(c, RW, RL, mark, words);
     this.trees(c, RW, RL);
   }
@@ -109,7 +117,7 @@ export class Club {
   trees(c, RW, RL) {
     if (!c.trees) return;
     // Like Caparica: umbrella (stone) pines, wide flat crowns on tall bare trunks, among rounder trees.
-    const r = rng(42), n = c.trees, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    let nt = 0; const r = rng(42), n = c.trees, photo = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     const per = 6, crowns = this.blobs.map((g) => new THREE.InstancedMesh(g, this.leafMat, n * per)), counts = [0, 0, 0];
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 1, 1, 8), this.barkMat, n);
     const base = new THREE.Color(c.leaves), pineCol = new THREE.Color(c.pines);
@@ -118,9 +126,14 @@ export class Club {
       const far = i > n * 0.6, d = far ? c.treeFar + r() * c.treeFar : c.treeNear + r() * (c.treeFar - c.treeNear);
       const a = r() * Math.PI * 2, ex = RW + d, ez = RL + d, k = 1 / Math.max(Math.abs(Math.cos(a)) / ex, Math.abs(Math.sin(a)) / ez);
       const x = Math.cos(a) * k, z = Math.sin(a) * k, pine = r() < c.pineShare;
+      if (!pine && c.real) { // a scanned tree
+        const row = r() < 0.55 ? 0 : 1, kd = KINDS[row], h = (far ? 9 : 7) + r() * 7;
+        photo.push({ x, z, size: kd.frame * h / kd.height, yaw: r() * 6.283, row, tint: new THREE.Color().setHSL(0, 0, 1).offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.12) });
+        continue;
+      }
       const h = pine ? 10 + r() * 5 : (far ? 8 : 6) + r() * 5, tr = pine ? 0.22 + r() * 0.12 : 0.12 + r() * 0.1;
       const tH = pine ? h * 0.72 : h * 0.4;
-      trunk.setMatrixAt(i, M.compose(Pv.set(x, tH / 2, z), Q.setFromAxisAngle(S.set(r() - 0.5, 0, r() - 0.5).normalize(), pine ? 0.08 * r() : 0), S.set(tr, tH, tr)));
+      trunk.setMatrixAt(nt++, M.compose(Pv.set(x, tH / 2, z), Q.setFromAxisAngle(S.set(r() - 0.5, 0, r() - 0.5).normalize(), pine ? 0.08 * r() : 0), S.set(tr, tH, tr)));
       if (pine) { // a wide, flat parasol
         const w = h * (0.32 + r() * 0.12);
         for (let b = 0; b < per; b++) {
@@ -140,7 +153,16 @@ export class Club {
       }
     }
     crowns.forEach((m) => { m.count = counts[m === crowns[0] ? 0 : m === crowns[1] ? 1 : 2]; m.castShadow = true; m.receiveShadow = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; this.group.add(m); });
-    trunk.castShadow = true; this.group.add(trunk);
+    trunk.count = nt; trunk.castShadow = true; this.group.add(trunk);
+    if (photo.length) {
+      // a far treeline all round, so the horizon is trees, not sky
+      for (let i = 0; i < c.treeline; i++) {
+        const a = r() * Math.PI * 2, d = c.treeFar * 2 + r() * 60, ex = RW + d, ez = RL + d, k = 1 / Math.max(Math.abs(Math.cos(a)) / ex, Math.abs(Math.sin(a)) / ez);
+        const row = r() < 0.5 ? 0 : 1, kd = KINDS[row], h = 10 + r() * 8;
+        photo.push({ x: Math.cos(a) * k, z: Math.sin(a) * k, size: kd.frame * h / kd.height, yaw: r() * 6.283, row, tint: new THREE.Color(1, 1, 1).multiplyScalar(0.85 + r() * 0.2) });
+      }
+      this.group.add(this.photo.mesh(photo));
+    }
     // light poles along the sides, like the club's
     if (c.poles) {
       const pg = new THREE.CylinderGeometry(0.07, 0.11, c.poleH, 10), hg = new THREE.BoxGeometry(0.5, 0.25, 0.9);
