@@ -9,7 +9,7 @@ import { R } from '../ball.js';
 import { paintSkin } from '../ballskin.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
-import { wearSurface, wearMarks, macroMap } from './wear.js';
+import { wearSurface, wearMarks, macroMap, publicSurface, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 
 const T = window.__tennix;
@@ -19,7 +19,7 @@ const rad = (d) => d * Math.PI / 180;
 // ---------- looks (paint.json) ----------
 const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
-  court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1 }, // AO: lighter blue in play, darker around
+  court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, repairs: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
@@ -172,6 +172,7 @@ function paintCourt() {
   g.fillStyle = c.inside; g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
   const M = { X, Z, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
   wearSurface(g, M, COURT, c.wear);
+  publicSurface(g, M, COURT, { repairs: c.repairs, stains: c.stains, inside: c.inside, outside: c.outside });
   g.fillStyle = c.lines;
   const lw = c.lineW, bw = c.baseW;
   // every line snapped to whole pixels with the same pixel width, so all lines read as one thickness
@@ -187,6 +188,7 @@ function paintCourt() {
   vl(0, -L, -L + 0.1, lw); vl(0, L - 0.1, L, lw);
   const hx = parseInt(c.inside.slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
   wearMarks(g, M, COURT, c.wear, { cracks: c.cracks, chips: c.chips, coat });
+  publicMarks(g, M, COURT, { fade: c.fade, scuffs: c.scuffs, inside: c.inside });
   courtTex.needsUpdate = true;
   macroMap(macroCv, M, COURT, c); macroTex.needsUpdate = true;
   courtMat.roughness = groundMat.roughness = c.rough;
@@ -200,7 +202,7 @@ const courtGrain = grain.clone(); courtGrain.repeat.set(2 * RW * 2, 2 * RL * 2);
 const courtMat = new THREE.MeshStandardMaterial({ map: courtTex, normalMap: courtGrain });
 // scanned grain (Poly Haven 'Rubberized Track', CC0, 2 m a tile, its true size): bumps, shine, and the
 // speckle of the sand in the coat, laid over the court colours
-const macroCv = document.createElement('canvas'); macroCv.width = 256; macroCv.height = 512;
+const macroCv = document.createElement('canvas'); macroCv.width = 512; macroCv.height = 1024;
 const macroTex = new THREE.CanvasTexture(macroCv); macroTex.colorSpace = THREE.NoColorSpace;
 const TILE = 2, courtDetail = { value: 1 }, detailTex = { value: null }, detailRep = new THREE.Vector2(2 * RW / TILE, 2 * RL / TILE);
 for (const [src, key] of [['assets/tex/rubberized_track_nor_gl.jpg', 'normalMap'], ['assets/tex/rubberized_track_rough.jpg', 'roughnessMap'], ['assets/tex/rubberized_track_detail.jpg', 'detail']]) {
@@ -213,10 +215,17 @@ courtMat.onBeforeCompile = (sh) => {
   sh.uniforms.tMacro = { value: macroTex }; sh.uniforms.tDetail = detailTex; sh.uniforms.uDetail = courtDetail; sh.uniforms.uDetailRep = { value: detailRep };
   sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     #ifdef USE_MAP
-      vec3 dtl = texture2D(tDetail, vMapUv * uDetailRep).rgb / 0.5; // the scan's speckle, 1 on average
-      diffuseColor.rgb *= mix(vec3(1.0), dtl, uDetail);
+      // the scan's speckle, 1 on average; read twice (second copy turned and scaled) and blended in
+      // wandering bands, so its 2 m tile never repeats in a grid
+      vec2 du = vMapUv * uDetailRep, du2 = mat2(0.8, -0.6, 0.6, 0.8) * du * 0.71 + vec2(0.37, 0.11);
+      float bw = smoothstep(0.3, 0.7, 0.5 + 0.25 * (sin(du.x * 1.7 + sin(du.y * 1.3) * 2.0) + sin(du.y * 2.3 + sin(du.x * 0.9) * 2.0)));
+      vec3 dtl = mix(texture2D(tDetail, du).rgb, texture2D(tDetail, du2).rgb, bw) / 0.5;
       vec4 mac = texture2D(tMacro, vMapUv);
+      diffuseColor.rgb *= mix(vec3(1.0), dtl, uDetail * (0.7 + 0.9 * mac.b)); // more sand shows where the coat is worn
       diffuseColor.rgb *= mac.r * 2.0; // patches of light and dark, darker by the walls
+      float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); // sun-faded: paler, greyer, chalky
+      vec3 chalk = min(mix(diffuseColor.rgb, vec3(lum), 0.55) * 1.22 + vec3(0.02, 0.024, 0.03), vec3(1.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, chalk, mac.b);
     #endif`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
     #ifdef USE_MAP
       roughnessFactor = clamp(roughnessFactor * texture2D(tMacro, vMapUv).g * 2.0, 0.04, 1.0); // shinier and duller patches, polished where players run
@@ -312,6 +321,11 @@ function showGroup() {
     num(c, 'patches', 'Light and shine patches', '', { min: 0, max: 3, step: 0.1 });
     num(c, 'polish', 'Polished where players run', '', { min: 0, max: 2, step: 0.1 });
     num(c, 'walls', 'Darker by the windscreens', '', { min: 0, max: 2, step: 0.1 });
+    num(c, 'fade', 'Sun-faded, worn coat', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'repairs', 'Patched repairs', '', { min: 0, max: 3, step: 0.2 });
+    num(c, 'stains', 'Dried puddle stains', '', { min: 0, max: 3, step: 0.2 });
+    num(c, 'scuffs', 'Shoe scuffs', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'streaks', 'Squeegee streaks', '', { min: 0, max: 3, step: 0.1 });
   } else if (UI.sel === 'club') {
     const c = P.club;
     p.note(s, 'Around the court, like the Caparica club: fence, windscreens with the No Excuses name, pines and trees.');

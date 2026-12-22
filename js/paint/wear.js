@@ -90,7 +90,13 @@ export function macroMap(cv, M, C, o) {
   const blob = (arr, x, z, rad, amt) => { const cx = X(x), cz = Z(z), rp = rad * kx;
     for (let j = Math.max(0, Math.floor(cz - rp)); j < Math.min(H, cz + rp); j++) for (let i = Math.max(0, Math.floor(cx - rp)); i < Math.min(W, cx + rp); i++) {
       const d = Math.hypot(i - cx, j - cz) / rp; if (d < 1) arr[j * W + i] *= 1 + amt * (1 - d * d) ** 2; } };
-  for (let k = 0; k < 140; k++) blob(tone, (r() * 2 - 1) * M.RW, (r() * 2 - 1) * M.RL, 1.5 + r() * 5, (r() - 0.5) * 0.16 * o.patches);
+  const nT = vnoise(11), nF = vnoise(23); // light and dark in uneven shapes and sizes, not round blobs of one size
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = i / kx - M.RW, z = j / kz - M.RL;
+    tone[j * W + i] *= 1 + o.patches * 0.2 * (fbm(nT, x / 6 + 0.3 * fbm(nT, x / 3, z / 3, 2), z / 6, 5) - 0.5) * 2; }
+  // squeegee passes: the coat went on in long strokes down the court, each a touch lighter or darker
+  const rs = rng(4242), bands = []; for (let x = -M.RW; x < M.RW;) { const w = 0.35 + rs() * 0.6; bands.push([x, x + w, (rs() - 0.5) * 0.06 * (o.streaks ?? 1)]); x += w * (0.7 + rs() * 0.4); }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const z = j / kz - M.RL, x = i / kx - M.RW + (fbm(nT, i / kx * 0.8, z * 0.12, 2) - 0.5) * 0.3;
+    let v = 0; for (const [a, b, d] of bands) if (x >= a && x < b) v += d; tone[j * W + i] *= 1 + v; }
   for (let k = 0; k < 140; k++) blob(rough, (r() * 2 - 1) * M.RW, (r() * 2 - 1) * M.RL, 1.5 + r() * 5, (r() - 0.5) * 0.5 * o.patches);
   const L = C.half; // polished where players live: behind the baselines and just inside
   for (const [x, z, rad] of [[0, L + 1, 4], [0, -L - 1, 4], [0, L - 1.5, 3], [0, -L + 1.5, 3], [0, 6.4, 2.5], [0, -6.4, 2.5]]) blob(rough, x, z, rad, -0.3 * o.polish);
@@ -98,7 +104,106 @@ export function macroMap(cv, M, C, o) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = i / kx - M.RW, z = j / kz - M.RL, d = Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z));
     const ao = 1 - o.walls * 0.45 * Math.exp(-Math.max(0, d) / 0.7);
-    const q = (j * W + i) * 4; img.data[q] = Math.min(255, tone[j * W + i] * ao * 128); img.data[q + 1] = Math.min(255, rough[j * W + i] * 128); img.data[q + 2] = 0; img.data[q + 3] = 255;
+    const f = fadeField(x, z, C, o, nF); // chalky where faded, and rougher
+    const q = (j * W + i) * 4; img.data[q] = Math.min(255, tone[j * W + i] * ao * 128); img.data[q + 1] = Math.min(255, rough[j * W + i] * (1 + 0.35 * f) * 128); img.data[q + 2] = Math.round(f * 255); img.data[q + 3] = 255;
   }
   g.putImageData(img, 0, 0);
 }
+
+// ---------- a public court, not a show court ----------
+// Smooth value noise and fractal noise (metres in, about 0.5 out), so patches come in
+// uneven shapes and sizes instead of round blobs of one size.
+function vnoise(seed) {
+  const r = rng(seed), p = new Float32Array(256 * 256); for (let i = 0; i < p.length; i++) p[i] = r();
+  const h = (a, b) => p[((b & 255) << 8) | (a & 255)];
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), u0 = x - xi, v0 = y - yi, u = u0 * u0 * (3 - 2 * u0), v = v0 * v0 * (3 - 2 * v0);
+    const a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u, b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u; return a + (b - a) * v; };
+}
+function fbm(n, x, y, oct = 4) { let s = 0, a = 0.5, f = 1, t = 0; for (let o = 0; o < oct; o++) { s += a * n(x * f + o * 17.3, y * f - o * 9.1); t += a; a *= 0.5; f *= 2.03; } return s / t; }
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const rgbOf = (hex) => { const v = parseInt(hex.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
+
+// an uneven closed outline around (cx, cy): radius wobbling with noise
+function wobbly(g, n, cx, cy, rx, ry, amt, seed) {
+  g.beginPath();
+  for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, k = 1 + amt * (fbm(n, Math.cos(a) * 1.3 + seed, Math.sin(a) * 1.3 - seed, 3) - 0.5) * 2.4;
+    g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k); }
+  g.closePath();
+}
+
+// before the lines. o: { repairs, stains, inside: '#hex', outside: '#hex' }
+export function publicSurface(g, M, C, o) {
+  const r = rng(4242), n = vnoise(31), { X, Z, sx, sz } = M, W = C.W / 2, L = C.half;
+  // 2. patched repairs: newer paint over old cracks or dips, a squarish trowel patch that never matches
+  const nr = Math.round(5 * o.repairs);
+  for (let i = 0; i < nr; i++) {
+    const inCourt = r() < 0.7, x = inCourt ? (r() * 2 - 1) * (W - 0.6) : (r() < 0.5 ? -1 : 1) * (W + 0.5 + r() * 2.5);
+    const z = (r() * 2 - 1) * (inCourt ? L - 0.8 : M.RL - 1);
+    const hw = (0.3 + r() * 1.1) * sx, hh = (0.25 + r() * 0.9) * sz, rot = (r() - 0.5) * 0.12, [cr, cg, cb] = rgbOf(inCourt ? o.inside : o.outside), k = 0.86 + r() * 0.1;
+    g.save(); g.translate(X(x), Z(z)); g.rotate(rot);
+    g.beginPath(); // a rough rectangle: corners off square, edges slightly wavy
+    const pts = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => [a + (r() - 0.5) * 0.25 * hw, b + (r() - 0.5) * 0.25 * hh]);
+    pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath();
+    g.fillStyle = `rgba(${Math.round(cr * k)},${Math.round(cg * k)},${Math.round(Math.min(255, cb * (k + 0.06)))},${0.55 + r() * 0.35})`; g.fill();
+    g.clip();
+    for (let s = 0; s < 14; s++) { // trowel arcs inside the patch
+      g.beginPath(); const cy = (r() * 2 - 1) * hh; g.ellipse((r() * 2 - 1) * hw, cy, hw * (0.4 + r() * 0.6), hh * (0.1 + r() * 0.2), (r() - 0.5) * 0.6, 0, Math.PI * 2);
+      g.strokeStyle = r() < 0.5 ? 'rgba(240,245,250,0.018)' : 'rgba(10,15,30,0.022)'; g.lineWidth = 6 + r() * 10; g.stroke(); }
+    g.restore();
+  }
+  // 3. dried puddles: rain sat in the low spots and left a pale silt film with a darker tide line
+  const ns = Math.round(6 * o.stains);
+  for (let i = 0; i < ns; i++) {
+    const x = (r() * 2 - 1) * (M.RW - 1.5), z = (r() * 2 - 1) * (M.RL - 1.5), rx = (0.5 + r() * 1.8) * sx, ry = rx * (0.5 + r() * 0.5), sd = r() * 50;
+    for (let ring = 0; ring < 3; ring++) {
+      const s = 1 - ring * (0.12 + r() * 0.1);
+      wobbly(g, n, X(x), Z(z), rx * s, ry * s, 0.35, sd + ring * 0.7);
+      if (ring === 0) { g.fillStyle = `rgba(215,215,200,${0.035 + r() * 0.03})`; g.fill(); }
+      g.strokeStyle = `rgba(70,65,55,${(0.035 + r() * 0.04) * (1 - ring * 0.3)})`; g.lineWidth = 1.2 + r() * 1.5; g.stroke();
+    }
+  }
+}
+
+// after the lines. o: { fade, scuffs, inside: '#hex' }
+export function publicMarks(g, M, C, o) {
+  const r = rng(777), n = vnoise(57), { X, Z, sx } = M, L = C.half;
+  // 1. line paint worn thin where players stand and slide: the coat shows through in uneven patches
+  if (o.fade > 0) {
+    const [cr, cg, cb] = rgbOf(o.inside);
+    for (const Ln of M.lines) {
+      const len = Math.hypot(Ln[2] - Ln[0], Ln[3] - Ln[1]), nx = (Ln[3] - Ln[1]) / len, nz = -(Ln[2] - Ln[0]) / len;
+      g.save(); g.beginPath();
+      g.moveTo(X(Ln[0]), Z(Ln[1])); g.lineTo(X(Ln[2]), Z(Ln[3])); g.lineTo(X(Ln[2] - nx * Ln[4]), Z(Ln[3] - nz * Ln[4])); g.lineTo(X(Ln[0] - nx * Ln[4]), Z(Ln[1] - nz * Ln[4])); g.closePath(); g.clip();
+      for (let d = 0; d < len; d += 0.03) {
+        const t = d / len, x = Ln[0] + (Ln[2] - Ln[0]) * t, z = Ln[1] + (Ln[3] - Ln[1]) * t;
+        const busy = Math.exp(-((x / 2.2) ** 2) - (((Math.abs(z) - L) / 0.9) ** 2)) + 0.6 * Math.exp(-((x / 1.2) ** 2) - (((Math.abs(z) - C.svc) / 0.6) ** 2));
+        const thin = o.fade * (0.12 * sstep(0.5, 0.7, fbm(n, x * 1.7, z * 1.7)) + 0.45 * busy * fbm(n, x * 6, z * 6, 2));
+        if (thin < 0.02) continue;
+        g.fillStyle = `rgba(${cr},${cg},${cb},${Math.min(0.7, thin)})`; g.beginPath(); g.arc(X(x - nx * Ln[4] / 2), Z(z - nz * Ln[4] / 2), (0.02 + r() * 0.04) * sx, 0, 7); g.fill();
+      }
+      g.restore();
+    }
+  }
+  // 2. shoe scuffs: grey rubber smears where feet stop and turn, behind the baselines and by the service line
+  const zones = [[0, L + 0.6, 2.4, 0.9, 1], [0, -L - 0.6, 2.4, 0.9, 1], [0, L - 1.2, 2, 0.9, 0.5], [0, -L + 1.2, 2, 0.9, 0.5], [0, C.svc + 0.8, 1.5, 0.8, 0.35], [0, -C.svc - 0.8, 1.5, 0.8, 0.35]];
+  const tot = zones.reduce((s, q) => s + q[4], 0);
+  for (let i = 0; i < 260 * o.scuffs; i++) {
+    let p = r() * tot, q = zones[0]; for (const zz of zones) { p -= zz[4]; if (p <= 0) { q = zz; break; } }
+    const x = q[0] + gauss(r) * q[2], z = q[1] + gauss(r) * q[3], len = (0.05 + r() ** 2 * 0.25) * sx, ang = r() * Math.PI * 2, bend = (r() - 0.5) * 1.2;
+    g.save(); g.translate(X(x), Z(z)); g.rotate(ang); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(len / 2, len * bend * 0.3, len, 0);
+    const sh = 45 + r() * 30, sa = 0.02 + r() * 0.05, sw = 4 + r() * 8; // soft edge, darker core
+    for (const [k, m] of [[1, 1], [0.55, 1.4]]) { g.strokeStyle = `rgba(${sh},${sh},${sh + 6},${sa * m})`; g.lineWidth = sw * k; g.stroke(); }
+    g.restore();
+  }
+}
+
+// The large-scale wear for the court shader, at low resolution, in the macro map's blue channel:
+// sun-faded, chalky coat in uneven patches, and worn pale where players stand.
+export function fadeField(x, z, C, o, n) {
+  const L = C.half, wx = fbm(n, x * 0.18 + 3, z * 0.18, 3) - 0.5, wz = fbm(n, x * 0.18, z * 0.18 - 5, 3) - 0.5; // warp, so the patches twist
+  const sun = sstep(0.5, 0.72, fbm(n, x / 5 + wx * 2, z / 5 + wz * 2, 5));
+  const busy = Math.exp(-((x / 2.6) ** 2) - (((Math.abs(z) - L - 0.4) / 1.6) ** 2)) + 0.28 * Math.exp(-((x / 1.6) ** 2) - (((Math.abs(z) - C.svc) / 1.0) ** 2));
+  return Math.min(1, o.fade * (0.32 * sun + 0.3 * busy * (0.35 + 1.3 * (fbm(n, x * 1.3, z * 1.3, 4) - 0.25))));
+}
+export { vnoise, fbm };
