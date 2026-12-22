@@ -13,6 +13,7 @@ import { Club } from './club.js';
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
+import { paintClay, paintGrass, heightToNormal } from './surfaces.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -22,6 +23,9 @@ const rad = (d) => d * Math.PI / 180;
 const DEFAULTS = {
   slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.002, hold: 0.35, dist: 0.45 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
+  view: { surface: 'fast', actors: false }, // which court is down (the loop will run grass, clay, fast); ball and players hidden while the courts are worked on
+  clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 1 }, // Roland Garros: crushed brick
+  grass: { base: '#3f7330', light: '#9a9a62', soil: '#8a7458', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85 }, // Wimbledon: rye grass, mown in bands
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
@@ -54,6 +58,8 @@ const bar = el('div', 'pbar', root);
 const playBtn = el('button', null, bar, 'Pause'), tRead = el('span', 'pt', bar), scrub = el('input', 'pscrub', bar);
 scrub.type = 'range'; scrub.min = 0; scrub.max = 1000; scrub.step = 1;
 el('span', 'pdim', bar, 'Loop 1× · Space play · ⌘-click the wireframe link to tune the loop');
+const surfSeg = el('span', 'seg psurf', bar), surfBtns = [['grass', 'Grass'], ['clay', 'Clay'], ['fast', 'Fast']].map(([v, l]) => { const b = el('button', null, surfSeg, l); b.addEventListener('click', () => { P.view.surface = v; showSurface(); save(); if (UI.sel === 'court') showGroup(); }); return [v, b]; });
+const actBtn = el('button', 'pact', bar, 'Ball & players'); actBtn.addEventListener('click', () => { P.view.actors = !P.view.actors; showSurface(); save(); });
 const back = el('a', 'plink', bar, 'Wireframe'); back.href = './';
 const stat = el('span', 'pstat', bar);
 function status(t, warn) { stat.textContent = t; stat.classList.toggle('warn', !!warn); }
@@ -169,6 +175,22 @@ const grain = grainNormal();
 const RW = COURT.W / 2 + 3.66, RL = COURT.half + 6.4; // the painted area: court plus run-off
 const courtCv = document.createElement('canvas'); courtCv.width = 2048; courtCv.height = 4096;
 const courtTex = new THREE.CanvasTexture(courtCv); courtTex.colorSpace = THREE.SRGBColorSpace; courtTex.anisotropy = 16;
+// the court's lines, in the court picture: every line snapped to whole pixels with the same pixel width, so all lines
+// read as one thickness; the lines sit inside the court they mark (baselines and sidelines are part of the court)
+function courtLines(g, M, colour, lw, bw) {
+  const { X, Z, sx, sz } = M; M.lines = [];
+  const W = COURT.W / 2, L = COURT.half, Ws = COURT.Ws / 2, S = COURT.svc;
+  g.fillStyle = colour;
+  const pw = (w) => Math.max(1, Math.round(w * sx)) / sx; // width rounded to whole pixels
+  const hl = (x1, x2, z, w) => { w = pw(w); const z0 = Math.round(Z(z - w / 2)), h = Math.round(w * sz); g.fillRect(Math.round(X(x1)), z0, Math.round(X(x2)) - Math.round(X(x1)), h); M.lines.push([x1, z - w / 2, x2, z - w / 2, w], [x2, z + w / 2, x1, z + w / 2, w]); }; // across the court
+  const vl = (x, z1, z2, w) => { w = pw(w); const x0 = Math.round(X(x - w / 2)), ww = Math.round(w * sx); g.fillRect(x0, Math.round(Z(z1)), ww, Math.round(Z(z2)) - Math.round(Z(z1))); M.lines.push([x - w / 2, z2, x - w / 2, z1, w], [x + w / 2, z1, x + w / 2, z2, w]); };   // along it
+  hl(-W, W, -L + bw / 2, bw); hl(-W, W, L - bw / 2, bw);
+  vl(-W + lw / 2, -L, L, lw); vl(W - lw / 2, -L, L, lw);
+  vl(-Ws + lw / 2, -L, L, lw); vl(Ws - lw / 2, -L, L, lw);
+  hl(-Ws, Ws, -S, lw); hl(-Ws, Ws, S, lw);
+  vl(0, -S, S, lw);
+  vl(0, -L, -L + 0.1, lw); vl(0, L - 0.1, L, lw);
+}
 function paintCourt() {
   const c = P.court, g = courtCv.getContext('2d'), sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
   const X = (x) => (x + RW) * sx, Z = (z) => (z + RL) * sz;
@@ -177,19 +199,7 @@ function paintCourt() {
   g.fillStyle = c.inside; g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
   const M = { X, Z, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
   wearSurface(g, M, COURT, c.wear);
-  g.fillStyle = c.lines;
-  const lw = c.lineW, bw = c.baseW;
-  // every line snapped to whole pixels with the same pixel width, so all lines read as one thickness
-  const pw = (w) => Math.max(1, Math.round(w * sx)) / sx; // width rounded to whole pixels
-  const hl = (x1, x2, z, w) => { w = pw(w); const z0 = Math.round(Z(z - w / 2)), h = Math.round(w * sz); g.fillRect(Math.round(X(x1)), z0, Math.round(X(x2)) - Math.round(X(x1)), h); M.lines.push([x1, z - w / 2, x2, z - w / 2, w], [x2, z + w / 2, x1, z + w / 2, w]); }; // across the court
-  const vl = (x, z1, z2, w) => { w = pw(w); const x0 = Math.round(X(x - w / 2)), ww = Math.round(w * sx); g.fillRect(x0, Math.round(Z(z1)), ww, Math.round(Z(z2)) - Math.round(Z(z1))); M.lines.push([x - w / 2, z2, x - w / 2, z1, w], [x + w / 2, z1, x + w / 2, z2, w]); };   // along it
-  // lines sit inside the court they mark (baselines and sidelines are part of the court)
-  hl(-W, W, -L + bw / 2, bw); hl(-W, W, L - bw / 2, bw);
-  vl(-W + lw / 2, -L, L, lw); vl(W - lw / 2, -L, L, lw);
-  vl(-Ws + lw / 2, -L, L, lw); vl(Ws - lw / 2, -L, L, lw);
-  hl(-Ws, Ws, -S, lw); hl(-Ws, Ws, S, lw);
-  vl(0, -S, S, lw);
-  vl(0, -L, -L + 0.1, lw); vl(0, L - 0.1, L, lw);
+  courtLines(g, M, c.lines, c.lineW, c.baseW);
   const hx = parseInt(c.inside.slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
   wearMarks(g, M, COURT, c.wear, { cracks: c.cracks, chips: c.chips, coat });
   publicMarks(g, M, COURT, { fade: c.fade, scuffs: c.scuffs, dirt: c.dirt, inside: c.inside });
@@ -237,6 +247,80 @@ courtMat.onBeforeCompile = (sh) => {
 };
 const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
 court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
+
+// ---------- clay and grass (see surfaces.js) ----------
+const hCv = document.createElement('canvas'); hCv.width = courtCv.width; hCv.height = courtCv.height; // height, shared while painting
+const SURF = {};
+for (const k of ['clay', 'grass']) {
+  const cv = document.createElement('canvas'), ncv = document.createElement('canvas'); cv.width = ncv.width = courtCv.width; cv.height = ncv.height = courtCv.height;
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16;
+  const nor = new THREE.CanvasTexture(ncv); nor.anisotropy = 16;
+  SURF[k] = { cv, ncv, map, nor, key: '', mat: new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.9 }) };
+}
+function paintSurface(k) {
+  const S = SURF[k], o = P[k], key = JSON.stringify(o); S.mat.roughness = o.rough; S.mat.normalScale.setScalar(o.relief);
+  if (key === S.key) return; S.key = key;
+  const sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
+  const M = { X: (x) => (x + RW) * sx, Z: (z) => (z + RL) * sz, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
+  const lines = (g, colour) => courtLines(g, M, colour, P.court.lineW, P.court.baseW);
+  (k === 'clay' ? paintClay : paintGrass)(S.cv, hCv, M, COURT, o, lines);
+  heightToNormal(hCv, S.ncv, 0.09);
+  S.map.needsUpdate = true; S.nor.needsUpdate = true;
+}
+function showSurface() {
+  const k = P.view.surface;
+  if (k !== 'fast') paintSurface(k);
+  court.material = k === 'fast' ? courtMat : SURF[k].mat;
+  for (const [v, b] of surfBtns) b.classList.toggle('on', v === k);
+  actBtn.classList.toggle('on', P.view.actors);
+}
+
+// the clay keeps the bounce: a mark where the ball landed, and a little puff of clay dust as it hits
+const markCv = document.createElement('canvas'); markCv.width = 256; markCv.height = 128;
+{ const g = markCv.getContext('2d'), rr = rng0(55);
+  // pressed flat and darker where the ball sat; the clay scraped forward, a thin paler rim
+  const blob = (x, y, rx, ry, a, c) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(0.75, `rgba(${c},${a * 0.7})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
+  blob(124, 64, 86, 36, 0.5, '150,70,44'); blob(120, 64, 70, 28, 0.35, '135,62,40'); // swept clean and pressed: darker, smooth
+  for (let i = 0; i < 70; i++) { const a = rr() * 6.283, d = 0.9 + rr() * 0.2, fw = Math.cos(a) > 0 ? 1.15 : 1; blob(124 + Math.cos(a) * 88 * d * fw, 64 + Math.sin(a) * 38 * d, 3 + rr() * 5, 2 + rr() * 3, 0.45, '222,142,104'); } // the clay pushed to the rim, most at the front
+}
+function rng0(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const markTex = new THREE.CanvasTexture(markCv); markTex.colorSpace = THREE.SRGBColorSpace;
+const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: markTex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 }));
+mark.rotation.x = -Math.PI / 2; mark.visible = false; scene.add(mark);
+const PUFF = 180, puffPos = new Float32Array(PUFF * 3), puffA = new Float32Array(PUFF), puffS = new Float32Array(PUFF), puffSeed = [];
+{ const r = rng0(77); for (let i = 0; i < PUFF; i++) { const a = r() * 6.283, fwdish = r() < 0.55; puffSeed.push({ a, fwd: fwdish, sp: 0.15 + r() * 0.45, up: 0.02 + r() ** 2 * 0.18, sz: 0.006 + r() * 0.02, life: 0.5 + r() * 0.9, del: r() * 0.06 }); } }
+const puffGeo = new THREE.BufferGeometry(); puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3)); puffGeo.setAttribute('a', new THREE.BufferAttribute(puffA, 1)); puffGeo.setAttribute('s', new THREE.BufferAttribute(puffS, 1));
+const puffMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { col: { value: new THREE.Color('#e3a582') }, vh: { value: 1000 } },
+  vertexShader: 'attribute float a; attribute float s; varying float vA; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; gl_PointSize = s * projectionMatrix[1][1] * vh * 0.5 / -mv.z; gl_Position = projectionMatrix * mv; }',
+  fragmentShader: `uniform vec3 col; varying float vA;
+    void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(col, vA * (1.0 - d * d));
+    #include <colorspace_fragment>
+    }` });
+const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; scene.add(puff);
+let bounce = null; // { t, p, d }: when and where the ball lands, and which way it was going
+function bounceInfo() {
+  if (bounce && bounce.key === JSON.stringify(T.S.ball)) return bounce;
+  const v = new THREE.Vector3(); let best = { y: 1e9, t: 0 };
+  for (let tt = 1.5; tt <= 4; tt += 0.002) { T.ballAt(tt, v); if (v.y < best.y) best = { y: v.y, t: tt }; }
+  const p = T.ballAt(best.t, new THREE.Vector3()), d = T.ballAt(best.t + 0.01, new THREE.Vector3()).sub(T.ballAt(best.t - 0.01, new THREE.Vector3())).setY(0).normalize();
+  return (bounce = { key: JSON.stringify(T.S.ball), t: best.t, p: p.setY(0), d });
+}
+function clayBounce(t) {
+  const on = P.view.surface === 'clay', b = bounceInfo(), age = t - b.t;
+  mark.visible = on && P.clay.mark > 0 && age >= 0;
+  if (mark.visible) { mark.position.set(b.p.x + b.d.x * 0.02, 0.0015, b.p.z + b.d.z * 0.02); mark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); mark.material.opacity = Math.min(1, P.clay.mark); }
+  puff.visible = on && P.clay.puff > 0 && age >= 0 && age < 1.6;
+  if (!puff.visible) return;
+  const side = new THREE.Vector3(-b.d.z, 0, b.d.x);
+  for (let i = 0; i < PUFF; i++) { const q = puffSeed[i], u = Math.max(0, age - q.del), k = u / q.life;
+    // thrown out low and mostly forward, with the ball; slows in the air, drifts up a touch, thins out
+    const dir = q.fwd ? b.d.clone().multiplyScalar(0.8).addScaledVector(side, Math.sin(q.a) * 0.6) : new THREE.Vector3(Math.cos(q.a), 0, Math.sin(q.a));
+    const go = q.sp * (1 - Math.exp(-u * 4)) / 4 * P.clay.puff;
+    puffPos[i * 3] = b.p.x + dir.x * go; puffPos[i * 3 + 1] = 0.005 + q.up * (1 - Math.exp(-u * 3)) * P.clay.puff; puffPos[i * 3 + 2] = b.p.z + dir.z * go;
+    puffA[i] = k >= 1 ? 0 : Math.min(1, u / 0.03) * (1 - k) ** 2 * 0.8; puffS[i] = q.sz * (1 + k * 2.5) * Math.sqrt(P.clay.puff); }
+  puffGeo.attributes.position.needsUpdate = puffGeo.attributes.a.needsUpdate = puffGeo.attributes.s.needsUpdate = true;
+  puffMat.uniforms.vh.value = renderer.domElement.height;
+}
 
 const club = new Club(scene, ground);
 window.__paint = { scene, cam, renderer, sun, courtCv, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get P() { return P; } };
@@ -355,7 +439,30 @@ function showGroup() {
   const p = panel, s = p.section(GROUPS.find(([k]) => k === UI.sel)[1]);
   const num = (o, k, label, unit, opt = {}) => p.num(s, label, { get: () => o[k], set: (v) => (o[k] = v), unit, ...opt });
   const col = (o, k, label) => p.color(s, label, { get: () => o[k], set: (v) => (o[k] = v) });
-  if (UI.sel === 'court') {
+  if (UI.sel === 'court' && P.view.surface === 'clay') {
+    const c = P.clay;
+    p.note(s, 'Clay, Roland Garros: crushed brick over a hard base. The ball leaves its mark where it lands, and puffs a little clay dust.');
+    col(c, 'base', 'Clay'); col(c, 'lines', 'Lines');
+    num(c, 'grain', 'Loose grains', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'gaps', 'Bits of clay missing', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'dunes', 'Tiny dunes of loose clay', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'slides', 'Slide marks', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'scatter', 'Clay over the lines', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'marks', 'Old ball marks', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'relief', 'Relief', '', { min: 0, max: 3, step: 0.05 });
+    num(c, 'rough', 'Roughness', '', { min: 0.5, max: 1, step: 0.01 });
+    num(c, 'mark', 'The bounce mark', '', { min: 0, max: 1, step: 0.05 });
+    num(c, 'puff', 'Dust puff at the bounce', '', { min: 0, max: 3, step: 0.05 });
+  } else if (UI.sel === 'court' && P.view.surface === 'grass') {
+    const c = P.grass;
+    p.note(s, 'Grass, Wimbledon: rye grass mown in bands, worn to the earth across the middle of each baseline.');
+    col(c, 'base', 'Grass'); col(c, 'light', 'Worn, dry grass'); col(c, 'soil', 'Bare earth'); col(c, 'lines', 'Lines');
+    num(c, 'stripes', 'Mowing bands', '', { min: 0, max: 3, step: 0.05 });
+    num(c, 'stripeW', 'Band width', 'm', { min: 0.4, max: 3, step: 0.05 });
+    num(c, 'wear', 'Worn at the baselines', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'relief', 'Relief', '', { min: 0, max: 3, step: 0.05 });
+    num(c, 'rough', 'Roughness', '', { min: 0.5, max: 1, step: 0.01 });
+  } else if (UI.sel === 'court') {
     const c = P.court;
     p.note(s, 'Hard court, Australian Open colours.');
     col(c, 'inside', 'Inside the lines'); col(c, 'outside', 'Around the court'); col(c, 'lines', 'Lines');
@@ -481,6 +588,7 @@ function applyAll() {
   if (k(P.light) !== lastLight) { lastLight = k(P.light); applyLight(); }
   if (k(P.net) !== lastNet) { lastNet = k(P.net); buildNet(); }
   if (k(P.court) !== lastCourt) { lastCourt = k(P.court); paintCourt(); }
+  showSurface();
   if (k(P.ball) !== lastBall) { lastBall = k(P.ball); paintBall(); }
   if (k(P.club) !== lastClub) { lastClub = k(P.club); club.build(P.club, RW, RL); }
   tintRacket();
@@ -556,6 +664,8 @@ window.__paintTick = (dt) => {
   if (show) { const so = T.sol, n0 = so && so.ok ? new THREE.Vector3(so.ux * so.vs, so.vy, so.uz * so.vs).normalize() : new THREE.Vector3(0, 0, -1); player.update(P.player, racketGroup, new THREE.Vector3(...T.S.ball.contact), n0, t, T.ballAt, R); }
   oppRacket.visible = P.opp.show && opp.ready;
   if (oppRacket.visible) { if (Math.abs(rk.L - oppL) > 1e-4) { oppL = rk.L; oppRacket.clear(); oppRacket.add(buildRacketModel(rk.L, RM2)); } opp.runPose(P.opp, P.player, oppRacket, t, oppPath, T.ballAt); }
+  if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
+  clayBounce(t);
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
   renderer.render(scene, cam);

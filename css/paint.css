@@ -17,3 +17,8 @@ html.paint #paint { display: grid; grid-template-columns: minmax(0, 1fr) 300px; 
 .row.col input[type="color"] { width: 44px; height: 22px; padding: 0; border: 1px solid var(--bord); border-radius: 4px; background: none; }
 .row.col .hex { font-family: var(--mono); }
 .row.col { grid-template-columns: 1fr 44px 64px; }
+#paint .pbar .psurf { display: flex; }
+#paint .pbar .psurf button { border-radius: 0; margin-left: -1px; }
+#paint .pbar .psurf button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+#paint .pbar .psurf button:last-child { border-radius: 0 4px 4px 0; }
+#paint .pbar .psurf button.on, #paint .pbar .pact.on { background: var(--segon); }

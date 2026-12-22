@@ -217,4 +217,4 @@ export function fadeField(x, z, C, o, n) {
     pud = Math.max(pud, 1 - sstep(0.35, 1.25, d)); } // dried puddles: a pale silt film that thins out to nothing at the edge
   return Math.min(1, (o.stains ?? 1) * 0.28 * pud + o.fade * (0.32 * sun + 0.3 * busy * (0.35 + 1.3 * (fbm(n, x * 1.3, z * 1.3, 4) - 0.25))));
 }
-export { vnoise, fbm };
+export { vnoise, fbm, rng };
