@@ -176,7 +176,7 @@ const CUT_FRAG_C = CUT_HEAD + `
   void main() {
     vec2 sz = uBox.zw - uBox.xy, uv = (vW.xz - uBox.xy) / sz;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
-    vec4 m = texture2D(tD, uv); if (m.r < 0.003 && m.b < 0.003) discard;
+    vec4 m = texture2D(tD, uv); if (m.r < 0.003 && m.b < 0.003 && m.g < 0.01 && m.a < 0.01) discard;
     float age = uT - tOf(uv); if (age <= 0.0) discard;
     float h = hC(uv);
     float dx = (hC(uv + vec2(uTex.x, 0.0)) - hC(uv - vec2(uTex.x, 0.0))) / (2.0 * uTexel);
@@ -191,8 +191,12 @@ const CUT_FRAG_C = CUT_HEAD + `
     float lit = max(dot(n, uSun), 0.0) / max(uSun.y, 0.05) * sh;
     float amb = 0.4 * (1.0 - 0.35 * m.r); // less sky down in the trench
     float shade = amb + 0.6 * lit;
-    vec3 tint = mix(vec3(1.0), vec3(0.68, 0.58, 0.59), 0.85 * smoothstep(0.0, 0.25, m.r)); // the floor: damp clay, darker
+    vec3 damp = vec3(0.68, 0.58, 0.59);
+    vec3 tint = mix(vec3(1.0), damp, 0.85 * smoothstep(0.0, 0.25, m.r) * (0.65 + 0.5 * vn(vW.xz * 22.0))); // the floor: damp clay, darker, patchy
+    if (m.r > 0.04 && hsh(floor(vW.xz * 380.0)) > 0.86) tint = mix(tint, vec3(1.05), 0.75); // dry crumbs fallen back in
+    tint = mix(tint, damp * (0.92 + 0.2 * vn(vW.xz * 400.0)), 0.7 * m.a); // the thrown clay: damp, from under the top
     tint *= 1.0 + loose * (0.1 * (vn(vW.xz * 520.0) - 0.5) + (hsh(floor(vW.xz * 700.0)) > 0.9 ? 0.12 : 0.0)); // crumbs
+    tint *= 1.0 + 0.1 * m.g * (1.0 - m.a); // the dust that settled: a dry film, paler
     gl_FragColor = vec4(0.5 * shade * tint, 1.0);
   }`;
 // one section's cut: its own maps over its own room
@@ -238,12 +242,12 @@ export class Home {
     const ground = new CANNON.Body({ mass: 0, material: this.groundMat }); ground.addShape(new CANNON.Plane()); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); this.world.addBody(ground);
 
     // chalk dust at each hit, which thins out
-    const N = this.DN = 6000; this.dP = new Float32Array(N * 3); this.dV = new Float32Array(N * 3); this.dL = new Float32Array(N); this.dA = new Float32Array(N); this.dS = new Float32Array(N); this.dC = new Float32Array(N * 3); this.dK = new Uint8Array(N); this.dI = 0;
+    const N = this.DN = 12000; this.dP = new Float32Array(N * 3); this.dV = new Float32Array(N * 3); this.dL = new Float32Array(N); this.dA = new Float32Array(N); this.dS = new Float32Array(N); this.dC = new Float32Array(N * 3); this.dK = new Uint8Array(N); this.dS0 = new Float32Array(N); this.dL0 = new Float32Array(N); this.dI = 0;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.dP, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.dA, 1)); g.setAttribute('s', new THREE.BufferAttribute(this.dS, 1)); g.setAttribute('c', new THREE.BufferAttribute(this.dC, 3));
     this.dustMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { vh: { value: 1000 } },
       vertexShader: 'attribute float a; attribute float s; attribute vec3 c; varying float vA; varying vec3 vC; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vC = c; gl_PointSize = max(1.0, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vA < 0.002) discard; gl_FragColor = vec4(vC, vA * pow(smoothstep(1.0, 0.0, d), 1.6));\n#include <colorspace_fragment>\n}' });
+      fragmentShader: 'varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vA < 0.002) discard; gl_FragColor = vec4(vC, min(1.0, vA * 1.6 * pow(1.0 - d, 1.8)));\n#include <colorspace_fragment>\n}' });
     this.dust = new THREE.Points(g, this.dustMat); this.dust.frustumCulled = false; this.dust.renderOrder = 4; scene.add(this.dust);
     // and the grains of court the cut throws out: they land and stay, like the clay's (same look as the clay grains)
     const M = this.GN = 24000; this.gP = new Float32Array(M * 3); this.gV = new Float32Array(M * 3); this.gA = new Float32Array(M); this.gS = new Float32Array(M); this.gC = new Float32Array(M * 3); this.gM = new Uint8Array(M); this.gI = 0;
@@ -327,7 +331,7 @@ export class Home {
   room() { const C = this.C, H = this.P.home, lw = this.P.court.lineW; return { x0: -C.Ws / 2 + lw + H.side, x1: C.Ws / 2 - lw - H.side, z0: -C.half + this.P.court.baseW + H.top, z1: -C.svc - lw / 2 - H.bottom }; }
   layout(g, k, W) { // the cxg header, in cm, at k: photo, name, then the bold line and the bio, wrapped to W
     const H = this.P.home, ph = 72 * k * H.photo, ns = 38 * k, bs = 15.5 * k, lh = bs * 1.6;
-    const fN = `800 ${ns}px TennixGeist`, fB = `700 ${bs}px TennixGeist`, fR = `400 ${bs}px TennixGeist`; // Geist, as on cxg
+    const fN = `800 ${ns}px TennixGeist`, fB = `800 ${bs}px TennixGeist`, fR = `600 ${bs}px TennixGeist`; // Geist, as on cxg; the bio heavier than cxg's (700/400), so a blast could leave it
     const rowH = Math.max(ph, ns * 1.1), out = { ph, rowH, ns, bs, fN, fB, fR, lines: [], k };
     const words = [...H.bold.split(/\s+/).filter(Boolean).map((w) => [w, fB]), ...H.body.split(/\s+/).filter(Boolean).map((w) => [w, fR])];
     out.lines = this.wrap(g, words, W);
@@ -418,7 +422,7 @@ export class Home {
     if (H.boom) { tX.fillStyle = timeCol(H.boomAt); tX.fillRect(0, 0, W, Hh); } // the heaps round the words come up with them
     const ls = (g, v) => { if ('letterSpacing' in g) g.letterSpacing = v + 'px'; };
     for (const G2 of glyphs) {
-      const key = Math.round(G2.size * 10); if (!sizes.has(key)) sizes.set(key, { size: G2.size, cv: mk() });
+      const key = Math.round(G2.size * 10); if (!sizes.has(key)) sizes.set(key, { size: G2.size, cv: mk(), n: 0 }); sizes.get(key).n++;
       tX.fillStyle = timeCol(G2.t); tX.fillRect(G2.x - 0.5, G2.y - G2.size * 1.0, G2.x1 - G2.x + 1, G2.size * 1.35);
       const X = sizes.get(key).cv[1]; X.font = G2.f; ls(X, G2.ls); X.fillStyle = '#fff'; X.fillText(G2.ch, G2.x, G2.y);
       this.events.push({ t: G2.t, x: R.x0 + (G2.x + G2.x1) / 200, z: R.z0 + (G2.y - G2.size * 0.35) / 100, w: (G2.x1 - G2.x) / 100, kind: G2.kind, size: G2.size });
@@ -438,15 +442,51 @@ export class Home {
     const px = (c) => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
     const v = (m, bl) => { const a = m / 255, q = Math.min(1, Math.max(0, (bl / 255 - 0.3) / 0.5)); return a * (0.25 + 0.75 * q); };
     const tt = px(tC), D = new Uint8Array(w * h * 4), Tm = new Uint8Array(w * h * 4);
-    if (H.clay) { // dug clay: inside each letter a rounded trench (steep at the lip, flat at the bottom), as deep as its letter is
-      // big; outside, the clay it pushed out heaped along the lip and falling away from it
-      const tr = new Float32Array(w * h), be = new Float32Array(w * h); let Dm = 0, Bm = 0;
-      for (const L of sizes.values()) { const m = px(L.cv[0]), din = edt(m, w, h), inv = new Uint8Array(m.length); for (let i = 0; i < w * h; i++) inv[i * 4] = 255 - m[i * 4];
-        const dout = edt(inv, w, h), dep = 0.045 * L.size, wW = Math.max(1, 0.05 * L.size * S), bh = 0.4 * dep, wB = Math.max(2, 0.1 * L.size * S);
-        Dm = Math.max(Dm, dep); Bm = Math.max(Bm, bh);
-        for (let i = 0; i < w * h; i++) { if (din[i] > 0) { const u = Math.min(1, din[i] / wW); tr[i] = Math.max(tr[i], dep * (1 - (1 - u) * (1 - u))); }
-          else if (dout[i] < wB) { const u = dout[i] / wB; be[i] = Math.max(be[i], bh * Math.pow(1 - u, 1.6) * Math.min(1, dout[i] / 0.8 + 0.6)); } } }
-      for (let i = 0; i < w * h; i++) { const o = i * 4; D[o] = Math.round(255 * tr[i] / Dm); D[o + 2] = tr[i] > 0 ? 0 : Math.round(255 * be[i] / Bm); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
+    if (H.clay) { // blown out of clay: each letter's outline wanders and crumbles (warped, rounded, eaten unevenly), so clay
+      // could hold it; inside, a trench that is deeper in some places than others; outside, a low ragged lip, the clay the
+      // blast threw out in streaks on both sides of the line (damp clay from under the top), and a film of settled dust
+      const N = w * h, tr = new Float32Array(N), be = new Float32Array(N), film = new Float32Array(N), spC = document.createElement('canvas'); spC.width = w; spC.height = h;
+      const sx = spC.getContext('2d'); sx.fillStyle = '#000'; sx.fillRect(0, 0, w, h); sx.globalCompositeOperation = 'lighter'; sx.lineCap = 'round';
+      const REF = 1.5; let Dm = 0, Bm = 0;
+      const hs = (x, y, s) => { let q = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s, 982451653); q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+      const vz = (x, y, s) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+        return (hs(xi, yi, s) * (1 - u) + hs(xi + 1, yi, s) * u) * (1 - v) + (hs(xi, yi + 1, s) * (1 - u) + hs(xi + 1, yi + 1, s) * u) * v; };
+      const seed = Math.floor(Math.random() * 1e6);
+      for (const L of sizes.values()) { const sz = L.size * S, m0 = px(L.cv[0]);
+        // 1. the outline: pushed about by noise, rounded off, then eaten in and out unevenly
+        const A = 0.035 * sz, f = 0.11 * sz, c = new Uint8ClampedArray(N * 4);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const wx = A * (2 * vz(x / f, y / f, seed) - 1 + 0.5 * (2 * vz(x / f * 2.7, y / f * 2.7, seed + 1) - 1)), wy = A * (2 * vz(x / f, y / f, seed + 2) - 1 + 0.5 * (2 * vz(x / f * 2.7, y / f * 2.7, seed + 3) - 1));
+          const X = Math.min(w - 2, Math.max(0, x + wx)), Y = Math.min(h - 2, Math.max(0, y + wy)), xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, o = (yi * w + xi) * 4;
+          const v = (m0[o] * (1 - fx) + m0[o + 4] * fx) * (1 - fy) + (m0[o + w * 4] * (1 - fx) + m0[o + w * 4 + 4] * fx) * fy, q = (y * w + x) * 4;
+          c[q] = c[q + 1] = c[q + 2] = v; c[q + 3] = 255; }
+        const cc = document.createElement('canvas'); cc.width = w; cc.height = h; cc.getContext('2d').putImageData(new ImageData(c, w, h), 0, 0);
+        const bl = px(blur(cc, Math.max(0.6, 0.014 * sz))), fl = px(blur(cc, 0.16 * sz)), m = new Uint8Array(N * 4), f2 = 0.05 * sz;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, t = 0.5 + 0.2 * (2 * vz(x / f2, y / f2, seed + 4) - 1);
+          m[i * 4] = Math.round(255 * Math.min(1, Math.max(0, (bl[i * 4] / 255 - t) / 0.1 + 0.5)));
+          film[i] = Math.max(film[i], Math.min(1, fl[i * 4] / 255 * 2.2) * (0.4 + 0.8 * vz(x / (0.2 * sz), y / (0.2 * sz), seed + 5))); }
+        const din = edt(m, w, h), inv = new Uint8Array(N * 4); for (let i = 0; i < N; i++) inv[i * 4] = 255 - m[i * 4];
+        const dout = edt(inv, w, h), dep = 0.045 * L.size, wW = Math.max(1, 0.06 * sz), bh = 0.22 * dep, wB = Math.max(2, 0.07 * sz);
+        Dm = Math.max(Dm, dep * 1.3); Bm = Math.max(Bm, bh * 1.5);
+        // 2. the trench, deeper here and shallower there; the lip, low and broken
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x;
+          if (din[i] > 0) { const u = Math.min(1, din[i] / wW), dv = 0.55 + 0.75 * vz(x / (0.14 * sz), y / (0.14 * sz), seed + 6); tr[i] = Math.max(tr[i], dep * dv * (1 - (1 - u) * (1 - u))); }
+          else if (dout[i] < wB) { const u = dout[i] / wB; be[i] = Math.max(be[i], bh * Math.pow(1 - u, 1.6) * Math.min(1, dout[i] / 0.8 + 0.6) * (0.3 + 1.1 * vz(x / (0.04 * sz), y / (0.04 * sz), seed + 7))); } }
+        // 3. the throw: streaks of clay flung out from the edges, mostly across the line (both sides), short ones many, long ones few
+        const K = L.n * (L.size >= 30 ? 28 : 5), hv = Math.min(255, 255 * bh * 1.3 / REF);
+        for (let k = 0, tries = 0; k < K && tries < K * 300; tries++) { const i = (Math.random() * N) | 0; if (!(din[i] > 0 && din[i] <= 1.5)) continue; k++;
+          const x = i % w, y = (i / w) | 0; let nx = -(din[i + 1] - din[i - 1]), ny = -(din[i + w] - din[i - w]); const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+          let a = Math.atan2(ny, nx) + rnd(-0.6, 0.6); const side = Math.sin(a) >= 0 ? 1 : -1; a = Math.atan2(Math.sin(a) * 0.6 + side * 0.4, Math.cos(a) * 0.6);
+          const len = sz * (0.03 + 0.22 * Math.random() ** 2), w0 = sz * rnd(0.012, 0.035), nb = 2 + ((Math.random() * 6) | 0); // spatter: a few clods along the throw, big near, small far
+          sx.fillStyle = `rgb(${hv | 0},${hv | 0},${hv | 0})`;
+          for (let j = 0; j < nb; j++) { const t = Math.random() ** 0.7, r = w0 * (1 - 0.65 * t) * rnd(0.4, 1.1), l = rnd(-0.5, 0.5) * w0 * (1 + 2 * t);
+            sx.globalAlpha = 1 - 0.5 * t; sx.beginPath(); sx.ellipse(x + Math.cos(a) * len * t - Math.sin(a) * l, y + Math.sin(a) * len * t + Math.cos(a) * l, r * rnd(1, 1.8), r, a, 0, 6.283); sx.fill(); }
+          sx.globalAlpha = 1; }
+      }
+      const sp = px(spC);
+      for (let i = 0; i < N; i++) { const o = i * 4, s = tr[i] > 0 ? 0 : sp[o] / 255; const b = Math.max(be[i], s * REF);
+        D[o] = Math.round(255 * tr[i] / Dm); D[o + 1] = Math.round(255 * Math.min(1, film[i])); D[o + 2] = tr[i] > 0 ? 0 : Math.round(255 * Math.min(1, b / Bm)); D[o + 3] = Math.round(255 * Math.min(1, s * 3));
+        Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
       sec.cut.clayD = Dm; sec.cut.clayB = Bm; sec.cut.dm = 0;
     } else if (H.vcut) { // V-cut: each point is as deep as it is far from the letter's edge, so every stroke is two flat facets meeting
       // at a sharp spine down its middle; wider strokes go deeper, at the same angle, as a chisel cuts stone
@@ -730,12 +770,14 @@ export class Home {
   get stats() { return this.slabs.map((sl) => ({ section: sl.sec.id, w: +sl.W2.toFixed(3), h: +sl.H2.toFixed(3), th: +sl.th.toFixed(4), kg: +sl.kg.toFixed(1) })); }
   pop(e) { // the line under the word goes off: a puff of clay dust goes up and spreads, clods fly and land, then it all settles
     const H = this.P.home, heavy = e.kind === 'name', clay = new THREE.Color(this.P.clay.base), dc = clay.clone().lerp(new THREE.Color('#f2e2d2'), 0.4), c = new THREE.Color();
-    const n = Math.round((heavy ? 80 : 13) * H.dust);
-    for (let i = 0; i < n; i++) { const j = this.dI = (this.dI + 1) % this.DN, a = Math.random() * Math.PI * 2, sp = rnd(0.3, 2.2) * (heavy ? 1 : 0.6);
-      this.dP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.dP[j * 3 + 1] = 0.02; this.dP[j * 3 + 2] = e.z + rnd(-0.3, 0.3) * e.size / 100;
-      this.dV[j * 3] = Math.cos(a) * sp; this.dV[j * 3 + 1] = rnd(1, 4.5) * (heavy ? 1 : 0.6); this.dV[j * 3 + 2] = Math.sin(a) * sp;
-      c.copy(dc).multiplyScalar(rnd(0.85, 1.1)); this.dC[j * 3] = c.r; this.dC[j * 3 + 1] = c.g; this.dC[j * 3 + 2] = c.b;
-      this.dL[j] = rnd(2.2, 4); this.dS[j] = rnd(0.12, 0.3) * (heavy ? 1.3 : 0.8); this.dA[j] = 0.42; this.dK[j] = 1; }
+    // the dust: as the ball's bounce kicks it up, only more of it: fine clay dust thrown out low, across the line both ways
+    // more than along it, slowed by the air, drifting up a touch, spreading and thinning out within a second or two
+    const n = Math.round((heavy ? 200 : 28) * H.dust), puffCol = new THREE.Color('#eec0a2');
+    for (let i = 0; i < n; i++) { const j = this.dI = (this.dI + 1) % this.DN, side = Math.random() < 0.5 ? 1 : -1, a = Math.random() < 0.7 ? side * Math.PI / 2 + rnd(-0.9, 0.9) : Math.random() * Math.PI * 2, sp = rnd(0.3, 1.8) * (heavy ? 1.3 : 0.8);
+      this.dP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.dP[j * 3 + 1] = 0.005; this.dP[j * 3 + 2] = e.z + rnd(-0.3, 0.3) * e.size / 100;
+      this.dV[j * 3] = Math.cos(a) * sp; this.dV[j * 3 + 1] = 2.5 * (0.04 + Math.random() ** 1.5 * 0.45) * (heavy ? 1.3 : 0.8); this.dV[j * 3 + 2] = Math.sin(a) * sp;
+      c.copy(puffCol).multiplyScalar(rnd(0.9, 1.05)); this.dC[j * 3] = c.r; this.dC[j * 3 + 1] = c.g; this.dC[j * 3 + 2] = c.b;
+      this.dL[j] = this.dL0[j] = rnd(0.6, 1.8) * (heavy ? 1.25 : 1); this.dS[j] = this.dS0[j] = rnd(0.02, 0.07) * (heavy ? 1.7 : 1.15); this.dA[j] = 0; this.dK[j] = 1; }
     const m = Math.round((heavy ? 120 : 10) * H.dust);
     for (let i = 0; i < m; i++) { const j = this.gI = (this.gI + 1) % this.GN, a = Math.random() * Math.PI * 2, sp = rnd(0.4, 3.5) * (heavy ? 1 : 0.5);
       this.gP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.gP[j * 3 + 1] = 0.005; this.gP[j * 3 + 2] = e.z + rnd(-0.25, 0.25) * e.size / 100;
@@ -768,10 +810,11 @@ export class Home {
   stepDust(dt) {
     for (let j = 0; j < this.DN; j++) { if (this.dL[j] <= 0) { this.dA[j] = 0; continue; }
       const o = j * 3; this.dL[j] -= dt;
-      if (this.dK[j]) { // the puff: the air stops it fast, it spreads as it slows, and sinks back down slowly
-        const dr = Math.exp(-dt * 2.4); this.dV[o] *= dr; this.dV[o + 1] = this.dV[o + 1] * dr - 0.5 * dt; this.dV[o + 2] *= dr; this.dS[j] *= 1 + 0.45 * dt;
-        this.dP[o] += this.dV[o] * dt; this.dP[o + 1] = Math.max(0.01, this.dP[o + 1] + this.dV[o + 1] * dt); this.dP[o + 2] += this.dV[o + 2] * dt;
-        this.dA[j] = 0.42 * Math.min(1, this.dL[j] / 1.5); continue; }
+      if (this.dK[j]) { // the puff, as the ball's: slowed by the air (out at 3/s, up at 2.5/s), a slow drift up, growing 4x as it thins
+        const dr = Math.exp(-dt * 3); this.dV[o] *= dr; this.dV[o + 2] *= dr; this.dV[o + 1] *= Math.exp(-dt * 2.5);
+        this.dP[o] += this.dV[o] * dt; this.dP[o + 1] += (this.dV[o + 1] + 0.03) * dt; this.dP[o + 2] += this.dV[o + 2] * dt;
+        const u = this.dL0[j] - this.dL[j], k = Math.min(1, u / this.dL0[j]); this.dS[j] = this.dS0[j] * (1 + k * 3);
+        this.dA[j] = Math.min(1, u / 0.03) * (1 - k) ** 1.5 * 0.6; continue; }
       this.dV[o + 1] -= 2.5 * dt;
       const drag = Math.exp(-dt * 3); this.dV[o] *= drag; this.dV[o + 2] *= drag;
       this.dP[o] += this.dV[o] * dt; this.dP[o + 1] += this.dV[o + 1] * dt; this.dP[o + 2] += this.dV[o + 2] * dt;
