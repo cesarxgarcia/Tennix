@@ -752,6 +752,7 @@ function showGroup() {
     p.note(s, 'The glass\u2019s fall');
     num(H, 'dropH', 'Drops from', 'm', { min: 0.5, max: 10, step: 0.1 });
     num(H, 'tumble', 'Tilted at the start by up to', '\u00b0', { min: 0, max: 90, step: 1, digits: 0 });
+    num(H, 'weight', 'Weight, against real glass', '\u00d7', { min: 0.1, max: 1.5, step: 0.05 });
     num(H, 'bounce', 'Bounce, glass on the court', '', { min: 0, max: 0.8, step: 0.01 });
     num(H, 'grip', 'Grip, glass on the court', '', { min: 0, max: 1.2, step: 0.01 });
     num(H, 'blow', 'Air from its fall, on the clay', '', { min: 0, max: 4, step: 0.05 });
@@ -768,7 +769,9 @@ function showGroup() {
     num(H, 'shake', 'Jolt at each of the name\u2019s hits', '', { min: 0, max: 4, step: 0.1 });
     p.note(s, 'The hover');
     num(H, 'lift', 'Floats at', 'm', { min: 0.05, max: 1.5, step: 0.05 });
-    num(H, 'letGo', 'Lets go over, far side first', 's', { min: 0, max: 1.5, step: 0.05 });
+    num(H, 'snap', 'Snap into place (higher = harder)', '', { min: 3, max: 40, step: 1, digits: 0 });
+    num(H, 'letGo', 'Far side starts to sag before the near side by', 's', { min: 0, max: 1.5, step: 0.05 });
+    num(H, 'sag', 'Each point loses the field over', 's', { min: 0, max: 2, step: 0.05 });
     num(H, 'glow', 'Glow in the cuts', '', { min: 0, max: 3, step: 0.05 });
   } else if (UI.sel === 'loop') {
     p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');

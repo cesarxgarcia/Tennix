@@ -29,7 +29,8 @@ export const HOME_DEFAULTS = {
   // the fall
   dropH: 3.5, // m above the court the glass lets go from
   tumble: 35, // ° of random tilt at the start
-  bounce: 0.12, // glass on a hard court
+  weight: 0.7, // against real glass (1 = 2,500 kg/m³): his 'a bit less' heavy
+  bounce: 0.18, // glass on a hard court
   grip: 0.45, // friction, glass on a hard court
   blow: 1, // how hard the falling glass blows the loose clay and grains away
   // the cut
@@ -45,7 +46,9 @@ export const HOME_DEFAULTS = {
   shake: 1, // the jolt at each of the name's hits and each heavy landing
   // the hover
   lift: 0.35, // m the glass floats at
-  letGo: 0.2, // s the field takes to let go, far side first
+  snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
+  letGo: 0.2, // s between the far side and the near side starting to sag
+  sag: 0.5, // s each point takes to lose the field: gravity eases in, like molasses, then it falls for real
   glow: 1, // the cuts' inner glow while hovered
 };
 
@@ -209,10 +212,10 @@ export class Home {
     const area = sl.kind === 'disc' ? Math.PI * (W2 / 2) ** 2 : W2 * H2 - (4 - Math.PI) * rc * rc;
     Object.assign(sl, { s, W2, H2, th, kg: area * th * RHO, hx: W2 / 2, hz: H2 / 2 });
     if (sl.body) this.world.removeBody(sl.body);
-    const body = sl.body = new CANNON.Body({ mass: sl.kg, material: this.glassMat, linearDamping: 0.01, angularDamping: 0.02, sleepSpeedLimit: 0.05, sleepTimeLimit: 0.5 });
+    const body = sl.body = new CANNON.Body({ mass: sl.kg * this.P.home.weight, material: this.glassMat, linearDamping: 0.01, angularDamping: 0.02, sleepSpeedLimit: 0.05, sleepTimeLimit: 0.5 });
     body.addShape(sl.kind === 'disc' ? new CANNON.Cylinder(W2 / 2, W2 / 2, th, 40) : new CANNON.Box(new CANNON.Vec3(W2 / 2, th / 2, H2 / 2)));
     body.addEventListener('collide', (e) => { // a heavy landing jolts the camera
-      const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 1.5 && this.active) this.shakeV = Math.min(0.004, this.shakeV + 1.5e-6 * sl.kg * v); });
+      const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 1.5 && this.active) this.shakeV = Math.min(0.004, this.shakeV + 1.5e-6 * sl.body.mass * v); });
     this.world.addBody(body);
     // the field holds it by points round its edge
     const N = 12; sl.rim = [];
@@ -350,7 +353,7 @@ export class Home {
   drop(sl) { // let go from above somewhere in its section, turned and tilted, turning: a different landing every time
     const H = this.P.home, b = sl.body, F = sl.sec.fence;
     this.contact.restitution = H.bounce; this.contact.friction = H.grip;
-    b.type = CANNON.Body.DYNAMIC; b.mass = sl.kg; b.updateMassProperties(); b.wakeUp();
+    b.type = CANNON.Body.DYNAMIC; b.mass = sl.kg * H.weight; b.updateMassProperties(); b.wakeUp();
     const mx = Math.min(sl.hx, sl.hz) * 0.6, n = sl.sec.slabs.length, wd = (F.x1 - F.x0) / n, X0 = F.x0 + sl.order * wd; // two screens: each starts over its own half, so they don't land on each other
     b.position.set(rnd(X0 + mx, X0 + wd - mx), H.dropH + rnd(0, 0.6) + sl.order * 0.5, rnd(F.z0 + mx, F.z1 - mx));
     const tb = THREE.MathUtils.degToRad(H.tumble), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-1, 1) * tb, rnd(-0.5, 0.5), rnd(-1, 1) * tb));
@@ -369,14 +372,14 @@ export class Home {
     this.over = on && this.active ? on : null;
     if (this.over) { this.last = { x: p.x, z: p.z }; this.over.hover = true; for (const sl of this.over.slabs) { sl.release = -1; sl.body?.wakeUp(); } }
   }
-  letGo(sec, E) { // the field keeps hold of the points nearest the exit (a hinge) and lets go of the far ones first
+  letGo(sec, E) { // the field dies away: each point round the edge loses it over 'sag' seconds, the far ones (from the exit) first
     const H = this.P.home; sec.hover = false; if (!E) return;
     for (const sl of sec.slabs) { if (!sl.dropped) continue; const b = sl.body; b.wakeUp();
-      const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, at: wp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
+      const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
       const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
-      for (const q of pts) q.until = H.letGo * (1 - (q.d - dmin) / (dmax - dmin)) * rnd(0.6, 1.4); // each a little earlier or later
+      for (const q of pts) q.from = H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later
       sl.hold = pts; sl.release = 0;
-      b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.5, 0.5), rnd(-1, 1), rnd(-0.5, 0.5)), b.angularVelocity); // and a small twist as it goes
+      b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.25, 0.25), rnd(-0.5, 0.5), rnd(-0.25, 0.25)), b.angularVelocity); // and a small twist as it goes
     }
   }
 
@@ -385,23 +388,22 @@ export class Home {
     const H = this.P.home;
     for (const sl of this.slabs) {
       const b = sl.body; if (!b || !sl.dropped) continue;
-      const m = sl.kg, N = sl.rim.length;
+      const m = b.mass, N = sl.rim.length;
       if (sl.sec.hover) { // the field: lift to its place, square and level, bobbing a little
-        const K = 34, Cd = 9, tgt = new CANNON.Vec3(sl.slot.x, H.lift + sl.th / 2 + 0.02 * Math.sin(performance.now() / 600 + sl.order), sl.slot.z);
+        const w = H.snap, K = w * w, Cd = 2 * 0.6 * w, tgt = new CANNON.Vec3(sl.slot.x, H.lift + sl.th / 2 + 0.02 * Math.sin(performance.now() / 600 + sl.order), sl.slot.z);
         const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
         const qc = b.quaternion, qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
         if (qe.w < 0) { qe.x = -qe.x; qe.y = -qe.y; qe.z = -qe.z; qe.w = -qe.w; }
         const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4;
-        b.applyTorque(new CANNON.Vec3(qe.x * 2, qe.y * 2, qe.z * 2).scale(40 * I).vsub(b.angularVelocity.scale(10 * I)));
+        b.applyTorque(new CANNON.Vec3(qe.x * 2, qe.y * 2, qe.z * 2).scale(K * I).vsub(b.angularVelocity.scale(Cd * I)));
         continue;
       }
-      if (sl.release >= 0) { // letting go: the held points stay where they were (a hinge), the rest fall freely
-        sl.release += h; let held = 0;
-        for (const q of sl.hold) { if (sl.release > q.until) continue; held++; }
-        for (const q of sl.hold) { if (sl.release > q.until) continue;
-          const wp = b.quaternion.vmult(q.lp), p = wp.vadd(b.position), vp = b.velocity.vadd(b.angularVelocity.cross(wp));
-          b.applyForce(new CANNON.Vec3((q.at.x - p.x) * 400 * m / N - vp.x * 40 * m / N, m * G / held + (q.at.y - p.y) * 400 * m / N - vp.y * 40 * m / N, (q.at.z - p.z) * 400 * m / N - vp.z * 40 * m / N), wp); }
-        if (!held) sl.release = -1;
+      if (sl.release >= 0) { // losing the field: each point's share of the weight is held less and less (eased), with a thick drag that thins with it
+        sl.release += h; let left = 0;
+        for (const q of sl.hold) { const k = Math.min(1, Math.max(0, (sl.release - q.from) / Math.max(0.01, H.sag))), hold = 1 - k * k * (3 - 2 * k); if (hold <= 0) continue; left++;
+          const wp = b.quaternion.vmult(q.lp), vp = b.velocity.vadd(b.angularVelocity.cross(wp));
+          b.applyForce(new CANNON.Vec3(-vp.x * 6 * m / N * hold, (G - vp.y * 6) * m / N * hold, -vp.z * 6 * m / N * hold), wp); }
+        if (!left) sl.release = -1;
       }
       // glass lands face up: if it is going over (knocked by the other slab), it is turned back before it can land face down
       const up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
