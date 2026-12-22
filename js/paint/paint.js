@@ -25,7 +25,7 @@ const DEFAULTS = {
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
-  opp: { show: true, shirt: '#1f2b45', shorts: '#efefea', shoes: '#ececea', x: 0.5, z: -12.9, split: 0, start: 1.6, speed: 2.4, reach: 3.5, frame: '#c4121f', accent: '#141416', grip: '#1a1a1c', strings: '#e8eaec' }, // far-side player: same man, navy and white, a red Wilson; chases the ball and misses
+  opp: { show: true, shirt: '#1f2b45', shorts: '#efefea', shoes: '#ececea', x: 2.5, z: -13.4, split: 0, recover: 0.5, start: 0.15, speed: 1.35, reach: 3.95, frame: '#c4121f', accent: '#141416', grip: '#1a1a1c', strings: '#e8eaec' }, // far-side player: same man, navy and white, a red Wilson; chases the ball and misses
   player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
@@ -325,17 +325,18 @@ const RM2 = makeMaterials(); let oppL = -1;
 // his run on the ground: still until he pushes off, up to speed in 0.9 s, easing off after the reach;
 // it heads to his right and bends back toward the corner the ball is going to
 let oppKey = '', oppS = null;
+// along a line behind the baseline the bird's-eye never sees (z), from his left to his right: still
+// recovering from his last shot as the loop opens, a split step as the near player hits, then a sprint
+// for where the ball will cross his line after the bounce; he is still short of it when the loop ends
 function oppPath(t) {
-  const o = P.opp, key = JSON.stringify([o.x, o.z, o.start, o.speed, o.reach]);
-  if (key !== oppKey) { oppKey = key; oppS = []; let s = 0, x = o.x, z = o.z;
+  const o = P.opp, key = JSON.stringify([o.x, o.z, o.split, o.start, o.speed, o.recover]);
+  if (key !== oppKey) { oppKey = key; oppS = []; let s = 0, x = o.x;
     const sm = (a, b, q) => { const u = Math.min(1, Math.max(0, (q - a) / (b - a))); return u * u * (3 - 2 * u); };
     for (let i = 0; i <= 1400; i++) { const tt = -1 + i * 0.005;
-      const v = o.speed * sm(o.start, o.start + 0.9, tt) * (1 - 0.2 * sm(o.reach + 0.1, o.reach + 0.5, tt));
-      const ang = Math.PI + 0.1 + 1.0 * sm(o.reach - 0.05, o.reach + 0.35, tt); // to his right, then, beaten, off back toward the fence
-      oppS.push([s, v, x, z, ang]); s += v * 0.005; x += Math.cos(ang) * v * 0.005; z += Math.sin(ang) * v * 0.005; } }
+      const v = o.recover * (1 - 0.7 * Math.exp(-Math.pow((tt - o.split) / 0.12, 2))) * (1 - sm(o.start, o.start + 0.75, tt)) + o.speed * sm(o.start, o.start + 0.75, tt);
+      oppS.push([s, v, x]); s += v * 0.005; x -= v * 0.005; } }
   const q = Math.min(1399.999, Math.max(0, (t + 1) / 0.005)), i = Math.floor(q), u = q - i, A = oppS[i], B = oppS[i + 1], L = (k) => A[k] + (B[k] - A[k]) * u;
-  const v = L(1), ang = L(4);
-  return { p: new THREE.Vector3(L(2), 0, L(3)), v: new THREE.Vector3(Math.cos(ang) * v, 0, Math.sin(ang) * v), s: L(0) };
+  return { p: new THREE.Vector3(L(2), 0, o.z), v: new THREE.Vector3(-L(1), 0, 0), s: L(0) };
 }
 function tintOpp() { const r = P.opp; RM2.frame.color.set(r.frame); RM2.frame.clearcoatRoughness = 0.06; RM2.grommet.color.set(r.accent); RM2.grip.color.set(r.grip); RM2.tape.color.set(r.accent); RM2.strings.color.set(r.strings); }
 
@@ -420,13 +421,14 @@ function showGroup() {
   } else if (UI.sel === 'opp') {
     const o = P.opp;
     p.check(s, 'Show the opponent', { get: () => o.show, set: (v) => (o.show = v) });
-    p.note(s, 'The same man across the net, in other colours, with a red Wilson. He waits a metre behind the baseline, sprints to his right, reaches as the ball goes past just out of range, and runs on back toward the fence, out of the bird’s-eye frame.');
+    p.note(s, 'The same man across the net, in other colours, with a red Wilson. He keeps to a line behind the baseline the bird’s-eye never sees: recovering from his left as the loop opens, a split step as the near player hits, then a low sprint to his right for where the ball will cross his line. He doesn’t get there.');
     col(o, 'shirt', 'T-shirt'); col(o, 'shorts', 'Shorts'); col(o, 'shoes', 'Shoes');
     col(o, 'frame', 'Racket frame'); col(o, 'accent', 'Racket accents'); col(o, 'grip', 'Grip');
-    num(o, 'x', 'Starts across', 'm', { min: -3, max: 3, step: 0.05 });
-    num(o, 'z', 'Starts at', 'm', { min: -15, max: -10, step: 0.05 });
-    num(o, 'start', 'Pushes off at', 's', { min: -0.5, max: 3, step: 0.05 });
-    num(o, 'speed', 'Running speed', 'm/s', { min: 1, max: 5, step: 0.05 });
+    num(o, 'x', 'Across at the start', 'm', { min: -3, max: 5, step: 0.05 });
+    num(o, 'z', 'His line behind the baseline', 'm', { min: -16, max: -12, step: 0.05 });
+    num(o, 'recover', 'Recovering speed', 'm/s', { min: 0, max: 2, step: 0.05 });
+    num(o, 'start', 'Sprints from', 's', { min: -0.5, max: 3, step: 0.05 });
+    num(o, 'speed', 'Sprint speed', 'm/s', { min: 0.5, max: 4, step: 0.05 });
     num(o, 'reach', 'Reaches for the ball at', 's', { min: 2.5, max: 4, step: 0.05 });
   } else if (UI.sel === 'player') {
     const o = P.player;

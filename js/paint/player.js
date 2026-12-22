@@ -230,17 +230,17 @@ export class Player {
     const set = (n, q) => setWorldQ(B[n], q.clone().multiply(this.restQ[n]));
     const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     const { p: G, v: vel, s: dist } = path(t), speed = vel.length();
-    const kRun = sm(0.3, 1.6, speed), toNet = new V(0, 0, 1);
+    const kRun = sm(0.15, 0.85, speed / o.speed), toNet = new V(0, 0, 1);
     const fwd = toNet.clone().lerp(speed > 1e-3 ? vel.clone().normalize() : toNet, kRun).setY(0).normalize();
     const right = new V().crossVectors(fwd, UP).normalize(); // his right
     const ball = ballAt(t, new V()), toBall = ball.clone().sub(G).setY(0).normalize();
     const kReach = sm(o.reach - 0.35, o.reach, t) * (1 - sm(o.reach + 0.25, o.reach + 0.6, t));
     // the stride: cadence and step length grow with speed; the phase follows the distance run
-    const step = 0.55 + 0.35 * kRun * Math.min(1.6, speed / 2.2), ph = dist / step * Math.PI; // one step per half turn
+    const step = 0.5 + 0.8 * kRun, ph = dist / step * Math.PI; // one step per half turn; a sprinter's step is about 1.3 m
     const split = Math.exp(-Math.pow((t - o.split) / 0.12, 2)); // the split step as the far player hits
     // trunk: crouched ready, leaning into the run, turned toward the ball as he reaches
-    const crouch = 0.1 * (1 - kRun) + 0.06 * kRun + 0.05 * kReach, bob = 0.035 * kRun * Math.abs(Math.cos(ph)) + 0.06 * split;
-    const lean = rad(8 + 10 * kRun + 6 * kReach), face = fwd.clone().lerp(toBall, 0.6 * kReach).normalize();
+    const crouch = 0.1 * (1 - kRun) + 0.27 * kRun + 0.05 * kReach, bob = 0.04 * kRun * Math.abs(Math.cos(ph)) + 0.06 * split; // low, driving, like the near player through his swing
+    const lean = rad(8 + 26 * kRun + 4 * kReach), face = fwd.clone().lerp(toBall, 0.6 * kReach).normalize();
     const tilt = (f) => { const ff = f.clone().multiplyScalar(Math.cos(lean)).addScaledVector(UP, -Math.sin(lean)); return this.frameQ(ff, UP.clone().multiplyScalar(Math.cos(lean)).addScaledVector(f, Math.sin(lean))); };
     const qp = this.frameQ(fwd, UP), qt = tilt(face.clone().lerp(fwd, 0.3).normalize());
     const hip = new V(G.x, this.hipC.y - crouch + bob, G.z);
@@ -261,7 +261,7 @@ export class Player {
         const tOf = (cy) => { let lo = t - 3, hi = t + 3; const want = (cy * 2 * Math.PI - off + 0.19 * 2 * Math.PI) / Math.PI * step;
           for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (path(m).s < want) lo = m; else hi = m; } return lo; };
         const P0 = plant(tOf(cyc)), P1 = plant(tOf(cyc + 1));
-        const air = Math.min(1, Math.max(0, (u - 0.38) / 0.62)), lift = Math.sin(air * Math.PI) * (0.1 + 0.18 * kRun) + Math.max(0, Math.sin(air * Math.PI * 1.6 - 0.4)) * 0.12 * kRun;
+        const air = Math.min(1, Math.max(0, (u - 0.38) / 0.62)), lift = Math.sin(air * Math.PI) * (0.1 + 0.22 * kRun) + Math.max(0, Math.sin(air * Math.PI * 1.6 - 0.4)) * 0.2 * kRun;
         A = (u < 0.38 ? P0.clone() : P0.clone().lerp(P1, air * air * (3 - 2 * air))).add(side).setY(this.footH + lift);
         A.lerp(G.clone().add(side).setY(this.footH), 1 - sm(0.02, 0.4, kRun));
       }
@@ -273,7 +273,7 @@ export class Player {
     // the racket in his right hand: up in front, ready; pumping as he runs; out toward the ball as he reaches
     const Sr = wp(B.upperarm_r), Sl = wp(B.upperarm_l), down = new V(0, -1, 0), sw = Math.sin(ph) * kRun;
     let Wr = hip.clone().addScaledVector(fwd, 0.38).addScaledVector(right, 0.12).setY(hip.y + 0.08);
-    Wr.lerp(Sr.clone().addScaledVector(down, 0.42).addScaledVector(fwd, 0.18 - 0.22 * sw).addScaledVector(right, 0.12), kRun);
+    Wr.lerp(Sr.clone().addScaledVector(down, 0.42).addScaledVector(fwd, 0.15 - 0.32 * sw).addScaledVector(right, 0.12), kRun);
     const toB = ball.clone().sub(Sr).normalize();
     Wr.lerp(Sr.clone().addScaledVector(toB, this.armLen * 0.97), kReach);
     let X = fwd.clone().multiplyScalar(0.85).addScaledVector(UP, 0.45).addScaledVector(right, -0.15).normalize(); // head toward the net, up a touch
@@ -297,7 +297,7 @@ export class Player {
     // left hand: on the throat in the ready position, pumping as he runs, out for balance as he reaches
     const throat = buttEnd.clone().addScaledVector(X, 0.36);
     let Wl = throat.clone();
-    Wl.lerp(Sl.clone().addScaledVector(down, 0.4).addScaledVector(fwd, 0.18 + 0.26 * sw).addScaledVector(right, -0.1), kRun);
+    Wl.lerp(Sl.clone().addScaledVector(down, 0.4).addScaledVector(fwd, 0.15 + 0.36 * sw).addScaledVector(right, -0.1), kRun);
     Wl.lerp(Sl.clone().addScaledVector(toB, -0.35).addScaledVector(down, 0.35), kReach);
     twoBone(B.upperarm_l, B.lowerarm_l, B.hand_l, Wl, Sl.clone().lerp(Wl, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, -0.25).add(new V(0, -0.2, 0)));
     this.curl('l', 0.45 + 0.3 * (1 - kRun));
