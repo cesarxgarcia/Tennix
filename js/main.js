@@ -396,19 +396,25 @@ function ringUnder(e) {
   }
   return best;
 }
+// The pointer's angle around a ring: pan as a heading, tilt as up/down from the heading.
+function ringAngle(k, P, hit) {
+  const d = hit.clone().sub(P.c);
+  if (k === 'pan') return Math.hypot(d.x, d.z) < 1e-4 ? null : Math.atan2(d.x, -d.z) * 180 / Math.PI;
+  return Math.atan2(-d.y, d.dot(P.f)) * 180 / Math.PI;
+}
 function turnByRing(e) {
   const sh = S.shots[ringDrag.i], P = ringDrag.P, A = ringDrag.A, hit = ringHit(rayAt(e), P, 0.02);
   if (!hit) return;
-  const d = hit.sub(P.c);
-  if (ringDrag.k === 'pan') {
-    if (Math.hypot(d.x, d.z) < 1e-4) return;
-    let yaw = Math.atan2(d.x, -d.z) * 180 / Math.PI;
-    while (yaw - A.yaw > 180) yaw -= 360;
-    while (yaw - A.yaw < -180) yaw += 360;
-    A.yaw = yaw;
-  } else {
-    A.pitch = clamp(Math.atan2(-d.y, d.dot(P.f)) * 180 / Math.PI, -89, 90);
-  }
+  // Relative: the camera keeps where it points at the click and turns only by how far you drag.
+  const g = ringAngle(ringDrag.k, P, hit);
+  if (g == null) return;
+  if (ringDrag.last == null) { ringDrag.last = g; return; }
+  let dg = g - ringDrag.last;
+  while (dg > 180) dg -= 360;
+  while (dg < -180) dg += 360;
+  ringDrag.last = g;
+  if (ringDrag.k === 'pan') A.yaw += dg;
+  else A.pitch = clamp(A.pitch + dg, -89, 90);
   // Tracking is never touched: the turn goes on top of it (ao), or, untracked, into the stop's own pan and tilt.
   if (A.base) sh.ao = [r3(A.yaw - A.base.yaw), r3(A.pitch - A.base.pitch)];
   else { sh.yaw = r3(A.yaw); sh.pitch = r3(A.pitch); }
@@ -423,6 +429,8 @@ dirCanvas.addEventListener('pointerdown', (e) => {
   ringDrag = { k, i: ringShot(), id: e.pointerId };
   ringDrag.A = stopAim(ringDrag.i);
   ringDrag.P = ringPlane(k, S.shots[ringDrag.i], ringDrag.A); // held for the whole drag, so nothing flips mid-move
+  const h0 = ringHit(rayAt(e), ringDrag.P, 0.02);
+  ringDrag.last = h0 ? ringAngle(k, ringDrag.P, h0) : null;
   try { dirCanvas.setPointerCapture(e.pointerId); } catch (_) {}
   orbit.enabled = false; dirCanvas.style.cursor = 'grabbing';
 }, { capture: true });
