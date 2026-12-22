@@ -61,7 +61,7 @@ export class Player {
     const hum = (g.parser.json.materials || []).some((m) => m.name === 'Character surface');
     if (hum) { this.mats = { shirt: [], shorts: [], shoes: [] }; this.hum = true; }
     const SHIRT = /^(front|back|sleeves|collar|trim|Human\.elvs_crude_t-shirt_male)$/, SHORTS = /^(jersey|waistband|binding|snaps|seams|Human\.mindfront_male_swimming_trunks_01)$/, SHOES = /^(cap|canvas|tongue|bumper)$/;
-    let body = null;
+    let body = null, tee = null;
     g.scene.traverse((o) => {
       if (o.isBone) return;
       if (!o.isMesh) return;
@@ -73,7 +73,7 @@ export class Player {
         else if (n === 'Eyebrows' || n === 'Lashes') m.alphaTest = 0.47;
         else if (n === 'Character surface') { this.mats.skin = m; body = o; } // the body under the shorts and the tee: dressed in their colours after this pass
         else if (/swimming_trunks/.test(n)) { hide(o.geometry, (x, y) => y > 1.065); this.mats.shorts.push(m); this.cloth(o, 'shorts'); } // our shorts: the top of the waistband, under the tee, goes
-        else if (SHIRT.test(n)) { if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); this.cloth(o, 'tee'); } // the tee's band print goes: a plain tee
+        else if (SHIRT.test(n)) { if (/t-shirt/.test(n)) tee = o.geometry; if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); this.cloth(o, 'tee'); } // the tee's band print goes: a plain tee
         else if (SHORTS.test(n)) { this.mats.shorts.push(m); this.cloth(o, 'shorts'); }
         else if (SHOES.test(n)) this.mats.shoes.push(m);
         m.needsUpdate = true; return;
@@ -90,7 +90,7 @@ export class Player {
       else if (/short02/.test(n)) { m.roughness = 0.6; this.mats.hair = m; }
       m.needsUpdate = true;
     });
-    if (body) this.dress(body);
+    if (body) this.dress(body, tee);
     this.B = {}; g.scene.traverse((o) => { if (o.isBone) this.B[o.name] = o; });
     if (!this.B.spine_02 && this.B.spine_05) { this.B.spine_02 = this.B.spine_03; this.B.spine_03 = this.B.spine_05; } // UE5 names: spine 01, 03, 05
     this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
@@ -131,14 +131,28 @@ export class Player {
   }
   // Humanoit: the skin the clothes cover is drawn in the clothes' own colour, never cut out, so
   // where the tee pulls away from the body (armpits, neckline) the gap reads as tee, not as a hole.
-  // Rest pose (A-pose, metres): the tee runs from its hem at 1.065 up to the neckline (1.49 front,
-  // 1.53 back at the middle, rising 2 cm per cm towards the shoulders) and out to 0.29 along the
-  // arms; the shorts from 0.71 to 1.065, 0.24 either side
-  dress(o) {
+  // Rest pose, metres: under the tee = the torso below 1.45 and within 17 cm
+  // of the middle, or within 5 cm of one of the tee's own points (so the edge follows its hem and neckline);
+  // on the arms a ring round the upper arm down to where the sleeve ends; under the shorts = 0.71 to 1.065 high, 0.24 either side
+  dress(o, tee) {
     const geo = o.geometry, p = geo.attributes.position, ix = geo.index; if (!ix) return;
-    const zone = (v) => { const x = Math.abs(p.getX(v)), y = p.getY(v), z = p.getZ(v);
-      if (y > 0.71 && y <= 1.065 && x < 0.24) return 2;
-      if (y > 1.065 && x < 0.34 && y < (z > 0 ? 1.53 : 1.55) + 3 * Math.max(0, x - 0.055)) return 1;
+    const C = 0.05, hash = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
+    if (tee) { const tp = tee.attributes.position; for (let i = 0; i < tp.count; i++) { const k = key(Math.floor(tp.getX(i) / C), Math.floor(tp.getY(i) / C), Math.floor(tp.getZ(i) / C)); (hash.get(k) || hash.set(k, []).get(k)).push(tp.getX(i), tp.getY(i), tp.getZ(i)); } }
+    const near = (x, y, z) => { const cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const l = hash.get(key(cx + a, cy + b, cz + c)); if (!l) continue;
+        for (let j = 0; j < l.length; j += 3) { const dx = l[j] - x, dy = l[j + 1] - y, dz = l[j + 2] - z; if (dx * dx + dy * dy + dz * dz < C * C) return true; } }
+      return false; };
+    // the arms: a ring round the upper arm, as far down it as the sleeve reaches (its furthest point along the bone, less 1 cm)
+    o.parent.updateMatrixWorld(true);
+    const bone = (n) => o.skeleton.bones.find((b) => b.name === n), wpos = (b) => b.getWorldPosition(new V());
+    const arms = ['l', 'r'].map((sd) => { const A = wpos(bone('upperarm_' + sd)), E = wpos(bone('lowerarm_' + sd)), d = E.clone().sub(A), L = d.length(); d.normalize(); let hem = 0;
+      if (tee) { const tp = tee.attributes.position, q = new V(); for (let i = 0; i < tp.count; i++) { q.set(tp.getX(i), tp.getY(i), tp.getZ(i)).sub(A); const t = q.dot(d); if (t > 0 && t < L && q.addScaledVector(d, -t).length() < 0.12) hem = Math.max(hem, t); } }
+      return { A, d, L, hem: hem - 0.01 }; });
+    const q = new V(), onArm = (x, y, z) => { for (const r of arms) { q.set(x, y, z).sub(r.A); const t = q.dot(r.d); if (t > 0 && t < r.L && q.addScaledVector(r.d, -t).length() < 0.075 && Math.abs(x) > Math.abs(r.A.x) - 0.01) return t < r.hem ? 1 : 0; } return -1; };
+    const zone = (v) => { const x = p.getX(v), y = p.getY(v), z = p.getZ(v);
+      if (y > 0.71 && y <= 1.065 && Math.abs(x) < 0.24) return 2;
+      const arm = onArm(x, y, z); if (arm >= 0) return arm;
+      if (y > 1.065 && (near(x, y, z) || (Math.abs(x) < 0.17 && y < 1.45))) return 1;
       return 0; };
     const z = new Uint8Array(p.count); for (let v = 0; v < p.count; v++) z[v] = zone(v);
     const lists = [[], [], []];
