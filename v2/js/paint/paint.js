@@ -636,7 +636,8 @@ function buildRacket(L) {
 // ---------- the near-side player ----------
 // two casts of the same two men, switched live in the Player panel: MakeHuman (the locked version) and
 // Humanoit (a MetaHuman body); each is loaded the first time it's picked, then kept
-const MODELS = { makehuman: 'assets/player/player.glb', humanoit: 'assets/player/humanoit/p1.glb' };
+const MODELS = { makehuman: new URLSearchParams(location.search).has('oldp') ? 'assets/player/player.glb' : 'player2/player.glb', // v2: the player rebuilt (polo, tennis shoes, hair); ?oldp = the lock's player
+  humanoit: 'assets/player/humanoit/p1.glb' };
 if (new URLSearchParams(location.search).has('hum')) P.player.model = 'humanoit';
 if (!MODELS[P.player.model]) P.player.model = 'makehuman';
 const cast = {};

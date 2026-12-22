@@ -61,7 +61,7 @@ export class Player {
     const hum = (g.parser.json.materials || []).some((m) => m.name === 'Character surface');
     if (hum) { this.mats = { shirt: [], shorts: [], shoes: [] }; this.hum = true; }
     const SHIRT = /^(front|back|sleeves|collar|trim|Human\.elvs_crude_t-shirt_male)$/, SHORTS = /^(jersey|waistband|binding|snaps|seams|Human\.mindfront_male_swimming_trunks_01)$/, SHOES = /^(cap|canvas|tongue|bumper)$/;
-    let body = null, tee = null;
+    let body = null, tee = null, shoe = null;
     g.scene.traverse((o) => {
       if (o.isBone) return;
       if (!o.isMesh) return;
@@ -78,16 +78,25 @@ export class Player {
         else if (SHOES.test(n)) this.mats.shoes.push(m);
         m.needsUpdate = true; return;
       }
-      const cut = /short02|eyelash|eyebrow|high-poly/.test(n); // hair, lashes, brows, the cornea: cut out by alpha, never blended
+      const cut = /short0\d|eyelash|eyebrow|high-poly/.test(n); // hair, lashes, brows, the cornea: cut out by alpha, never blended
       m.transparent = false; m.depthWrite = true; m.alphaTest = cut ? 0.5 : 0;
       if (/body/.test(n)) { m.roughness = 0.5; this.mats.skin = m; }
       else if (/t-shirt/.test(n)) { // loose over the body: pushed out 1.2 cm along its normals so the shorts' waistband stays under the hem
         m.roughness = 0.92; this.mats.shirt = m;
         this.cloth(o, 'tee');
       }
+      else if (/polo/.test(n)) { // v2: a polo, its folds and weave from its own normal and roughness maps; plain, in the shirt colour
+        m.map = null; m.metalness = 0; m.side = THREE.DoubleSide; this.mats.shirt = m; this.v2 = true;
+        this.cloth(o, 'polo');
+        // its hem was bound partly to the thighs, so a wide stance pulled it into teeth: the hem follows the hips only
+        const bones = o.skeleton.bones, pel = bones.findIndex((b) => b.name === 'pelvis'), si = o.geometry.attributes.skinIndex;
+        for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) if (/thigh|calf/.test(bones[si.getComponent(i, k)].name)) si.setComponent(i, k, pel);
+        si.needsUpdate = true;
+      }
+      else if (/tennis_shoes/.test(n)) { m.roughness = 0.62; m.metalness = 0; this.mats.shoes = m; shoe = o; } // v2: tennis shoes and socks, their own picture kept under the shoe colour
       else if (/trunks/.test(n)) { m.map = null; m.roughness = 0.88; this.mats.shorts = m; this.cloth(o, 'shorts'); }
       else if (/sneakers/.test(n)) { m.map = null; m.roughness = 0.6; this.mats.shoes = m; }
-      else if (/short02/.test(n)) { m.roughness = 0.6; this.mats.hair = m; }
+      else if (/short0\d/.test(n)) { m.roughness = 0.6; this.mats.hair = m; if (/short04/.test(n)) { m.alphaTest = 0.3; m.alphaToCoverage = true; } } // v2: the hairline soft, by coverage
       m.needsUpdate = true;
     });
     if (body) this.dress(body, tee);
@@ -119,13 +128,14 @@ export class Player {
     this.reach = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r)); // shoulder to wrist, arm straight // his right shoulder at rest, model space: he stands so it sits on the racket's swing centre
     this.footH = wp(B.foot_l).y; // ankle height above the soles
     if (this.hum) { let lo = 0; this.model.traverse((o) => { if (o.isMesh && this.mats.shoes.includes(o.material)) { o.geometry.computeBoundingBox(); lo = Math.min(lo, o.geometry.boundingBox.min.y); } }); this.footH -= lo; } // Humanoit's shoes: soles below the bare feet
+    if (shoe) { shoe.geometry.computeBoundingBox(); this.footH -= Math.min(0, shoe.geometry.boundingBox.min.y); } // v2: the soles are below the bare feet
     this.hipC = wp(B.thigh_l).add(wp(B.thigh_r)).multiplyScalar(0.5);
     this.pelRest = wp(B.pelvis);
     this.calfLen = wp(B.calf_r).distanceTo(wp(B.foot_r));
     this.armLen = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r));
     this.restQ = {}; for (const [n, b] of Object.entries(B)) this.restQ[n] = wq(b);
     this.restL = {}; for (const [n, b] of Object.entries(B)) this.restL[n] = b.quaternion.clone(); // local rest, where every grip starts from
-    this.mo = await (await fetch(hum ? 'assets/player/forehand.json' : url.replace(/player\.glb$/, 'forehand.json'))).json();
+    this.mo = await (await fetch('assets/player/forehand.json')).json();
     this.prepMo();
     this.ready = true;
   }
@@ -197,11 +207,12 @@ export class Player {
   cloth(mesh, kind) {
     const U = this.sw || (this.sw = { uSway: { value: new V() }, uTwist: { value: 0 }, uPiv: { value: new V() } });
     this.clothMesh = this.clothMesh || mesh;
-    const m = mesh.material, [top, len] = kind === 'tee' ? [1.15, 0.19] : [1.06, 0.38];
+    const m = mesh.material, [top, len] = kind === 'tee' ? [1.15, 0.19] : kind === 'polo' ? [1.12, 0.22] : [1.06, 0.38];
     m.customProgramCacheKey = () => 'cloth-' + kind;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'uniform vec3 uSway; uniform float uTwist; uniform vec3 uPiv;\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+      sh.vertexShader = 'uniform vec3 uSway; uniform float uTwist; uniform vec3 uPiv;\n' + sh.vertexShader.replace('#include <skinning_vertex>', `${kind === 'polo' ? 'transformed.xz += normalize(position.xz - vec2(0.0, -0.01)) * 0.011 * (1.0 - smoothstep(1.16, 1.30, position.y)) * step(abs(position.x), 0.24);' : ''}
+        #include <skinning_vertex>
         ${kind === 'tee' ? 'transformed += normalize(objectNormal) * 0.012;' : ''}
         { float w = clamp((${top.toFixed(3)} - position.y) / ${len.toFixed(3)}, 0.0, 1.0); w *= w;
           vec2 r = transformed.xz - uPiv.xz; float a = uTwist * w, c = cos(a), s = sin(a);
