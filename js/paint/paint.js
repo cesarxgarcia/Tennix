@@ -26,7 +26,7 @@ const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   endHold: 1, // seconds the loop sits on its last frame (the fast court from above) before it goes round again
   view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay just before the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
-  cycle: { toClay: 0.105, clayLen: 0.2, toFast: 0.99, fastLen: 0.11 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
+  cycle: { toClay: 0.105, clayLen: 0.2, toFast: 0.99, fastLen: 0.11, atContact: true, contactLen: 0.1 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
   clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 0, grains: 1 }, // Roland Garros: crushed brick
   grass: { base: '#3f7330', light: '#9a9a62', soil: '#806b52', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
@@ -290,7 +290,7 @@ const court2 = new THREE.Mesh(court.geometry, courtMat); court2.rotation.x = -Ma
 const surfMat = (k) => (k === 'fast' ? courtMat : SURF[k].mat);
 function surfaceAt(t) { // [the surface down, the one fading in over it, how far]
   const k = P.view.surface; if (k !== 'cycle') return [k, null, 0];
-  const c = P.cycle, t1 = slowWin().ts - c.clayLen + c.toClay, t2 = bounceInfo().t + c.toFast, fl = settleTime() * P.loopRate; // the clay is down by the time the camera closes on the ball; clay to fast takes as long as the clay takes to settle
+  const c = P.cycle, t1 = slowWin().ts - c.clayLen + c.toClay, t2 = bounceInfo().t + (c.atContact ? 0 : c.toFast), fl = (c.atContact ? c.contactLen : settleTime()) * P.loopRate; // at contact: the court turns fast the moment the ball leaves the clay, and the splat lands on it // the clay is down by the time the camera closes on the ball; clay to fast takes as long as the clay takes to settle
   const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / Math.max(1e-6, b - a))); return u * u * (3 - 2 * u); };
   if (t < t1) return ['grass', null, 0];
   if (t < t1 + c.clayLen) return ['grass', 'clay', sm(t1, t1 + c.clayLen, t)];
@@ -308,6 +308,7 @@ function placeSurface(t) {
 }
 const grassShare = () => (surfNow[0] === 'grass' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'grass' ? surfNow[2] : 0);
 const clayShare = () => (surfNow[0] === 'clay' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'clay' ? surfNow[2] : 0);
+const clayShareAt = (t) => { const [a, b, w] = surfaceAt(t); return a === 'clay' ? 1 - (b ? w : 0) : b === 'clay' ? w : 0; }; // the clay thrown at the bounce stays clay, whatever the court turns into
 function showSurface() {
   const k = P.view.surface;
   for (const q of k === 'cycle' ? ['grass', 'clay'] : k === 'fast' ? [] : [k]) paintSurface(q);
@@ -354,7 +355,7 @@ function settleTime() { // seconds on screen from the bounce until the last grai
   let m = 0; for (const q of grSeed) m = Math.max(m, q.del + 2 * q.up * Math.sqrt(Math.max(0.01, P.clay.grains)) / 9.8);
   if (P.clay.puff > 0) for (const q of puffSeed) m = Math.max(m, q.del + q.life); return m;
 }
-function fastDone() { const c = P.cycle; return P.view.surface === 'cycle' ? bounceInfo().t + c.toFast + settleTime() * P.loopRate : -1e9; } // loop time the fast court is fully down
+function fastDone() { const c = P.cycle, b = bounceInfo().t; if (P.view.surface !== 'cycle') return -1e9; return c.atContact ? b + Math.max(c.contactLen, settleTime()) * P.loopRate : b + c.toFast + settleTime() * P.loopRate; } // loop time the fast court is fully down (and, at contact, the last grain has landed on it)
 function bounceInfo() {
   if (bounce && bounce.key === JSON.stringify(T.S.ball)) return bounce;
   const v = new THREE.Vector3(); let best = { y: 1e9, t: 0 };
@@ -363,9 +364,10 @@ function bounceInfo() {
   return (bounce = { key: JSON.stringify(T.S.ball), t: best.t, p: p.setY(0), d });
 }
 function clayBounce(t) {
-  const share = clayShare(), on = share > 0, b = bounceInfo(), age = (t - b.t) / P.loopRate; // the splat runs on the 1x clock, seconds on screen, not loop time
-  mark.visible = on && P.clay.mark > 0 && age >= 0;
-  if (mark.visible) { mark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); mark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); mark.material.opacity = Math.min(1, P.clay.mark) * share; }
+  const b = bounceInfo(), share = P.view.surface === 'cycle' && P.cycle.atContact ? clayShareAt(b.t) : clayShare(), on = share > 0, age = (t - b.t) / P.loopRate; // the splat runs on the 1x clock, seconds on screen, not loop time
+  const ms = clayShare(); // the mark is pressed into the clay court, so it goes with it
+  mark.visible = ms > 0 && P.clay.mark > 0 && age >= 0;
+  if (mark.visible) { mark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); mark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); mark.material.opacity = Math.min(1, P.clay.mark) * ms; }
   const side = new THREE.Vector3(-b.d.z, 0, b.d.x);
   grains.visible = on && P.clay.grains > 0 && age >= 0;
   if (grains.visible) {
@@ -660,8 +662,10 @@ function showGroup() {
     p.note(s, 'Surfaces (Cycle in the bar): grass dissolves to clay just before the close-up, clay to fast after the bounce.');
     num(c, 'toClay', 'Grass to clay, ends this long after the zoom starts', 's', { min: -0.5, max: 1, step: 0.005 });
     num(c, 'clayLen', 'Grass to clay dissolve', 's', { min: 0, max: 1.5, step: 0.005 });
-    num(c, 'toFast', 'Clay to fast, after the bounce', 's', { min: -0.5, max: 1.5, step: 0.005 });
-    p.readout(s, 'Clay to fast dissolve', () => settleTime().toFixed(2) + ' s on screen, as long as the clay takes to settle');
+    p.check(s, 'Fast court at contact: the splat lands on it', { get: () => c.atContact, set: (v) => (c.atContact = v) });
+    num(c, 'contactLen', 'Clay to fast dissolve, at contact', 's', { min: 0, max: 1, step: 0.005 });
+    num(c, 'toFast', 'Clay to fast, after the bounce (contact off)', 's', { min: -0.5, max: 1.5, step: 0.005 });
+    p.readout(s, 'Clay to fast dissolve (contact off)', () => settleTime().toFixed(2) + ' s on screen, as long as the clay takes to settle');
   }
   p.refresh();
 }
