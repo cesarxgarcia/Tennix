@@ -272,9 +272,12 @@ export class Player {
       // the foot: flat on the court while it's down; in the air it hangs off the shin as an ankle
       // lets it, square to the shin and pointed a little, never twisted out
       const flat = this.frameQ(fwd.clone().addScaledVector(right, sg * 0.08).normalize(), UP);
-      const shinUp = wp(B['calf_' + s]).sub(wp(B['foot_' + s])).normalize(), toe = fwd.clone().addScaledVector(shinUp, -fwd.dot(shinUp)).normalize();
-      const lat = new V().crossVectors(shinUp, toe).normalize(), t1 = toe.clone().applyAxisAngle(lat, rad(18)), t2 = toe.clone().applyAxisAngle(lat, -rad(18));
-      const hang = this.frameQ(t1.y < t2.y ? t1 : t2, shinUp); // pointed: toes down
+      // the toes point off the front of the shin, the side the knee juts out on, then pointed 18° down the shin
+      const Hh = wp(B['thigh_' + s]), Kk = wp(B['calf_' + s]), Aa = wp(B['foot_' + s]), shinUp = Kk.clone().sub(Aa).normalize();
+      const ha = Aa.clone().sub(Hh), front = Kk.clone().sub(Hh).addScaledVector(ha, -Kk.clone().sub(Hh).dot(ha) / ha.lengthSq());
+      const toe = front.lengthSq() > 1e-4 ? front.normalize() : fwd.clone(); toe.lerp(fwd, front.length() > 0.03 ? 0 : 1);
+      toe.addScaledVector(shinUp, -toe.dot(shinUp)).normalize();
+      const hang = this.frameQ(toe.clone().multiplyScalar(Math.cos(rad(18))).addScaledVector(shinUp, -Math.sin(rad(18))).normalize(), shinUp);
       set('foot_' + s, flat.clone().slerp(hang, inAir));
     }
     // the racket in his right hand: up in front, ready; pumping as he runs; out toward the ball as he reaches
