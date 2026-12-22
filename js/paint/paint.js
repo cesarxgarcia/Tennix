@@ -414,10 +414,10 @@ function clayBounce(t) {
 }
 
 const club = new Club(scene, ground);
-const home = new Home(frame, cam, COURT, P, save);
+const home = new Home(frame, cam, scene, COURT, P, save);
 if (new URLSearchParams(location.search).has('home')) P.home.on = true;
 homeBtn.classList.toggle('on', P.home.on);
-window.__paint = { scene, cam, renderer, sun, courtCv, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get P() { return P; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get P() { return P; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -701,14 +701,19 @@ function showGroup() {
     num(L, 'exposure', 'Exposure', '', { min: 0.1, max: 3, step: 0.05 });
   } else if (UI.sel === 'home') {
     const H = P.home;
-    p.check(s, 'Hold the last frame, bio on the court', { get: () => H.on, set: (v) => { H.on = v; homeBtn.classList.toggle('on', v); } });
-    p.note(s, 'The cxg home header (photo, name, bio) laid on the court under the far baseline. Click the words on the court to edit them.');
+    p.check(s, 'Hold the last frame, the home on the court', { get: () => H.on, set: (v) => { H.on = v; homeBtn.classList.toggle('on', v); } });
+    p.note(s, 'The cxg home header (photo, name, bio) fitted to the back court, under the far baseline; the photo printed on the court, under the clay. Click any words on the court to edit them.');
     col(H, 'lead', 'Name and bold line'); col(H, 'ink', 'Bio');
-    num(H, 'painted', 'Painted into the court', '', { min: 0, max: 1, step: 0.05 });
-    num(H, 'size', 'Copy size', '\u00d7', { min: 0.5, max: 2, step: 0.01 });
-    num(H, 'photo', 'Photo size', '\u00d7', { min: 0, max: 2.5, step: 0.01 });
+    num(H, 'painted', 'Words painted into the court', '', { min: 0, max: 1, step: 0.05 });
+    num(H, 'size', 'Bio size (1 = fills the back court)', '\u00d7', { min: 0.5, max: 1.2, step: 0.01 });
+    num(H, 'photo', 'Photo size, against the name', '\u00d7', { min: 0, max: 2.5, step: 0.01 });
     num(H, 'top', 'Gap under the baseline', 'm', { min: 0, max: 3, step: 0.05 });
+    num(H, 'bottom', 'Gap above the service line', 'm', { min: 0, max: 3, step: 0.05 });
     num(H, 'side', 'In from the singles lines', 'm', { min: -1.4, max: 2, step: 0.05 });
+    p.note(s, 'Left service box: the Confirmo card from the cxg home, its two coded screens, at the card\u2019s own proportions.');
+    p.check(s, 'Confirmo card', { get: () => H.card, set: (v) => (H.card = v) });
+    num(H, 'cardIn', 'In from the service box lines', 'm', { min: 0, max: 1.5, step: 0.05 });
+    num(H, 'cardNet', 'Clear of the net', 'm', { min: 0, max: 2, step: 0.05 });
   } else if (UI.sel === 'loop') {
     p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');
     num(P, 'loopRate', 'Speed of the wireframe loop', '\u00d7', { min: 0.25, max: 4, step: 0.05 });

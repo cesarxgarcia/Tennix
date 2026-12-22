@@ -22,18 +22,31 @@ html.paint #paint { display: grid; grid-template-columns: minmax(0, 1fr) 300px; 
 #paint .pbar .psurf button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
 #paint .pbar .psurf button:last-child { border-radius: 0 4px 4px 0; }
 #paint .pbar .psurf button.on, #paint .pbar .pact.on { background: var(--segon); }
-/* Home on the last frame: the cxg header (photo, name, bio) on the court, under the far baseline; js/paint/home.js
-   sets the sheet onto the court plane (1 px = 1 cm of court), sizes as cxg's, x1.6 */
+/* Home on the last frame (js/paint/home.js): sheets laid onto the court plane. The bio: the cxg header, sizes as cxg's
+   times --k (fitted to the back court); the card: the cxg home's Confirmo card, at its own 349 px */
 #paint .phome { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#paint .phome [contenteditable] { outline: none; cursor: text; }
+#paint .phome [contenteditable]:focus { box-shadow: 0 2px 0 rgba(255,255,255,.6); }
 #paint .psheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; pointer-events: auto; color: var(--ink);
-  font: 400 calc(24.8px * var(--k)) / 1.6 TennixInter, Inter, sans-serif; -webkit-font-smoothing: antialiased; }
-#paint .psheet .hrow { display: flex; align-items: center; gap: calc(29px * var(--k)); }
-#paint .psheet .me { width: calc(115px * var(--ph)); height: calc(115px * var(--ph)); border-radius: 50%; object-fit: cover; flex: none; }
-#paint .psheet h1 { margin: 0; font-size: calc(61px * var(--k)); line-height: 1.1; font-weight: 800; letter-spacing: -.03em; color: var(--lead); }
-#paint .psheet p { margin: calc(16px * var(--k)) 0 0; text-wrap: pretty; }
+  font: 400 calc(15.5px * var(--k)) / 1.6 TennixInter, Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+#paint .psheet .hrow { display: flex; align-items: center; gap: calc(18px * var(--k)); }
+#paint .psheet .me { width: calc(72px * var(--k) * var(--ph)); height: calc(72px * var(--k) * var(--ph)); flex: none; }
+#paint .psheet h1 { margin: 0; font-size: calc(38px * var(--k)); line-height: 1.1; font-weight: 800; letter-spacing: -.03em; color: var(--lead); }
+#paint .psheet p { margin: calc(10px * var(--k)) 0 0; text-wrap: pretty; }
 #paint .psheet p b { font-weight: 700; color: var(--lead); }
-#paint .psheet [contenteditable] { outline: none; cursor: text; }
-#paint .psheet [contenteditable]:focus { box-shadow: 0 2px 0 rgba(255,255,255,.6); }
-#paint .psheet.words .me { visibility: hidden; }
-#paint .psheet.pic { pointer-events: none; }
-#paint .psheet.pic h1, #paint .psheet.pic p { visibility: hidden; }
+#paint .pcard { --ac: #6f45e0; --ink: #1a1c1f; --body: #4a4e54; position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; pointer-events: auto;
+  background: color-mix(in srgb, var(--ac) 4%, #fff); border: 1px solid #e5e7ea; border-radius: 22px; overflow: hidden; color: var(--ink);
+  font: 400 15px/1.6 TennixInter, Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+#paint .pcard .cstage { padding: 51px 22px 26px; }
+#paint .pcard .set { --x: 20%; position: relative; width: 58%; aspect-ratio: 222 / 481; margin: 0 auto; }
+#paint .pcard div.cph { position: absolute; inset: 0; overflow: hidden; background: #fff; border-radius: 6.6% / 3.07%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac) 10%, transparent); filter: drop-shadow(0 8px 18px rgba(0,0,0,.2)); }
+#paint .pcard div.cph:nth-child(1) { z-index: 2; transform: translate(calc(var(--x) * -1), 4.5%); }
+#paint .pcard div.cph:nth-child(2) { z-index: 1; transform: translate(var(--x), -4.5%); }
+#paint .pcard div.cph > .cs-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; text-align: left; line-height: 1.5; overflow: hidden; }
+#paint .pcard div.cph .cs-clip { position: absolute; inset: 0; overflow: hidden; }
+#paint .pcard .txt { padding: 22px 26px 22px; display: flex; flex-direction: column; gap: 22px; }
+#paint .pcard .who { margin: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+#paint .pcard .rr { font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--body); }
+#paint .pcard .rr.co { color: var(--ac); }
+#paint .pcard h2 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -.028em; text-wrap: balance; }
+#paint .pcard h2 em { font-style: normal; color: var(--ac); }
