@@ -89,9 +89,52 @@ export function geometry(ball) {
   return { cx, cy, cz, ux, uz, D, sNet, netX: cx + ux * sNet, crosses };
 }
 
+// Set apex: the arc is drawn, not simulated. Two half-parabolas meet flat at the apex you
+// place (metres past the net, in court depth), the Net crossing sets its height, and drag
+// only paces the ball along the ground (it pops off the racket and slows), so it can't move
+// the apex. Spin turns the ball and shapes the bounce, as before.
+function solveApex(ball, g, k) {
+  const fail = (err) => ({ ...g, ok: false, err });
+  const D = g.D, sNet = g.sNet, y0 = g.cy, yN = ball.netY;
+  const sA = (-ball.apexAt - g.cz) / g.uz; // along the ground line, where court depth is apexAt past the net
+  if (!(sA > 0.5 && sA < D - 0.5)) return fail('Apex must sit between the contact and the bounce.');
+  let yA;
+  if (Math.abs(sA - sNet) < 1e-6) yA = yN;
+  else if (sA > sNet) { const q = (1 - sNet / sA) ** 2; yA = (yN - y0 * q) / (1 - q); } // net on the climb
+  else { const q = ((sNet - sA) / (D - sA)) ** 2; yA = (yN - R * q) / (1 - q); }        // net on the fall
+  if (!(yA > y0 && yA > R) || (sA > sNet && yN <= y0)) return fail('Net crossing too low for this apex.');
+  const yAt = (x) => x <= sA ? yA - (yA - y0) * (1 - x / sA) ** 2 : yA - (yA - R) * ((x - sA) / (D - sA)) ** 2;
+  const slopeAt = (x) => x <= sA ? 2 * (yA - y0) * (1 - x / sA) / sA : -2 * (yA - R) * (x - sA) / ((D - sA) ** 2);
+  const s0 = slopeAt(0), v0 = Math.max(1, (ball.launch || 140) / 3.6) / Math.hypot(1, s0); // ground speed off the racket
+  // ground pace: dv/dt = -k v^2  ->  s(t) = ln(1 + k v0 t) / k
+  const sOf = (t) => (k > 1e-9 ? Math.log(1 + k * v0 * t) / k : v0 * t);
+  const vOf = (t) => v0 / (1 + k * v0 * t);
+  const tOf = (x) => (k > 1e-9 ? (Math.exp(k * x) - 1) / (k * v0) : x / v0);
+  const tLand = tOf(D), tNet = tOf(sNet), rec = [];
+  for (let t = 0; t < tLand; t += DT) { const x = sOf(t), v = vOf(t); rec.push([t, x, yAt(x), v, slopeAt(x) * v]); }
+  const vE = vOf(tLand), land = [D, R, vE, slopeAt(D) * vE];
+  rec.push([tLand, ...land]);
+  const tEnd = afterBounce(land, tLand, k, ball.after, rec);
+  const n = rec.length, T = new Float64Array(n), P = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const [t, x, y] = rec[i]; T[i] = t; P[i * 3] = g.cx + g.ux * x; P[i * 3 + 1] = y; P[i * 3 + 2] = g.cz + g.uz * x; }
+  return {
+    ...g, ok: true, err: null, vs: v0, vy: s0 * v0, speed: v0 * Math.hypot(1, s0), angle: Math.atan(s0) * 180 / Math.PI,
+    tNet, tLand, tEnd, yNet: yN, clearance: yN - R - netHeightAt(g.netX), apex: yA, apexS: sA, T, P, posAt: posAtOf(T, P),
+  };
+}
+const posAtOf = (T, P) => { const n = T.length; return (tau, out) => {
+  if (tau <= 0) return out.set(P[0], P[1], P[2]);
+  if (tau >= T[n - 1]) return out.set(P[n * 3 - 3], P[n * 3 - 2], P[n * 3 - 1]);
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= tau) lo = mid; else hi = mid; }
+  const u = (tau - T[lo]) / (T[hi] - T[lo] || 1);
+  return out.set(P[lo * 3] + (P[hi * 3] - P[lo * 3]) * u, P[lo * 3 + 1] + (P[hi * 3 + 1] - P[lo * 3 + 1]) * u, P[lo * 3 + 2] + (P[hi * 3 + 2] - P[lo * 3 + 2]) * u);
+}; };
+
 export function solve(ball) {
   SPIN = spinOf(ball);
   const g = geometry(ball);
+  if (ball.apexOn && g.crosses) return solveApex(ball, g, K_REAL * ball.drag);
   const k = K_REAL * ball.drag;
   const fail = (err) => ({ ...g, ok: false, err });
   if (!g.crosses) return fail('Contact and bounce must be on opposite sides of the net.');

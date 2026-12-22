@@ -1440,10 +1440,12 @@ const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
   P.num(s, 'Spin', { get: () => S.ball.rpm, set: (v) => (S.ball.rpm = v), unit: 'rpm', step: 100, digits: 0 });
   P.num(s, 'Strength', {
     get: () => (sol && sol.ok ? sol.speed * 3.6 : NaN), unit: 'km/h', digits: 1, step: 0.5, min: 20, max: 260,
-    set: (v) => { const y = netYForSpeed(S.ball, v); if (y != null) S.ball.netY = y; },
+    set: (v) => { if (S.ball.apexOn) { S.ball.launch = v; return; } const y = netYForSpeed(S.ball, v); if (y != null) S.ball.netY = y; },
   });
   P.num(s, 'Drag', { get: () => S.ball.drag, set: (v) => (S.ball.drag = v), unit: '× real', min: 0, max: 3, step: 0.05 });
-  P.note(s, 'Strength is solved from the three marks. Editing it moves the net crossing.');
+  P.check(s, 'Set apex: the arc peaks where you put it', { get: () => !!S.ball.apexOn, set: (v) => { S.ball.apexOn = !!v; } });
+  P.num(s, 'Apex past net', { get: () => S.ball.apexAt, set: (v) => (S.ball.apexAt = v), unit: 'm', step: 0.1 });
+  P.note(s, 'Strength is solved from the three marks; editing it moves the net crossing. With Set apex on, the apex and net crossing draw the arc, Strength paces it and drag slows it along the way.');
   P.readout(s, 'Launch angle', () => (sol.ok ? f2(sol.angle, 1) + '°' : '–'));
   P.readout(s, 'Net clearance', () => (sol.ok ? { text: f2(sol.clearance * 100, 0) + ' cm', warn: sol.clearance < 0 } : '–'));
   P.readout(s, 'Apex', () => (sol.ok ? f2(sol.apex) + ' m' : '–'));

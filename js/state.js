@@ -29,6 +29,9 @@ export const DEFAULTS = {
     netY: 1.35,                 // ball centre height as it crosses the net
     rpm: 2500,                  // topspin, real revolutions per minute: the ball turns in the shot's slow motion and dips (Magnus)
     drag: 1,                    // 1 = a real ball in still air, 0 = pure parabola
+    apexOn: false,              // Set apex: the arc peaks where you put it (drawn, not simulated)
+    apexAt: 3.2,                // apex, metres past the net in court depth (negative = before it); 3.2 = half the far service box
+    launch: 140,                // with Set apex: launch speed, km/h (paces the flight; the arc stays put)
     after: 0.8,                 // real seconds simulated after the bounce
   },
   timing: {
