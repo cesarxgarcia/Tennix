@@ -332,8 +332,8 @@ mark.rotation.x = -Math.PI / 2; mark.visible = false; mark.renderOrder = 2; scen
 const fmCv = document.createElement('canvas'); fmCv.width = 256; fmCv.height = 128;
 { const g = fmCv.getContext('2d'), rr = rng0(63);
   const blob = (x, y, rx, ry, a, c) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
-  blob(110, 64, 100, 34, 0.22, '226,230,190'); blob(96, 64, 60, 22, 0.18, '236,238,200'); // a pale smear of felt
-  for (let i = 0; i < 260; i++) { const x = 20 + rr() * 200, y = 64 + (rr() - 0.5) * 50 * (1 - Math.abs(x - 110) / 120); blob(x, y, 1 + rr() * 2.5, 0.6 + rr() * 1.2, 0.12 + rr() * 0.2, rr() < 0.7 ? '240,242,205' : '120,128,120'); } // fuzz rubbed off, a few grey scuffs of rubber
+  blob(110, 64, 100, 34, 0.4, '226,230,190'); blob(96, 64, 60, 22, 0.32, '236,238,200'); // a pale smear of felt
+  for (let i = 0; i < 260; i++) { const x = 20 + rr() * 200, y = 64 + (rr() - 0.5) * 50 * (1 - Math.abs(x - 110) / 120); blob(x, y, 1 + rr() * 2.5, 0.6 + rr() * 1.2, 0.22 + rr() * 0.35, rr() < 0.7 ? '240,242,205' : '120,128,120'); } // fuzz rubbed off, a few grey scuffs of rubber
 }
 const fmTex = new THREE.CanvasTexture(fmCv); fmTex.colorSpace = THREE.SRGBColorSpace;
 const fastMark = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), new THREE.MeshStandardMaterial({ map: fmTex, transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 }));
