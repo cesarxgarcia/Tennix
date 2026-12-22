@@ -61,6 +61,22 @@ export class Panel {
     this.items.push(() => { inp.checked = !!o.get(); });
     return row;
   }
+  color(parent, label, o) {
+    const row = el('label', 'row col', parent);
+    el('span', 'lab', row, label);
+    const inp = el('input', null, row), hex = el('span', 'unit hex', row);
+    inp.type = 'color';
+    inp.addEventListener('input', () => { o.set(inp.value); hex.textContent = inp.value; this.onLive(); });
+    inp.addEventListener('change', () => this.onCommit());
+    this.items.push(() => { inp.value = o.get(); hex.textContent = o.get(); });
+    return row;
+  }
+  seg(parent, label, opts, o) { // one of a few choices
+    const row = el('div', 'row', parent); el('span', 'lab', row, label);
+    const g = el('span', 'seg', row), bs = opts.map(([v, t]) => { const b = el('button', null, g, t); b.addEventListener('click', () => { o.set(v); this.onLive(); this.onCommit(); this.refresh(); }); return [v, b]; });
+    this.items.push(() => { for (const [v, b] of bs) b.classList.toggle('on', o.get() === v); });
+    return row;
+  }
   btn(parent, label, fn, cls = '') { const b = el('button', 'btn ' + cls, parent, label); b.addEventListener('click', fn); return b; }
   note(parent, text) { return el('p', 'note', parent, text); }
   refresh() { for (const f of this.items) f(); }

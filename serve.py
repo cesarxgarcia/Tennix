@@ -1,5 +1,5 @@
 """Local server for the Tennix wireframe. Serves the folder with no caching, and lets the
-page save its setup to setup.json (PUT /setup.json). Run: python3 serve.py [port]"""
+page save its setup to setup.json and the paint view its looks to paint.json (PUT). Run: python3 serve.py [port]"""
 import functools
 import http.server
 import json
@@ -17,19 +17,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_PUT(self):
-        if self.path.split("?")[0] != "/setup.json":
+        name = self.path.split("?")[0].lstrip("/")
+        if name not in ("setup.json", "paint.json"):
             self.send_error(403)
             return
+        target = os.path.join(ROOT, name)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         try:
             json.loads(body)
         except ValueError:
             self.send_error(400, "not JSON")
             return
-        tmp = SETUP + ".tmp"
+        tmp = target + ".tmp"
         with open(tmp, "wb") as f:
             f.write(body)
-        os.replace(tmp, SETUP)
+        os.replace(tmp, target)
         self.send_response(204)
         self.end_headers()
 

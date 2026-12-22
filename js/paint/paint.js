@@ -1,0 +1,311 @@
+// Paint view (?paint): the loop from the wireframe tool, drawn for real. It reads setup.json
+// through the tool (camera, ball, racket per frame) and never writes it; its own looks live
+// in paint.json. Pick a thing on the left of the bar, tune it in the panel.
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { COURT, netHeightAt } from '../state.js';
+import { R } from '../ball.js';
+import { paintSkin } from '../ballskin.js';
+import { Panel, el } from '../ui.js';
+
+const T = window.__tennix;
+const $ = (q) => document.querySelector(q);
+const rad = (d) => d * Math.PI / 180;
+
+// ---------- looks (paint.json) ----------
+const DEFAULTS = {
+  loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
+  court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.1, grain: 0.35, rough: 0.8 }, // AO: lighter blue in play, darker around
+  net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.045 },
+  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
+  racket: { show: true, frame: '#17191d', accent: '#d9ef3b', strings: '#e8eaec', grip: '#f1f1f1' },
+  light: { elev: 75, azim: 30, sun: 2.2, sky: 0.45, exposure: 0.7, haze: 2 },
+};
+const clone = (o) => JSON.parse(JSON.stringify(o));
+function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
+let P = clone(DEFAULTS);
+try { const r = await fetch('paint.json', { cache: 'no-store' }); if (r.ok) P = merge(DEFAULTS, await r.json()); } catch {}
+let saveT = null;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => fetch('paint.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(P, null, 2) }).then((r) => status(r.ok ? 'saved to paint.json' : 'not saved', !r.ok)).catch(() => status('server off: not saved', true)), 300);
+}
+
+// what you had open (kept across reloads)
+const UK = 'tennix.paint.ui';
+const UI = Object.assign({ sel: 'court', playing: true }, (() => { try { return JSON.parse(localStorage.getItem(UK)) || {}; } catch { return {}; } })());
+const keepUI = () => { try { localStorage.setItem(UK, JSON.stringify(UI)); } catch {} };
+
+// ---------- page ----------
+const root = el('div', null, document.body); root.id = 'paint';
+const stage = el('div', 'stage', root), frame = el('div', 'pframe', stage), canvas = el('canvas', null, frame);
+const side = el('aside', 'pside', root);
+const bar = el('div', 'pbar', root);
+const playBtn = el('button', null, bar, 'Pause'), tRead = el('span', 'pt', bar), scrub = el('input', 'pscrub', bar);
+scrub.type = 'range'; scrub.min = 0; scrub.max = 1000; scrub.step = 1;
+el('span', 'pdim', bar, 'Loop 1× · Space play · ⌘-click the wireframe link to tune the loop');
+const back = el('a', 'plink', bar, 'Wireframe'); back.href = './';
+const stat = el('span', 'pstat', bar);
+function status(t, warn) { stat.textContent = t; stat.classList.toggle('warn', !!warn); }
+
+// ---------- renderer, scene ----------
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 600);
+
+// sky and sun
+const sky = new Sky(); sky.scale.setScalar(4000); scene.add(sky);
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 });
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.015;
+scene.add(sun, sun.target);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene(), envSky = new Sky(); envSky.scale.setScalar(4000); envScene.add(envSky);
+let envRT = null;
+function applyLight() {
+  const L = P.light, dir = new THREE.Vector3().setFromSphericalCoords(1, rad(90 - L.elev), rad(L.azim));
+  for (const s of [sky, envSky]) {
+    const u = s.material.uniforms;
+    u.turbidity.value = L.haze; u.rayleigh.value = 1.2; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
+    u.sunPosition.value.copy(dir);
+  }
+  sun.position.copy(dir).multiplyScalar(60); sun.intensity = L.sun;
+  if (envRT) envRT.dispose();
+  envRT = pmrem.fromScene(envScene, 0.02);
+  scene.environment = envRT.texture; scene.environmentIntensity = L.sky;
+  renderer.toneMappingExposure = L.exposure;
+}
+
+// ---------- court ----------
+// One fine grain normal map (acrylic with sand), tiled; the court picture on top.
+function grainNormal(size = 512, amt = 1) {
+  const h = new Float32Array(size * size);
+  for (let i = 0; i < h.length; i++) h[i] = Math.random();
+  for (let pass = 0; pass < 2; pass++) { const c = h.slice(); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += c[((y + dy + size) % size) * size + (x + dx + size) % size]; h[y * size + x] = s / 9; } }
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d'), img = g.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (h[y * size + (x + 1) % size] - h[y * size + (x - 1 + size) % size]) * 6 * amt;
+    const dy = (h[((y + 1) % size) * size + x] - h[((y - 1 + size) % size) * size + x]) * 6 * amt;
+    const n = new THREE.Vector3(-dx, -dy, 1).normalize(), o = (y * size + x) * 4;
+    img.data[o] = (n.x * 0.5 + 0.5) * 255; img.data[o + 1] = (n.y * 0.5 + 0.5) * 255; img.data[o + 2] = (n.z * 0.5 + 0.5) * 255; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+const grain = grainNormal();
+const RW = COURT.W / 2 + 3.66, RL = COURT.half + 6.4; // the painted area: court plus run-off
+const courtCv = document.createElement('canvas'); courtCv.width = 2048; courtCv.height = 4096;
+const courtTex = new THREE.CanvasTexture(courtCv); courtTex.colorSpace = THREE.SRGBColorSpace; courtTex.anisotropy = 16;
+function paintCourt() {
+  const c = P.court, g = courtCv.getContext('2d'), sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
+  const X = (x) => (x + RW) * sx, Z = (z) => (z + RL) * sz;
+  g.fillStyle = c.outside; g.fillRect(0, 0, courtCv.width, courtCv.height);
+  const W = COURT.W / 2, L = COURT.half, Ws = COURT.Ws / 2, S = COURT.svc;
+  g.fillStyle = c.inside; g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
+  g.fillStyle = c.lines;
+  const lw = c.lineW, bw = c.baseW;
+  const hl = (x1, x2, z, w) => g.fillRect(X(x1), Z(z - w / 2), (x2 - x1) * sx, w * sz); // across the court
+  const vl = (x, z1, z2, w) => g.fillRect(X(x - w / 2), Z(z1), w * sx, (z2 - z1) * sz);   // along it
+  // lines sit inside the court they mark (baselines and sidelines are part of the court)
+  hl(-W, W, -L + bw / 2, bw); hl(-W, W, L - bw / 2, bw);
+  vl(-W + lw / 2, -L, L, lw); vl(W - lw / 2, -L, L, lw);
+  vl(-Ws + lw / 2, -L, L, lw); vl(Ws - lw / 2, -L, L, lw);
+  hl(-Ws, Ws, -S, lw); hl(-Ws, Ws, S, lw);
+  vl(0, -S, S, lw);
+  vl(0, -L, -L + 0.1, lw); vl(0, L - 0.1, L, lw);
+  courtTex.needsUpdate = true;
+  courtMat.roughness = groundMat.roughness = c.rough;
+  courtMat.normalScale.setScalar(c.grain); groundMat.normalScale.setScalar(c.grain);
+  groundMat.color.set(c.outside);
+}
+const groundGrain = grain.clone(); groundGrain.repeat.set(240, 240); groundGrain.needsUpdate = true;
+const groundMat = new THREE.MeshStandardMaterial({ normalMap: groundGrain });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), groundMat);
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
+const courtGrain = grain.clone(); courtGrain.repeat.set(2 * RW * 2, 2 * RL * 2); courtGrain.needsUpdate = true;
+const courtMat = new THREE.MeshStandardMaterial({ map: courtTex, normalMap: courtGrain });
+const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
+court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
+
+// ---------- net ----------
+function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
+  const cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, px, px); g.fillStyle = '#fff';
+  g.fillRect(0, 0, px, line); g.fillRect(0, 0, line, px);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+const netGroup = new THREE.Group(); scene.add(netGroup);
+const netMeshMat = new THREE.MeshStandardMaterial({ alphaMap: cellTex(), transparent: false, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.9 });
+const tapeMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide });
+const postMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.3 });
+function strip(x0, x1, yLo, yHi, n, uvScale) { // a sheet that hangs from the sagging top
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n, top = netHeightAt(x), a = yLo(x, top), b = yHi(x, top);
+    pos.push(x, a, 0, x, b, 0);
+    uv.push(uvScale ? (x - x0) / uvScale : i / n, uvScale ? a / uvScale : 0, uvScale ? (x - x0) / uvScale : i / n, uvScale ? b / uvScale : 1);
+    if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function buildNet() {
+  netGroup.clear();
+  const Pp = COURT.post, n = P.net;
+  const mesh = new THREE.Mesh(strip(-Pp, Pp, () => 0.03, (x, top) => top - 0.05, 128, n.cell), netMeshMat); mesh.castShadow = true;
+  const tape = new THREE.Mesh(strip(-Pp, Pp, (x, top) => top - 0.065, (x, top) => top + 0.004, 128), tapeMat); tape.castShadow = true;
+  const strap = new THREE.Mesh(new THREE.PlaneGeometry(0.05, COURT.netCenter), tapeMat); strap.position.set(0, COURT.netCenter / 2, 0.002); strap.castShadow = true;
+  netGroup.add(mesh, tape, strap);
+  for (const x of [-Pp, Pp]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, COURT.netPost + 0.04, 24), postMat);
+    post.position.set(x + Math.sign(x) * 0.04, (COURT.netPost + 0.04) / 2, 0); post.castShadow = true; netGroup.add(post);
+  }
+  netMeshMat.color.set(n.mesh); tapeMat.color.set(n.tape); postMat.color.set(n.posts);
+}
+
+// ---------- ball ----------
+const skinCv = document.createElement('canvas'), skinTex = new THREE.CanvasTexture(skinCv); skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.anisotropy = 8;
+const ballMat = new THREE.MeshPhysicalMaterial({ map: skinTex, roughness: 0.95, sheen: 1, sheenRoughness: 0.6 });
+const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48), ballMat); ball.castShadow = true; scene.add(ball);
+function paintBall() { paintSkin(skinCv, P.ball.felt, P.ball.ink); skinTex.needsUpdate = true; ballMat.sheen = P.ball.fuzz; ballMat.sheenColor.set(P.ball.felt); }
+
+// ---------- racket ----------
+// Built in the wireframe racket's own frame (arm along x, head in the xy plane), then it
+// follows that racket every frame.
+const racketGroup = new THREE.Group(); scene.add(racketGroup);
+const frameMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
+const accentMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
+const gripMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+function stringTex(px = 512, mains = 16, crosses = 19) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, px, px); g.fillStyle = '#fff';
+  for (let i = 1; i <= mains; i++) g.fillRect(i * px / (mains + 1) - 2.5, 0, 5, px);
+  for (let i = 1; i <= crosses; i++) g.fillRect(0, i * px / (crosses + 1) - 2.5, px, 5);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
+}
+const stringMat = new THREE.MeshStandardMaterial({ alphaMap: stringTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5 });
+let racketL = -1;
+function buildRacket(L) {
+  racketL = L; racketGroup.clear();
+  const hc = L, rx = 0.17, ry = 0.135;
+  class Ell extends THREE.Curve { getPoint(t, o = new THREE.Vector3()) { const a = t * Math.PI * 2; return o.set(hc + rx * Math.cos(a), ry * Math.sin(a), 0); } }
+  const head = new THREE.Mesh(new THREE.TubeGeometry(new Ell(), 160, 0.0105, 12, true), frameMat);
+  const tb = hc - rx - 0.11, butt = hc - 0.515, gripLen = 0.19;
+  const tube = (a, b, r, m) => { const d = b.clone().sub(a), mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 14), m); mesh.position.copy(a).add(b).multiplyScalar(0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return mesh; };
+  const V = (x, y) => new THREE.Vector3(x, y, 0);
+  const throatA = tube(V(hc - rx * 0.92, ry * 0.4), V(tb, 0), 0.0095, accentMat), throatB = tube(V(hc - rx * 0.92, -ry * 0.4), V(tb, 0), 0.0095, accentMat);
+  const shaft = tube(V(tb, 0), V(butt + gripLen, 0), 0.012, frameMat);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0175, gripLen, 8), gripMat);
+  grip.position.set(butt + gripLen / 2, 0, 0); grip.rotation.z = Math.PI / 2;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.012, 8), frameMat); cap.position.set(butt, 0, 0); cap.rotation.z = Math.PI / 2;
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(1, 64), stringMat); bed.scale.set(rx - 0.008, ry - 0.008, 1); bed.position.set(hc, 0, 0);
+  racketGroup.add(head, throatA, throatB, shaft, grip, cap, bed);
+  racketGroup.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+}
+function tintRacket() { const r = P.racket; frameMat.color.set(r.frame); accentMat.color.set(r.accent); gripMat.color.set(r.grip); stringMat.color.set(r.strings); }
+
+// ---------- panel: pick a thing, tune it ----------
+const tabs = el('div', 'ptabs', side), body = el('div', 'pbody', side);
+const GROUPS = [['court', 'Court'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['light', 'Light'], ['loop', 'Loop']];
+const tabBtns = GROUPS.map(([k, t]) => { const b = el('button', null, tabs, t); b.addEventListener('click', () => { UI.sel = k; keepUI(); showGroup(); }); return [k, b]; });
+let panel = null;
+function live() { applyAll(); }
+function showGroup() {
+  for (const [k, b] of tabBtns) b.classList.toggle('on', k === UI.sel);
+  body.textContent = '';
+  panel = new Panel(body, { onLive: live, onCommit: save });
+  const p = panel, s = p.section(GROUPS.find(([k]) => k === UI.sel)[1]);
+  const num = (o, k, label, unit, opt = {}) => p.num(s, label, { get: () => o[k], set: (v) => (o[k] = v), unit, ...opt });
+  const col = (o, k, label) => p.color(s, label, { get: () => o[k], set: (v) => (o[k] = v) });
+  if (UI.sel === 'court') {
+    const c = P.court;
+    p.note(s, 'Hard court, Australian Open colours.');
+    col(c, 'inside', 'Inside the lines'); col(c, 'outside', 'Around the court'); col(c, 'lines', 'Lines');
+    num(c, 'lineW', 'Line width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
+    num(c, 'baseW', 'Baseline width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
+    num(c, 'grain', 'Grain', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'rough', 'Roughness', '', { min: 0, max: 1, step: 0.02 });
+  } else if (UI.sel === 'net') {
+    const n = P.net;
+    col(n, 'mesh', 'Mesh'); col(n, 'tape', 'Tape and strap'); col(n, 'posts', 'Posts');
+    num(n, 'cell', 'Mesh square', 'm', { min: 0.03, max: 0.08, step: 0.0025, digits: 4 });
+  } else if (UI.sel === 'ball') {
+    const b = P.ball;
+    col(b, 'felt', 'Felt'); col(b, 'ink', 'Logo');
+    num(b, 'fuzz', 'Fuzz', '', { min: 0, max: 1, step: 0.05 });
+  } else if (UI.sel === 'racket') {
+    const r = P.racket;
+    p.check(s, 'Show the racket', { get: () => r.show, set: (v) => (r.show = v) });
+    col(r, 'frame', 'Frame'); col(r, 'accent', 'Throat'); col(r, 'strings', 'Strings'); col(r, 'grip', 'Grip');
+  } else if (UI.sel === 'light') {
+    const L = P.light;
+    p.note(s, 'Noon: the sun high, shadows short and under things.');
+    num(L, 'elev', 'Sun height', '°', { min: 2, max: 90, step: 1, digits: 0 });
+    num(L, 'azim', 'Sun direction', '°', { min: -180, max: 180, step: 1, digits: 0 });
+    num(L, 'sun', 'Sun strength', '', { min: 0, max: 10, step: 0.1 });
+    num(L, 'sky', 'Sky light', '', { min: 0, max: 3, step: 0.05 });
+    num(L, 'haze', 'Haze', '', { min: 0, max: 20, step: 0.5 });
+    num(L, 'exposure', 'Exposure', '', { min: 0.1, max: 3, step: 0.05 });
+  } else if (UI.sel === 'loop') {
+    p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');
+    num(P, 'loopRate', 'Speed of the wireframe loop', '\u00d7', { min: 0.25, max: 4, step: 0.05 });
+    p.readout(s, 'Loop length', () => ((T.range()[1] - T.range()[0]) / P.loopRate).toFixed(2) + ' s');
+  }
+  p.refresh();
+}
+
+let lastLight = '', lastNet = '', lastCourt = '', lastBall = '';
+function applyAll() {
+  const k = (o) => JSON.stringify(o);
+  if (k(P.light) !== lastLight) { lastLight = k(P.light); applyLight(); }
+  if (k(P.net) !== lastNet) { lastNet = k(P.net); buildNet(); }
+  if (k(P.court) !== lastCourt) { lastCourt = k(P.court); paintCourt(); }
+  if (k(P.ball) !== lastBall) { lastBall = k(P.ball); paintBall(); }
+  tintRacket();
+}
+
+// ---------- loop clock ----------
+let t = T.range()[0];
+function setPlaying(v) { UI.playing = v; keepUI(); playBtn.textContent = v ? 'Pause' : 'Play'; }
+playBtn.addEventListener('click', () => setPlaying(!UI.playing));
+window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); setPlaying(!UI.playing); } });
+scrub.addEventListener('input', () => { const [a, b] = T.range(); t = a + (b - a) * scrub.value / 1000; setPlaying(false); });
+
+function layout() {
+  const W = stage.clientWidth - 24, H = stage.clientHeight - 24, w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  renderer.setSize(w, h, false); cam.aspect = 16 / 9; cam.updateProjectionMatrix();
+}
+new ResizeObserver(layout).observe(stage);
+
+window.__paintTick = (dt) => {
+  const [a, b] = T.range();
+  if (UI.playing) { t += dt * P.loopRate; if (t > b) t = a + (t - b); }
+  t = Math.min(b, Math.max(a, t));
+  T.setFrame(t);
+  const sc = T.shotCam;
+  cam.position.copy(sc.position); cam.quaternion.copy(sc.quaternion);
+  if (cam.fov !== sc.fov) { cam.fov = sc.fov; cam.updateProjectionMatrix(); }
+  ball.position.copy(T.ball.position); ball.quaternion.copy(T.ball.quaternion);
+  const rk = T.racket, show = P.racket.show && T.S.racket.show;
+  racketGroup.visible = show;
+  if (show) { if (Math.abs(rk.L - racketL) > 1e-4) buildRacket(rk.L); racketGroup.position.copy(rk.group.position); racketGroup.quaternion.copy(rk.group.quaternion); }
+  tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
+  if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
+  renderer.render(scene, cam);
+};
+
+applyAll();
+showGroup();
+setPlaying(UI.playing);
+layout();
+status('ready');

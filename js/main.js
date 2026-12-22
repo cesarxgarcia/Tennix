@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { COURT, DEFAULTS, LEGACY, clone, merge } from './state.js';
 import { solve, netYForSpeed, R } from './ball.js';
+import { paintSkin } from './ballskin.js';
 import { ShotRig, LegacyRig, smoothSeries, monotone, fewTurns, turnsIn, forwardOf, rightOf, wobble } from './camera.js';
 import { evalCurve, invertCurve, slopeAt, CurveEditor, SpeedPlot } from './curve.js';
 import { Timeline } from './timeline.js';
@@ -29,6 +30,9 @@ const U = Object.assign(
   (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })(),
 );
 U.playing = false;
+// ?paint: the paint view. It reads setup.json and plays the loop, and never writes it.
+const PAINT = new URLSearchParams(location.search).has('paint');
+if (PAINT) document.documentElement.classList.add('paint');
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 setTheme(darkMQ.matches ? 'dark' : 'light'); // follows the system
 let uiSaved = '';
@@ -38,7 +42,7 @@ let sol = null;
 const rig = new ShotRig();
 let keys = []; // shots resolved to their moments, in time order
 const M = {}; // markers
-window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; }, get shotCam() { return shotCam; }, get dirCam() { return dirCam; }, get rings() { return aimRings; }, get knobs() { return aimKnobs; }, camAt: (t) => camAt(t, false), rebuild: () => rebuild(), ballAt: (t, o) => ballAt(t, o) }; // console access while tuning
+window.__tennix = { U, M, rig, get S() { return S; }, get sol() { return sol; }, get keys() { return keys; }, get shotCam() { return shotCam; }, get dirCam() { return dirCam; }, get rings() { return aimRings; }, get knobs() { return aimKnobs; }, camAt: (t) => camAt(t, false), rebuild: () => rebuild(), ballAt: (t, o) => ballAt(t, o), setFrame: (t) => setFrame(t), range: () => range(), get racket() { return racket; }, get ball() { return ballMesh; } }; // console access while tuning
 
 // ---------- history + saving ----------
 let undo = [], redo = [], committed = '';
@@ -59,10 +63,12 @@ function doRedo() { if (!redo.length) return; undo.push(committed); restore(redo
 const BACKUP_KEY = 'tennix.setup.backup';
 let saveTimer = null, retryTimer = null;
 function scheduleSave() {
+  if (PAINT) return;
   try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), S })); } catch {}
   clearTimeout(saveTimer); setStatus('saving…'); saveTimer = setTimeout(saveFile, 400);
 }
 async function saveFile() {
+  if (PAINT) return;
   clearTimeout(retryTimer);
   try {
     const r = await fetch('setup.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S, null, 2) });
@@ -160,36 +166,7 @@ const ballTex = new THREE.CanvasTexture(document.createElement('canvas'));
 ballTex.colorSpace = THREE.SRGBColorSpace;
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), new THREE.MeshBasicMaterial({ map: ballTex }));
 scene.add(ballMesh);
-function paintBall() {
-  const W = 1024, H = 512, w = 512, h = 256, SEAM = 0.1; // seam half-width, radians
-  // the seam: a closed curve on the sphere; turned so the clear patch for the logo sits on the equator
-  const seamPts = (swap) => { const b = 0.25, a = 1 - b, z = 2 * Math.sqrt(a * b), p = [];
-    for (let i = 0; i < 240; i++) { const t = i / 240 * Math.PI * 2, v = [a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), z * Math.sin(2 * t)];
-      p.push(swap ? [v[0], v[2], v[1]] : v); } return p; };
-  const dirOf = (px, py, ww, hh) => { const th = (py + 0.5) / hh * Math.PI, ph = (px + 0.5) / ww * Math.PI * 2;
-    return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; };
-  const near = (pts, d) => { let m = -2; for (const q of pts) { const c = q[0] * d[0] + q[1] * d[1] + q[2] * d[2]; if (c > m) m = c; } return Math.acos(Math.min(1, m)); };
-  let best = null;
-  for (const swap of [false, true]) { const pts = seamPts(swap); let far = { d: -1 };
-    for (let py = 4; py < 64; py += 4) for (let px = 0; px < 128; px += 4) { const d = near(pts, dirOf(px, py, 128, 64)); if (d > far.d) far = { d, px, py }; }
-    const lat = Math.abs(far.py / 64 - 0.5); if (!best || lat < best.lat) best = { pts, far, lat }; }
-  const small = document.createElement('canvas'); small.width = w; small.height = h;
-  const sg = small.getContext('2d'), img = sg.createImageData(w, h);
-  const hx = parseInt(C.ball.slice(1), 16), yb = [hx >> 16 & 255, hx >> 8 & 255, hx & 255];
-  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
-    const d = near(best.pts, dirOf(px, py, w, h)), k = Math.min(1, Math.max(0, (SEAM - d) / 0.02 + 0.5)), o = (py * w + px) * 4; // soft edge
-    for (let c = 0; c < 3; c++) img.data[o + c] = Math.round(yb[c] + (255 - yb[c]) * k);
-    img.data[o + 3] = 255;
-  }
-  sg.putImageData(img, 0, 0);
-  const cv = ballTex.image; cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(small, 0, 0, W, H);
-  // the logo, on the clear patch (and its twin on the far side)
-  g.fillStyle = '#16181d'; g.font = '800 92px Geist, Inter, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const lx = best.far.px / 128 * W, ly = best.far.py / 64 * H;
-  for (const x of [lx, (lx + W / 2) % W]) g.fillText('CG', x, ly);
-  ballTex.needsUpdate = true;
-}
+function paintBall() { paintSkin(ballTex.image, C.ball); ballTex.needsUpdate = true; }
 paintBall();
 const traj = new THREE.Line(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial({ transparent: true, opacity: 0.5 }), 'ball'));
 const aimTicks = new THREE.LineSegments(new THREE.BufferGeometry(), tone(new THREE.LineBasicMaterial(), 'cam'));
@@ -1698,6 +1675,7 @@ function handleShown(h) {
 document.querySelectorAll('[data-solo]').forEach((b) => b.addEventListener('click', () => { U.solo = U.solo === b.dataset.solo ? null : b.dataset.solo; layout(); }));
 
 window.addEventListener('keydown', (e) => {
+  if (PAINT) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
@@ -1741,6 +1719,7 @@ let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (PAINT) { if (window.__paintTick) window.__paintTick(dt); requestAnimationFrame(tick); return; }
   const [a, b] = range();
   if (U.playing) {
     U.t += dt * U.rate;
@@ -1781,7 +1760,7 @@ function tick(now) {
 // ---------- start ----------
 (async () => {
   let backup = null;
-  try { backup = JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch {}
+  if (!PAINT) try { backup = JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch {}
   try {
     const r = await fetch('setup.json', { cache: 'no-store' });
     let conv = r.ok ? loadSetup(await r.json()) : loadSetup({});
@@ -1802,5 +1781,6 @@ function tick(now) {
   markView();
   updateTransport();
   layout();
+  if (PAINT) await import('./paint/paint.js');
   requestAnimationFrame(tick);
 })();
