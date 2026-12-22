@@ -295,7 +295,7 @@ dirCanvas.addEventListener('pointerup', (e) => {
 // ---------- aim rings: grab to turn the selected camera ----------
 // Two flat rings around the selected camera, like an atom icon. The flat one (seen as a
 // circle from Top) turns it left and right; the upright one, standing along where it
-// looks (seen as a circle from Side), tilts it up and down. Tracking switches off, as with Aim.
+// looks (seen as a circle from Side), tilts it up and down.
 const ringUnit = (() => { const p = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; p.push(new V3(Math.cos(a), 0, Math.sin(a))); } return new THREE.BufferGeometry().setFromPoints(p); })();
 const mkRing = () => { const l = new THREE.Line(ringUnit, new THREE.LineBasicMaterial({ color: C.cam, depthTest: false, transparent: true })); l.renderOrder = 11; return l; };
 const knobGeo = new THREE.SphereGeometry(1, 12, 8);
@@ -311,8 +311,8 @@ function pxAt(q) {
   if (dirCam === dirOrtho) return (dirOrtho.top - dirOrtho.bottom) / dirOrtho.zoom / H;
   return 2 * dirCam.position.distanceTo(q) * Math.tan(rad(dirCam.fov / 2)) / H;
 }
-// The rings sit just outside the move arrows (their tips reach 0.6 of the arrows' scale),
-// so the dots on the rings never land on an arrow.
+// The rings sit inside the move arrows (0.4 of their scale; the tips reach 0.6);
+// a ring dot still takes the click before an arrow does.
 function arrowScale(c) {
   const f = dirCam === dirOrtho ? (dirOrtho.top - dirOrtho.bottom) / dirOrtho.zoom
     : dirCam.position.distanceTo(c) * Math.min(1.9 * Math.tan(rad(dirCam.fov / 2)) / dirCam.zoom, 7);
@@ -330,12 +330,14 @@ function ringPlane(k, sh) {
   // The heading laid into the tilt ring: up/down is measured from it.
   let f = forwardOf(sh.yaw, 0, new V3()); f.addScaledVector(n, -f.dot(n));
   if (k === 'tilt' && f.lengthSq() < 0.01) f = new V3(0, 1, 0).cross(n);
-  return { c, n, f: f.normalize(), r: 1.05 * arrowScale(c) };
+  return { c, n, f: f.normalize(), r: 0.4 * arrowScale(c) };
 }
 // A ring seen edge on is only a line: it hides and can't be grabbed (Top shows the flat ring, Side the upright one).
 const edgeOn = (P) => Math.abs(viewDir().dot(P.n)) < 0.15;
 function placeRings() {
-  const i = ringShot(), on = i >= 0 && U.show.cam !== false && U.show.stops !== false && U.group === 'camera';
+  // While the camera tracks the ball, only End's aim is yours (the others follow the ball), so only End gets rings.
+  const i0 = ringShot(), ruled = S.camera.track !== 'off' && S.camera.track !== false && i0 !== S.shots.length - 1;
+  const i = ruled ? -1 : i0, on = i >= 0 && U.show.cam !== false && U.show.stops !== false && U.group === 'camera';
   ringsOn = on;
   for (const k of ['pan', 'tilt']) { aimRings[k].visible = aimKnobs[k].visible = ringShown[k] = on; }
   if (!on) return;
@@ -400,8 +402,7 @@ function turnByRing(e) {
     const h = d.dot(P.f);
     sh.pitch = r3(clamp(Math.atan2(-d.y, h) * 180 / Math.PI, -89, 90));
   }
-  sh.set = true;
-  if (S.camera.track !== 'off') { S.camera.track = 'off'; markTrack(); }
+  sh.set = true; // tracking is never touched: a ring changes only the stop you drag
   rebuild();
 }
 dirCanvas.addEventListener('pointerdown', (e) => {
