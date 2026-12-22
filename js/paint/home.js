@@ -41,7 +41,7 @@ export const HOME_DEFAULTS = {
   bodyStep: 0.012, // s between the bio's letters
   jitter: 0.35, // how uneven the rhythm is
   depth: 1.6, // cm, the deepest point of the cut (the old rounded cut; the V-cut's depth comes from bevel)
-  under: '#a39d92', // what the cut lays bare under the court's paint: dark concrete
+  under: '#414a5a', // what the cut lays bare under the court's paint: dark rubble, between dark blue and black
   vcut: true, // letters cut as a V: two flat facets meeting at a sharp spine down each stroke, as in stone
   bevel: 1, // the facets' steepness: depth over half the stroke's width (1 = 45°)
   glass: false, // the devices and the photo coin (off while we work the type)
