@@ -21,14 +21,12 @@ export function wearSurface(g, M, C, w) {
 // a hairline crack: a jagged walk with the odd branch, dark in the middle, pale lips
 function crack(g, r, x, y, len, ang, px, depth = 0) {
   const pts = [[x, y]]; let a = ang, d = 0;
-  while (d < len) { const st = px * (2 + r() * 5); a += (r() - 0.5) * 0.9; x += Math.cos(a) * st; y += Math.sin(a) * st; d += st; pts.push([x, y]);
+  while (d < len) { const st = px * (1.5 + r() * 3); a += (r() - 0.5) * 0.9; x += Math.cos(a) * st; y += Math.sin(a) * st; d += st; pts.push([x, y]);
     if (depth < 2 && r() < 0.06) crack(g, r, x, y, len * (0.2 + r() * 0.35), a + (r() < 0.5 ? 1 : -1) * (0.5 + r() * 0.8), px, depth + 1); }
   const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); };
   g.lineJoin = 'round'; g.lineCap = 'round';
-  // a raised ridge: the coat pushed up along the crack catches light on one side and shades the other
-  g.save(); g.translate(-px * 1.2, -px * 1.2); path(); g.strokeStyle = 'rgba(240,245,250,0.10)'; g.lineWidth = px * 2.4; g.stroke(); g.restore();
-  g.save(); g.translate(px * 1.2, px * 1.2); path(); g.strokeStyle = 'rgba(10,15,25,0.10)'; g.lineWidth = px * 2.4; g.stroke(); g.restore();
-  path(); g.strokeStyle = `rgba(18,20,26,${0.55 - depth * 0.12})`; g.lineWidth = px * (depth ? 0.7 : 1); g.stroke();
+  // a real break: a thin dark line of the earth underneath, nothing of the coat inside it
+  path(); g.strokeStyle = `rgba(38,30,22,${0.85 - depth * 0.2})`; g.lineWidth = px * (depth ? 0.45 : 0.7); g.stroke();
 }
 
 // after the lines: what sits on top. o: { cracks, chips, coat: 'r,g,b' }
@@ -38,13 +36,13 @@ export function wearMarks(g, M, C, w, o) {
   const nc = Math.round(22 * o.cracks);
   for (let i = 0; i < nc; i++) {
     const x = (r() * 2 - 1) * (M.RW - 0.5), z = (r() * 2 - 1) * (M.RL - 0.5);
-    crack(g, r, X(x), Z(z), (0.25 + r() ** 2 * 1.6) * sx, r() * Math.PI * 2, px);
+    crack(g, r, X(x), Z(z), (0.12 + r() ** 2 * 0.7) * sx, r() * Math.PI * 2, px);
   }
   // now and then a crack runs straight across a line (lines are laid over the coat and crack with it)
   for (let i = 0; i < Math.round(6 * o.cracks); i++) {
     const Ln = M.lines[Math.floor(r() * M.lines.length)], t = 0.1 + r() * 0.8, len = Math.hypot(Ln[2] - Ln[0], Ln[3] - Ln[1]);
-    const nx = (Ln[3] - Ln[1]) / len, nz = -(Ln[2] - Ln[0]) / len, x = Ln[0] + (Ln[2] - Ln[0]) * t + nx * 0.25, z = Ln[1] + (Ln[3] - Ln[1]) * t + nz * 0.25;
-    crack(g, r, X(x), Z(z), (0.5 + r() * 0.8) * sx, Math.atan2(-nz * sx, -nx * sx) + (r() - 0.5) * 0.6, px);
+    const nx = (Ln[3] - Ln[1]) / len, nz = -(Ln[2] - Ln[0]) / len, x = Ln[0] + (Ln[2] - Ln[0]) * t + nx * 0.12, z = Ln[1] + (Ln[3] - Ln[1]) * t + nz * 0.12;
+    crack(g, r, X(x), Z(z), (0.25 + r() * 0.35) * sx, Math.atan2(-nz * sx, -nx * sx) + (r() - 0.5) * 0.6, px);
   }
   // 2. line paint chipped: small flakes gone at the edges (once in a while mid-line), showing the coat
   const total = M.lines.reduce((s, l) => s + Math.hypot(l[2] - l[0], l[3] - l[1]), 0);
