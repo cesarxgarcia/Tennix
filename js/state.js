@@ -33,6 +33,7 @@ export const DEFAULTS = {
     apexAt: 3.2,                // apex, metres past the net in court depth (negative = before it); 3.2 = half the far service box
     hold: 1,                    // with Set apex: when the ball loses its speed (1 = like real drag, right off the racket; higher = later, it stays lively past the net)
     launch: 140,                // with Set apex: launch speed, km/h (paces the flight; the arc stays put)
+    brake: 1,                   // with Set apex: drag after the bounce, × the flight's drag (higher = it slows hard off the court)
     keep: 0.65,                 // share of its ground speed the ball keeps through the bounce
     after: 0.8,                 // real seconds simulated after the bounce
   },

@@ -1446,6 +1446,7 @@ const f2 = (v, d = 2) => (v == null || !isFinite(v) ? '–' : v.toFixed(d));
   P.check(s, 'Set apex: the arc peaks where you put it', { get: () => !!S.ball.apexOn, set: (v) => { S.ball.apexOn = !!v; } });
   P.num(s, 'Hold speed', { get: () => S.ball.hold ?? 1, set: (v) => (S.ball.hold = Math.max(0.2, v)), unit: '×', min: 0.2, max: 4, step: 0.1 });
   P.num(s, 'Bounce keeps', { get: () => S.ball.keep ?? 0.65, set: (v) => (S.ball.keep = Math.min(1.2, Math.max(0, v))), unit: '× speed', min: 0, max: 1.2, step: 0.05 });
+  P.num(s, 'After-bounce drag', { get: () => S.ball.brake ?? 1, set: (v) => (S.ball.brake = Math.max(0, v)), unit: '× drag', min: 0, max: 30, step: 0.5 });
   P.num(s, 'Apex past net', { get: () => S.ball.apexAt, set: (v) => (S.ball.apexAt = v), unit: 'm', step: 0.1 });
   P.note(s, 'Strength is solved from the three marks; editing it moves the net crossing. With Set apex on, the apex and net crossing draw the arc, Strength paces it, Drag sets how much speed is left at the bounce, Hold speed when it goes (1 = like real drag, lower = it rips off the racket and settles, higher = it holds and goes late).');
   P.readout(s, 'Launch angle', () => (sol.ok ? f2(sol.angle, 1) + '°' : '–'));
