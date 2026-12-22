@@ -426,7 +426,7 @@ const postMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.3 
 function strip(x0, x1, yLo, yHi, n, uvScale) { // a sheet that hangs from the sagging top
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) {
-    const x = x0 + (x1 - x0) * i / n, top = netHeightAt(x), a = yLo(x, top), b = yHi(x, top);
+    const x = x0 + (x1 - x0) * i / n, top = netTop(x), a = yLo(x, top), b = yHi(x, top);
     pos.push(x, a, 0, x, b, 0);
     uv.push(uvScale ? (x - x0) / uvScale : i / n, uvScale ? a / uvScale : 0, uvScale ? (x - x0) / uvScale : i / n, uvScale ? b / uvScale : 1);
     if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
@@ -435,6 +435,9 @@ function strip(x0, x1, yLo, yHi, n, uvScale) { // a sheet that hangs from the sa
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
+// on the singles sticks the net sits at full height: flat from each post to its stick, then the dip to the strap
+// (paint view only: the wireframe tool and the ball keep state.js's net)
+function netTop(x) { const sx = COURT.Ws / 2 + 0.914, u = Math.min(1, Math.abs(x) / sx); return COURT.netCenter + (COURT.netPost - COURT.netCenter) * u * u; }
 function buildNet() {
   if (netMeshMat.userData.strand !== P.net.strand) { netMeshMat.alphaMap?.dispose(); netMeshMat.alphaMap = cellTex(64, P.net.strand); netMeshMat.userData.strand = P.net.strand; netMeshMat.needsUpdate = true; }
   netGroup.clear();
@@ -448,7 +451,7 @@ function buildNet() {
     post.position.set(x + Math.sign(x) * 0.04, (COURT.netPost + 0.04) / 2, 0); post.castShadow = true; netGroup.add(post);
   }
   for (const sd of [-1, 1]) { // the singles sticks: thin square rods under the net, 0.914 m outside the singles lines, up to the top of the tape
-    const x = sd * (COURT.Ws / 2 + 0.914), h = netHeightAt(x) + 0.004, st = new THREE.Mesh(new THREE.BoxGeometry(0.025, h, 0.025), postMat);
+    const x = sd * (COURT.Ws / 2 + 0.914), h = COURT.netPost + 0.004, st = new THREE.Mesh(new THREE.BoxGeometry(0.025, h, 0.025), postMat);
     st.position.set(x, h / 2, 0); st.castShadow = true; netGroup.add(st);
   }
   netMeshMat.color.set(n.mesh); tapeMat.color.set(n.tape); postMat.color.set(n.posts);
