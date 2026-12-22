@@ -38,6 +38,17 @@ function twoBone(upper, lower, end, T, P) {
   aim(lower, C2.clone().sub(B2), A.clone().addScaledVector(u, d).sub(B2));
 }
 
+// drop the triangles whose three corners all pass `under(x, y, z)` (rest pose): cloth or skin always covered by another layer
+function hide(geo, under) {
+  const p = geo.attributes.position, ix = geo.index; if (!ix) return;
+  const keep = [];
+  for (let i = 0; i < ix.count; i += 3) {
+    let all = true;
+    for (let k = 0; k < 3 && all; k++) { const v = ix.getX(i + k); all = under(p.getX(v), p.getY(v), p.getZ(v)); }
+    if (!all) keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
+  }
+  geo.setIndex(keep);
+}
 export class Player {
   constructor(scene) {
     this.root = new THREE.Group(); scene.add(this.root);
@@ -49,7 +60,7 @@ export class Player {
     // a Humanoit character (MetaHuman body, UE5 bone names): clothing comes as one material per panel
     const hum = (g.parser.json.materials || []).some((m) => m.name === 'Character surface');
     if (hum) { this.mats = { shirt: [], shorts: [], shoes: [] }; this.hum = true; }
-    const SHIRT = /^(front|back|sleeves|collar|trim)$/, SHORTS = /^(jersey|waistband|binding|snaps|seams)$/, SHOES = /^(cap|canvas|tongue|bumper)$/;
+    const SHIRT = /^(front|back|sleeves|collar|trim)$/, SHORTS = /^(jersey|waistband|binding|snaps|seams|Human\.mindfront_male_swimming_trunks_01)$/, SHOES = /^(cap|canvas|tongue|bumper)$/;
     g.scene.traverse((o) => {
       if (o.isBone) return;
       if (!o.isMesh) return;
@@ -59,8 +70,9 @@ export class Player {
         m.transparent = false; m.depthWrite = true;
         if (n === 'Fitted cards') { m.alphaTest = 0.24; this.mats.hair = m; }
         else if (n === 'Eyebrows' || n === 'Lashes') m.alphaTest = 0.47;
-        else if (n === 'Character surface') this.mats.skin = m;
-        else if (SHIRT.test(n)) { if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); } // the tee's band print goes: a plain tee
+        else if (n === 'Character surface') { this.mats.skin = m; hide(o.geometry, (x, y) => y > 0.71 && y < 1.0 && Math.abs(x) < 0.215); } // the body under the shorts: never seen, so it can't show through
+        else if (/swimming_trunks/.test(n)) { hide(o.geometry, (x, y) => y > 1.08); this.mats.shorts.push(m); } // our shorts: the top of the waistband, deep under the tee, goes
+        else if (SHIRT.test(n)) { if (n !== 'collar' && n !== 'trim') m.map = null; this.mats.shirt.push(m); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.012;'); }; } // the tee's band print goes: a plain tee, pushed out 1.2 cm so the waistband stays under its hem
         else if (SHORTS.test(n)) this.mats.shorts.push(m);
         else if (SHOES.test(n)) this.mats.shoes.push(m);
         m.needsUpdate = true; return;
