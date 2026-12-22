@@ -80,7 +80,7 @@ function showWatch() { for (const [v, b] of watchBtns) b.classList.toggle('on', 
 showWatch();
 const homeBtn = el('button', 'pact', off, 'Home'); homeBtn.title = 'The loop lands on the bird’s-eye and the home happens there';
 homeBtn.addEventListener('click', () => { P.home.on = !P.home.on; homeBtn.classList.toggle('on', P.home.on); save(); if (P.home.on) replayHome(); if (UI.sel === 'home') showGroup(); });
-const refreshBtn = el('button', 'prefresh', off, 'Refresh'); refreshBtn.title = 'The glass falls and the words are cut again';
+const refreshBtn = el('button', 'prefresh', HOMEONLY ? bar : off, 'Refresh'); refreshBtn.title = 'The glass falls and the words are cut again'; // ?paint&home: the one control, in the bar
 const back = el('a', 'plink', off, 'Wireframe'); back.href = './';
 const stat = el('span', 'pstat', off);
 function status(t, warn) { stat.textContent = t; stat.classList.toggle('warn', !!warn); }

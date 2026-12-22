@@ -351,9 +351,13 @@ export class Home {
     b.type = CANNON.Body.DYNAMIC; b.mass = sl.kg * H.weight; b.updateMassProperties(); b.wakeUp();
     const mx = Math.min(sl.hx, sl.hz) * 0.6, n = sl.sec.slabs.length, wd = (F.x1 - F.x0) / n, X0 = F.x0 + sl.order * wd; // two screens: each starts over its own half, so they don't land on each other
     b.position.set(rnd(X0 + mx, X0 + wd - mx), H.dropH + rnd(0, 0.6) + sl.order * 0.5, rnd(F.z0 + mx, F.z1 - mx));
-    const tb = THREE.MathUtils.degToRad(H.tumble), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-1, 1) * tb, rnd(-0.5, 0.5), rnd(-1, 1) * tb));
+    const tb = THREE.MathUtils.degToRad(H.tumble), coin = sl.kind === 'disc';
+    const q = coin ? new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-Math.PI, Math.PI), rnd(-Math.PI, Math.PI), rnd(-Math.PI, Math.PI))) // the photo coin: any way up, flipping
+      : new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-1, 1) * tb, rnd(-0.5, 0.5), rnd(-1, 1) * tb));
     b.quaternion.set(q.x, q.y, q.z, q.w);
-    b.velocity.set(rnd(-0.5, 0.5), rnd(-1, 0), rnd(-0.5, 0.5)); b.angularVelocity.set(rnd(-0.8, 0.8), rnd(-1.2, 1.2), rnd(-0.8, 0.8)); // never enough to land face down
+    b.velocity.set(rnd(-0.5, 0.5), rnd(-1, 0), rnd(-0.5, 0.5));
+    if (coin) b.angularVelocity.set(rnd(-6, 6), rnd(-3, 3), rnd(-6, 6)); // fully random: it may land face down
+    else b.angularVelocity.set(rnd(-0.8, 0.8), rnd(-1.2, 1.2), rnd(-0.8, 0.8)); // the screens: never enough to land face down
     sl.dropped = true; sl.release = -1;
   }
 
@@ -404,9 +408,9 @@ export class Home {
           b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), rnd(-1.2, 1.2), rnd(-0.6, 0.6)), b.angularVelocity);
           b.velocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), 0, rnd(-0.6, 0.6)), b.velocity); }
       }
-      // glass lands face up: if it is going over (knocked by the other slab), it is turned back before it can land face down
+      // the screens land face up: if one is going over (knocked by the other), it is turned back before it can land face down (the coin is left to fall as it falls)
       const up = b.quaternion.vmult(new CANNON.Vec3(0, 1, 0));
-      if (up.y < 0.3 && b.position.y < 1.5) { const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4, ax = up.cross(new CANNON.Vec3(0, 1, 0)); b.wakeUp();
+      if (sl.kind !== 'disc' && up.y < 0.3 && b.position.y < 1.5) { const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4, ax = up.cross(new CANNON.Vec3(0, 1, 0)); b.wakeUp();
         b.applyTorque(ax.scale(60 * I * (0.3 - up.y)).vsub(b.angularVelocity.scale(4 * I))); }
       // the fence: a corner over the section's lines is pushed back in, and slowed, so nothing slides or bounces out
       const F = sl.sec.fence;
@@ -434,6 +438,7 @@ export class Home {
     // hits: dust and grains, and a jolt for the name's letters
     while (this.active && this.ev < this.events.length && this.events[this.ev].t <= this.T) this.hit(this.events[this.ev++]);
     this.stepDust(dt); this.stepGrains(dt);
+    this.dmgT = (this.dmgT || 0) + dt; if (this.dmgT > 1 / 20) { for (const sl of this.slabs) if (sl.cracks && (sl.blots?.length || sl.cols?.length)) this.paintDmg(sl, this.dmgT); this.dmgT = 0; } // the dead display spreads, the stuck columns flicker
     this.shakeV *= Math.exp(-dt * 14);
     if (!this.slabs.some((sl) => sl.dropped)) return;
     this.world.step(1 / 240, Math.min(dt, 1 / 15), 16);
@@ -467,22 +472,64 @@ export class Home {
       const l = rnd(0.82, 1.0); this.gC[j * 3] = l * 0.93; this.gC[j * 3 + 1] = l * 0.97; this.gC[j * 3 + 2] = l;
       this.gS[j] = rnd(0.004, 0.014); this.gA[j] = 1; this.gM[j] = 1; }
   }
-  crack(sl, px, py, v) { // a crack across the screen from (px, py), design px: rays running out, branching, with a crushed spot where it hit
-    const cv = sl.tex.image, g = cv.getContext('2d'), k = cv.width / sl.w; if (!sl.base) { sl.base = document.createElement('canvas'); sl.base.width = cv.width; sl.base.height = cv.height; sl.base.getContext('2d').drawImage(cv, 0, 0); }
+  // a cracked screen, as a phone's: the glass breaks in a web from where it was hit (rays, rings between them, a crushed
+  // centre whose shards catch the light), and behind it the display goes: an ink blot of dead pixels spreads from the
+  // hit with a coloured fringe, columns of stuck colour run down from it, rows smear. The coin cracks; it has no display.
+  dmgLayers(sl) {
+    if (sl.base) return; const cv = sl.tex.image, mk = () => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; return c; };
+    sl.base = mk(); sl.base.getContext('2d').drawImage(cv, 0, 0); sl.web = mk(); sl.blots = []; sl.cols = []; sl.smears = [];
+  }
+  crack(sl, px, py, v) {
+    this.dmgLayers(sl);
+    const k = sl.tex.image.width / sl.w, g = sl.web.getContext('2d'), sev = Math.min(1, v / 10);
     px = Math.min(sl.w - 4, Math.max(4, px)); py = Math.min(sl.h - 4, Math.max(4, py));
     g.save(); g.scale(k, k); g.lineCap = 'round'; g.lineJoin = 'round';
-    const L = Math.min(sl.w, sl.h) * (0.35 + 0.5 * Math.min(1, v / 10)), rays = 5 + Math.floor(Math.random() * 5);
-    const line = (pts, w) => { for (const [col, lw, o] of [['rgba(0,0,0,0.28)', w + 0.6, 0.6], ['rgba(255,255,255,0.85)', w, 0]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + o, y + o) : g.moveTo(x + o, y + o))); g.stroke(); } };
-    const ray = (x, y, a, len, w, depth) => { const pts = [[x, y]]; let l = 0;
-      while (l < len) { const st = rnd(6, 18); a += rnd(-0.35, 0.35); x += Math.cos(a) * st; y += Math.sin(a) * st; l += st; pts.push([x, y]);
-        if (depth < 2 && Math.random() < 0.08) ray(x, y, a + rnd(-1.1, 1.1) , (len - l) * rnd(0.3, 0.7), w * 0.7, depth + 1); }
-      line(pts, w); };
-    for (let i = 0; i < rays; i++) ray(px, py, i / rays * Math.PI * 2 + rnd(-0.3, 0.3), L * rnd(0.4, 1), rnd(0.9, 1.6), 0);
-    for (let ring = 0; ring < 2; ring++) { const rr = rnd(6, 16) * (ring + 1); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 0.8; g.beginPath(); g.arc(px, py, rr, rnd(0, 6.3), rnd(0, 6.3) + rnd(1.5, 4)); g.stroke(); }
-    g.fillStyle = 'rgba(255,255,255,0.55)'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(px + rnd(-5, 5), py + rnd(-5, 5), rnd(0.5, 1.8), 0, 7); g.fill(); }
-    g.restore(); sl.tex.needsUpdate = true; sl.cracks++;
+    const L = Math.min(sl.w, sl.h) * (0.45 + 0.6 * sev), n = 7 + Math.floor(Math.random() * 7), rays = [];
+    const stroke = (pts, w, a = 0.9) => { for (const [col, lw, o] of [[`rgba(0,0,0,${0.35 * a})`, w + 0.7, 0.5], [`rgba(255,255,255,${a})`, w, 0]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + o, y + o) : g.moveTo(x + o, y + o))); g.stroke(); } };
+    // rays, kinked, some branching
+    const ray = (x, y, a, len, w, depth, keep) => { const pts = [[x, y]]; let l = 0;
+      while (l < len) { const st = rnd(5, 16); a += rnd(-0.28, 0.28); x += Math.cos(a) * st; y += Math.sin(a) * st; l += st; pts.push([x, y]);
+        if (depth < 2 && Math.random() < 0.07) ray(x, y, a + rnd(-1, 1), (len - l) * rnd(0.3, 0.7), w * 0.7, depth + 1, false); }
+      stroke(pts, w); if (keep) rays.push(pts); };
+    for (let i = 0; i < n; i++) ray(px, py, i / n * Math.PI * 2 + rnd(-0.25, 0.25), L * rnd(0.45, 1), rnd(0.8, 1.5), 0, true);
+    // rings: short cracks joining neighbouring rays, closer together near the hit (the web)
+    const at = (pts, r) => { let acc = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + d >= r) { const t = (r - acc) / d; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } acc += d; } return null; };
+    for (let ring = 1; ring <= 4; ring++) { const r = L * 0.09 * ring ** 1.5;
+      for (let i = 0; i < rays.length; i++) { if (Math.random() < 0.3) continue; const a = at(rays[i], r * rnd(0.85, 1.15)), b = at(rays[(i + 1) % rays.length], r * rnd(0.85, 1.15)); if (!a || !b) continue;
+        const mx = (a[0] + b[0]) / 2 + rnd(-3, 3), my = (a[1] + b[1]) / 2 + rnd(-3, 3); stroke([a, [mx, my], b], rnd(0.5, 1), 0.75); } }
+    // the crushed centre: small shards, some catching the light, some dark
+    for (let i = 0; i < 26; i++) { const a = rnd(0, 6.283), r = rnd(0, 16) * (0.6 + sev), x = px + Math.cos(a) * r, y = py + Math.sin(a) * r, sz = rnd(1.5, 5);
+      g.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${rnd(0.15, 0.5)})` : `rgba(0,0,0,${rnd(0.1, 0.35)})`;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-sz, sz), y + rnd(-sz, sz)); g.lineTo(x + rnd(-sz, sz), y + rnd(-sz, sz)); g.closePath(); g.fill(); }
+    g.restore(); sl.cracks++;
+    if (sl.kind === 'rect') { // the display behind it
+      const fr = ['#7a2cff', '#18ff9a', '#ff2bd6', '#2be6ff', '#ffe14a'], pick = () => fr[Math.floor(Math.random() * fr.length)];
+      const blot = (x, y, rmax, delay) => sl.blots.push({ x, y, r: 0, rmax, t: -delay, fringe: pick(), h: Array.from({ length: 5 }, (_, i) => [rnd(0, 0.35) / (i + 1), rnd(0, 6.283)]) });
+      blot(px, py, rnd(25, 70) * (0.5 + sev), 0);
+      for (let i = 0; i < Math.floor(rnd(0, 3.5)); i++) { const a = rnd(0, 6.283), d = rnd(20, 70); blot(px + Math.cos(a) * d, py + Math.sin(a) * d, rnd(10, 35) * (0.5 + sev), rnd(0.4, 2.5)); }
+      if (Math.random() < 0.75) { const nb = 1 + Math.floor(rnd(0, 4)), x0 = px + rnd(-30, 30); // columns of stuck colour, from the hit down (some the whole height)
+        for (let i = 0; i < nb; i++) sl.cols.push({ x: x0 + i * rnd(1.5, 4), w: rnd(0.8, 2.6), col: Math.random() < 0.25 ? '#ffffff' : pick(), y0: Math.random() < 0.4 ? 0 : py, flick: rnd(0, 1) }); }
+      if (Math.random() < 0.5) sl.smears.push({ y: py + rnd(-20, 20), h: rnd(6, 30), dir: Math.random() < 0.5 ? 1 : -1 }); // a row smeared sideways
+    }
+    this.paintDmg(sl, 0);
   }
-  mend(sl) { const cv = sl.tex.image; cv.getContext('2d').drawImage(sl.base, 0, 0); sl.tex.needsUpdate = true; sl.cracks = 0; } // a new load: new glass
+  paintDmg(sl, dt) { // the screen: base, the dead display growing, then the glass web over it
+    const cv = sl.tex.image, g = cv.getContext('2d'), k = cv.width / sl.w;
+    for (const b of sl.blots) { b.t += dt; if (b.t > 0) b.r += (b.rmax - b.r) * Math.min(1, dt * 0.45); }
+    g.drawImage(sl.base, 0, 0);
+    g.save(); g.scale(k, k);
+    for (const s2 of sl.smears) { const y = Math.max(0, Math.min(sl.h - 1, s2.y)); g.drawImage(sl.base, 0, y * k, cv.width, 1.5 * k, 0, y + (s2.dir > 0 ? 0 : -s2.h), sl.w, s2.h); }
+    for (const c of sl.cols) { g.globalAlpha = 0.75 + 0.25 * Math.sin(performance.now() / 90 + c.flick * 9); g.fillStyle = c.col; g.fillRect(c.x, c.y0, c.w, sl.h - c.y0); }
+    g.globalAlpha = 1;
+    for (const b of sl.blots) { if (b.r < 0.5) continue;
+      const shape = (sc) => { g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; let r = b.r * sc; for (let j = 0; j < b.h.length; j++) r *= 1 + b.h[j][0] * Math.sin((j + 2) * a + b.h[j][1]); const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); };
+      g.shadowColor = b.fringe; g.shadowBlur = Math.max(2, b.r * 0.35) * k; g.fillStyle = b.fringe; shape(1.06); g.fill(); // the coloured fringe
+      g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 3 * k; g.fillStyle = '#020203'; shape(1); g.fill(); // the dead core
+      g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,0.06)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(b.x + rnd(-b.r, b.r) * 0.6, b.y + rnd(-b.r, b.r) * 0.6, rnd(0.4, 1.2), 0, 7); g.fill(); } }
+    g.restore(); g.shadowBlur = 0;
+    g.drawImage(sl.web, 0, 0); sl.tex.needsUpdate = true;
+  }
+  mend(sl) { if (!sl.base) return; const g = sl.tex.image.getContext('2d'); g.drawImage(sl.base, 0, 0); sl.tex.needsUpdate = true; sl.cracks = 0; sl.web.getContext('2d').clearRect(0, 0, sl.web.width, sl.web.height); sl.blots = []; sl.cols = []; sl.smears = []; } // a new load: new glass
 
   get shake() { return this.shakeV * this.P.home.shake; } // the jolt to add to the camera, radians
   get stats() { return this.slabs.map((sl) => ({ section: sl.sec.id, w: +sl.W2.toFixed(3), h: +sl.H2.toFixed(3), th: +sl.th.toFixed(4), kg: +sl.kg.toFixed(1) })); }
