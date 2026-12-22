@@ -398,7 +398,7 @@ export class Home {
     for (const sl of sec.slabs) { if (!sl.dropped) continue; const b = sl.body; b.wakeUp(); b.collisionResponse = true;
       const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
       const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
-      for (const q of pts) q.from = sl.kind === 'disc' ? 0 : H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later (the photo lets go all round at once: it drops straight down, at its tilt)
+      for (const q of pts) q.from = H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later
       sl.hold = pts; sl.release = 0;
     }
   }
@@ -413,8 +413,7 @@ export class Home {
         // its place: on the camera's line through where it is framed on the court, as high as it takes to look that size
         // (seen from the camera a slab at height y looks cy / (cy - y) times bigger: at its shrink, it fills its frame)
         const c = this.cam.position, y = c.y * (1 - H.shrink) + (sl.slot.up ? H.sep : 0) + 0.02 * Math.sin(performance.now() / 600 + sl.order), fr = y / c.y;
-        const w = H.snap, K = w * w, Cd = 2 * H.hold * w, tgt = sl.kind === 'disc' ? new CANNON.Vec3(sl.slot.x, y, sl.slot.z) // the photo: straight up over its place, so it drops straight back onto it
-          : new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
+        const w = H.snap, K = w * w, Cd = 2 * H.hold * w, tgt = new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
         const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
         const qc = b.quaternion; let qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
         if (sl.kind === 'disc') { const tq = this.photoLean(sl); qe = new CANNON.Quaternion(tq.x, tq.y, tq.z, tq.w).mult(qe); } // the photo leans toward you
@@ -428,7 +427,7 @@ export class Home {
         for (const q of sl.hold) { const k = Math.min(1, Math.max(0, (sl.release - q.from) / Math.max(0.01, H.sag))), hold = 1 - k * k * (3 - 2 * k); if (hold <= 0) continue; left++;
           const wp = b.quaternion.vmult(q.lp), vp = b.velocity.vadd(b.angularVelocity.cross(wp));
           b.applyForce(new CANNON.Vec3(-vp.x * 2 * m / N * hold, (G - vp.y * 2) * m / N * hold, -vp.z * 2 * m / N * hold), wp); } // a thin drag: it lets go and speeds up
-        if (!left && sl.kind === 'disc') sl.release = -1;
+        if (!left && sl.kind === 'disc') { sl.release = -1; b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.8, 0.8), rnd(-1.2, 1.2), rnd(-0.8, 0.8)), b.angularVelocity); } // the photo: a random turn as it goes, but straight down (no drift)
         else if (!left) { sl.release = -1; // the field is gone: a last twist and drift as it drops, so it lands somewhere else every time
           b.angularVelocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), rnd(-1.2, 1.2), rnd(-0.6, 0.6)), b.angularVelocity);
           b.velocity.vadd(new CANNON.Vec3(rnd(-0.6, 0.6), 0, rnd(-0.6, 0.6)), b.velocity); }
