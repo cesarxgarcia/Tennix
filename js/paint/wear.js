@@ -143,9 +143,26 @@ function wobbly(g, n, cx, cy, rx, ry, amt, seed) {
 export function publicSurface(g, M, C, o) {
 }
 
-// after the lines. o: { fade, scuffs, inside: '#hex' }
+// after the lines. o: { fade, scuffs, dirt, inside: '#hex' }
 export function publicMarks(g, M, C, o) {
   const r = rng(777), n = vnoise(57), { X, Z, sx } = M, L = C.half;
+  // 0. grime like an old vignette: dust, moss and grit gather in the corners and along the edges, unevenly;
+  // inside the lines, where shoes keep rubbing it away, the coat stays cleaner (cleanest where players run)
+  if ((o.dirt ?? 1) > 0) {
+    const cw = 192, ch = 384, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    const cg = cv.getContext('2d'), img = cg.createImageData(cw, ch), W = C.W / 2;
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const x = (i + 0.5) / cw * 2 * M.RW - M.RW, z = (j + 0.5) / ch * 2 * M.RL - M.RL;
+      const ex = M.RW - Math.abs(x), ez = M.RL - Math.abs(z);
+      let d = 0.55 * Math.exp(-Math.min(ex, ez) / 2.4) + 0.6 * Math.exp(-ex / 3.5) * Math.exp(-ez / 3.5);
+      const inside = Math.abs(x) < W && Math.abs(z) < L;
+      const busy = Math.exp(-((x / 2.8) ** 2) - (((Math.abs(z) - L) / 2.2) ** 2)) + Math.exp(-((x / 2.2) ** 2) - (((Math.abs(z) - C.svc) / 1.8) ** 2));
+      if (inside) d *= 0.4; d *= Math.max(0.1, 1 - 0.8 * busy);
+      d *= 0.35 + 1.3 * fbm(n, x * 0.35, z * 0.35, 4);
+      const q = (j * cw + i) * 4; img.data[q] = 74; img.data[q + 1] = 66; img.data[q + 2] = 48; img.data[q + 3] = Math.min(255, d * 0.45 * o.dirt * 255);
+    }
+    cg.putImageData(img, 0, 0); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, M.Wpx, M.Hpx); g.restore();
+  }
   // 1. line paint worn thin where players stand and slide: the coat shows through in uneven patches
   if (o.fade > 0) {
     const [cr, cg, cb] = rgbOf(o.inside);
