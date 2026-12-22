@@ -11,6 +11,7 @@ import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
+import { Player } from './player.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -22,6 +23,7 @@ const DEFAULTS = {
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
+  player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, crouch: 0.15, hips: 0, shoulders: -10, follow: 0.5, side: 15, lean: 15, stance: 0.75, leadFoot: 0.35, backFoot: 0.15, toeOut: 20, gripUp: 0.07, gripDepth: 0.55, gripAngle: 25, fingers: 1 }, // near-side player at contact
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
@@ -234,7 +236,7 @@ const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
 court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
 
 const club = new Club(scene, ground);
-window.__paint = { scene, cam, renderer, sun, courtCv, get racket() { return racketGroup; }, get P() { return P; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, get player() { return player; }, get racket() { return racketGroup; }, get P() { return P; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -290,11 +292,15 @@ function buildRacket(L) {
   racketL = L; racketGroup.clear();
   racketGroup.add(buildRacketModel(L, RM));
 }
+// ---------- the near-side player ----------
+const player = new Player(scene);
+player.load('assets/player/player.glb').then(() => { player.colours(P.player); status('player loaded'); }).catch((e) => status('player: ' + e.message, true));
+
 function tintRacket() { const r = P.racket; RM.frame.color.set(r.frame); RM.frame.clearcoatRoughness = r.gloss; RM.grommet.color.set(r.accent); RM.grip.color.set(r.grip); RM.tape.color.set(r.tape); RM.strings.color.set(r.strings); }
 
 // ---------- panel: pick a thing, tune it ----------
 const tabs = el('div', 'ptabs', side), body = el('div', 'pbody', side);
-const GROUPS = [['court', 'Court'], ['club', 'Club'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['light', 'Light'], ['loop', 'Loop']];
+const GROUPS = [['court', 'Court'], ['club', 'Club'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['player', 'Player'], ['light', 'Light'], ['loop', 'Loop']];
 const tabBtns = GROUPS.map(([k, t]) => { const b = el('button', null, tabs, t); b.addEventListener('click', () => { UI.sel = k; keepUI(); showGroup(); }); return [k, b]; });
 let panel = null;
 function live() { applyAll(); }
@@ -359,6 +365,29 @@ function showGroup() {
     p.note(s, 'Head Speed MP Legend 2025, to spec: 686 mm, 100 in² head, 23 mm beam, 16 x 19.');
     col(r, 'frame', 'Frame paint'); num(r, 'gloss', 'Gloss (lower = glossier)', '', { min: 0, max: 0.6, step: 0.01 });
     col(r, 'accent', 'Grommet strip'); col(r, 'strings', 'Strings'); col(r, 'grip', 'Overgrip'); col(r, 'tape', 'Finishing tape');
+  } else if (UI.sel === 'player') {
+    const o = P.player;
+    p.check(s, 'Show the player', { get: () => o.show, set: (v) => (o.show = v) });
+    p.note(s, 'A generic man from MakeHuman (free, CC0 and CC-BY). He holds the racket\'s grip every frame; the rest of him is set here.');
+    col(o, 'shirt', 'T-shirt'); col(o, 'shorts', 'Shorts'); col(o, 'shoes', 'Shoes');
+    p.note(s, 'He stands with his right shoulder on the racket\'s swing centre; these move him from there.');
+    num(o, 'x', 'Move across', 'm', { min: -1, max: 1, step: 0.01 });
+    num(o, 'z', 'Move back', 'm', { min: -1, max: 1, step: 0.01 });
+    num(o, 'yaw', 'Facing', '°', { min: -90, max: 90, step: 1, digits: 0 });
+    num(o, 'crouch', 'Knees bent (hips down)', 'm', { min: 0, max: 0.4, step: 0.01 });
+    num(o, 'hips', 'Hips turned', '°', { min: -90, max: 90, step: 1, digits: 0 });
+    num(o, 'shoulders', 'Shoulders turned', '°', { min: -90, max: 90, step: 1, digits: 0 });
+    num(o, 'follow', 'Body turns with the swing', '', { min: 0, max: 1, step: 0.05 });
+    num(o, 'side', 'Lean to the ball', '°', { min: -30, max: 40, step: 1, digits: 0 });
+    num(o, 'lean', 'Lean forward', '°', { min: -10, max: 45, step: 1, digits: 0 });
+    num(o, 'stance', 'Feet apart', 'm', { min: 0.3, max: 1.4, step: 0.01 });
+    num(o, 'leadFoot', 'Left foot forward', 'm', { min: -0.5, max: 0.8, step: 0.01 });
+    num(o, 'backFoot', 'Right foot back', 'm', { min: -0.5, max: 0.8, step: 0.01 });
+    num(o, 'toeOut', 'Toes out', '°', { min: 0, max: 50, step: 1, digits: 0 });
+    num(o, 'gripUp', 'Hand up the handle', 'm', { min: 0.03, max: 0.15, step: 0.005, digits: 3 });
+    num(o, 'gripDepth', 'Handle in the hand', '', { min: 0.2, max: 1, step: 0.01 });
+    num(o, 'gripAngle', 'Handle across the palm', '°', { min: -10, max: 60, step: 1, digits: 0 });
+    num(o, 'fingers', 'Fingers closed', '', { min: 0, max: 1.4, step: 0.05 });
   } else if (UI.sel === 'light') {
     const L = P.light;
     p.note(s, 'Noon: the sun high, shadows short and under things.');
@@ -388,6 +417,7 @@ function applyAll() {
   if (k(P.ball) !== lastBall) { lastBall = k(P.ball); paintBall(); }
   if (k(P.club) !== lastClub) { lastClub = k(P.club); club.build(P.club, RW, RL); }
   tintRacket();
+  player.colours(P.player);
 }
 
 // ---------- loop clock ----------
@@ -416,6 +446,7 @@ window.__paintTick = (dt) => {
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
   racketGroup.visible = show;
   if (show) { if (Math.abs(rk.L - racketL) > 1e-4) buildRacket(rk.L); racketGroup.position.copy(rk.group.position); racketGroup.quaternion.copy(rk.group.quaternion); }
+  player.update(P.player, racketGroup, new THREE.Vector3(...T.S.ball.contact), T.ball.position);
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
   renderer.render(scene, cam);
