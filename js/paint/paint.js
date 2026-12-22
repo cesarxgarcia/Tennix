@@ -69,8 +69,9 @@ const off = document.createElement('div'), side = el('aside', 'pside', off);
 const playBtn = el('button', null, bar, 'Pause'), tRead = el('span', 'pt', off), scrub = el('input', 'pscrub', bar);
 scrub.type = 'range'; scrub.min = 0; scrub.max = 1000; scrub.step = 1;
 const loopLab = el('label', 'ploop', bar), loopBox = el('input', null, loopLab); loopBox.type = 'checkbox'; el('span', null, loopLab, 'Loop');
-// Loop on: round and round. Off: it plays once and lands on the bird's-eye, where the home happens
-loopBox.addEventListener('change', () => { P.home.on = !loopBox.checked; homeBtn.classList.toggle('on', P.home.on); save(); if (P.home.on) replayHome(); });
+// Loop on: round and round. Off: it plays once and stops on its last frame (the loop only; the home is its own thing)
+loopBox.checked = UI.loop !== false;
+loopBox.addEventListener('change', () => { UI.loop = loopBox.checked; keepUI(); });
 const surfSeg = el('span', 'seg psurf', off), surfBtns = [['grass', 'Grass'], ['clay', 'Clay'], ['fast', 'Fast'], ['cycle', 'Cycle']].map(([v, l]) => { const b = el('button', null, surfSeg, l); b.addEventListener('click', () => { P.view.surface = v; showSurface(); save(); if (UI.sel === 'court') showGroup(); }); return [v, b]; });
 const actBtn = el('button', 'pact', off, 'Ball & players'); actBtn.addEventListener('click', () => { P.view.actors = !P.view.actors; showSurface(); save(); });
 // watch: the loop's own camera, or one that stays on a player as the loop plays (front three-quarter, his height)
@@ -448,7 +449,7 @@ function clayBounce(t) {
 const club = new Club(scene, ground);
 const home = new Home(renderer, scene, cam, COURT, P, { blowClay }); window.__home = home; // for checks from the console
 if (HOMEONLY) P.home.on = true;
-homeBtn.classList.toggle('on', P.home.on); loopBox.checked = !P.home.on;
+homeBtn.classList.toggle('on', P.home.on);
 let homeLanded = false, homeClock = 0;
 function replayHome() { t = T.range()[0]; holdLeft = 0; homeLanded = false; homeClock = 0; grOff.fill(0); grVel.fill(0); home.reset(); setPlaying(true); } // from the top of the loop
 refreshBtn.addEventListener('click', () => dropAgain());
@@ -920,7 +921,7 @@ window.__paintTick = (dt) => {
   if (HOMEONLY) t = b; // the still bird's-eye: the loop never plays
   else if (UI.playing) {
     if (holdLeft > 0) { holdLeft -= dt; if (holdLeft <= 0) t = a; } // held on the last frame, then round again
-    else { t += dt * P.loopRate * slowAt(t).f; if (t >= b) { if (P.home.on) t = b; else if (P.endHold > 0) { t = b; holdLeft = Math.max(0, (fastDone() - b) / P.loopRate) + P.endHold; holdLen = holdLeft; } else t = a + (t - b); } }
+    else { t += dt * P.loopRate * slowAt(t).f; if (t >= b) { if (P.home.on || UI.loop === false) t = b; else if (P.endHold > 0) { t = b; holdLeft = Math.max(0, (fastDone() - b) / P.loopRate) + P.endHold; holdLen = holdLeft; } else t = a + (t - b); } }
   }
   if (P.home.on) { // the home: the loop lands on the bird's-eye and stays; boom, everything happens there
     if (t >= b && !homeLanded) { homeLanded = true; homeClock = 0; home.land(); }
@@ -942,7 +943,7 @@ window.__paintTick = (dt) => {
   const tx = homeLanded ? b + homeClock * P.loopRate : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   stepClay(dt); placeSurface(tx); clayBounce(tx);
   { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
-  const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && P.home.on && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
+  const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
