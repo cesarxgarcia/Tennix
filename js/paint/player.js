@@ -1,9 +1,9 @@
 // The near-side player: a MakeHuman man (MPFB in Blender, CC0 and CC-BY assets, see
-// assets/player/CREDITS.md) in a t-shirt and shorts. Every frame he is posed from rest, the
-// same way: feet planted, knees bent to the ball's height, hips and shoulders turning with the
-// swing, the right hand holding the racket's grip (a two-bone arm solve to the wrist, the hand
-// turned to the racket's own frame, fingers closed round the handle), the left arm folding in,
-// eyes on the ball.
+// assets/player/CREDITS.md) in a t-shirt and shorts, playing a real forehand: a professional's
+// motion capture (3DTennisDS, mirrored from a left-hander) drives him every frame. Pelvis, chest
+// and head turn as the player's did; legs and arms reach the captured ankles, wrists and elbows;
+// the racket moves as the captured racket did, in his right hand. The whole capture is turned,
+// scaled and placed once so that at contact the racket's head sits on the loop's contact point.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -83,98 +83,106 @@ export class Player {
     this.shoulder = wp(B.upperarm_r);
     this.reach = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r)); // shoulder to wrist, arm straight // his right shoulder at rest, model space: he stands so it sits on the racket's swing centre
     this.footH = wp(B.foot_l).y; // ankle height above the soles
+    this.hipC = wp(B.thigh_l).add(wp(B.thigh_r)).multiplyScalar(0.5);
+    this.pelRest = wp(B.pelvis);
+    this.calfLen = wp(B.calf_r).distanceTo(wp(B.foot_r));
+    this.armLen = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r));
+    this.restQ = {}; for (const [n, b] of Object.entries(B)) this.restQ[n] = wq(b);
+    this.mo = await (await fetch(url.replace(/player\.glb$/, 'forehand.json'))).json();
+    this.prepMo();
     this.ready = true;
+  }
+  prepMo() { // the capture as vectors, and its sizes
+    const M = this.mo, n = M.n; this.fr = [];
+    for (let f = 0; f < n; f++) {
+      const o = {};
+      for (const [k, arrs] of Object.entries(M)) if (Array.isArray(arrs)) o[k.toLowerCase()] = arrs.map((a) => new V(a[f * 3], a[f * 3 + 1], a[f * 3 + 2]));
+      this.fr.push(o);
+    }
+    const avg = (fn) => this.fr.reduce((a, o) => a + fn(o), 0) / n;
+    this.moShank = avg((o) => o.kne_r[0].distanceTo(o.ank_r[0]));
+    this.moArm = avg((o) => o.sho_r[0].distanceTo(o.elb_r[0]) + o.elb_r[0].distanceTo(o.wri_r[0]));
+    this.moAnkMin = Math.min(...this.fr.map((o) => Math.min(o.ank_l[0].y, o.ank_r[0].y)));
+  }
+  at(tau) { // the capture at a time (s from contact), blended between frames
+    const M = this.mo, x = Math.min(M.n - 1, Math.max(0, M.contact + tau * M.rate)), i = Math.min(M.n - 2, Math.floor(x)), u = x - i;
+    const a = this.fr[i], b = this.fr[i + 1], o = {};
+    for (const k in a) o[k] = a[k].map((v, j) => v.clone().lerp(b[k][j], u));
+    return o;
   }
   colours(o) { if (!this.ready) return; this.mats.shirt.color.set(o.shirt); this.mats.shorts.color.set(o.shorts); this.mats.shoes.color.set(o.shoes); }
 
-  // o: settings; racket: the paint racket group (its model's userData.butt = handle end, local x)
-  // contact: world contact point; ball: world ball position
-  update(o, racket, contact, ball) {
+  // o: settings; racket: the paint racket group (its model's userData.butt = handle end, local x,
+  // the head's centre at local x = L); contact: world contact point; n0: the face's normal at
+  // contact in the loop; t: loop time, contact at 0
+  update(o, racket, contact, n0, t) {
     if (!this.ready) return;
     this.root.visible = o.show; if (!o.show) return;
-    const B = this.B;
+    const key = JSON.stringify([o, contact.toArray(), n0.toArray(), racket.children[0] && racket.children[0].userData.butt]);
+    if (key !== this.calKey) { // place the capture once: turned so its face at contact looks where the loop's does, scaled to him, moved so its racket head lands on the contact point
+      this.calKey = key;
+      const c = this.at(0), nm = c.rk[2];
+      this.th = Math.atan2(n0.x, n0.z) - Math.atan2(nm.x, nm.z) + rad(o.yaw);
+      this.sc = this.calfLen / this.moShank;
+      this.off = new V(); this.pose(o, racket, 0);
+      const miss = contact.clone().sub(this.headNow);
+      this.off.set(miss.x + o.x, miss.y, miss.z + o.z);
+    }
+    this.pose(o, racket, t * o.speed + o.shift);
+  }
+  map(p) { return p.clone().multiplyScalar(this.sc).applyAxisAngle(UP, this.th).add(this.off); } // capture to court
+  dir(v) { return v.clone().applyAxisAngle(UP, this.th); }
+  frameQ(a, up) { // a rotation whose forward is a and up is up (squared to a)
+    const z = a.clone().normalize(), y = up.clone().addScaledVector(z, -up.dot(z)).normalize(), x = new V().crossVectors(y, z);
+    return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  }
+  pose(o, racket, tau) {
+    const B = this.B, m = this.at(tau);
     for (const [b, [p, q]] of this.rest) { b.position.copy(p); b.quaternion.copy(q); }
-    // stand him where the shot is played: facing the far court, turned by `yaw`, the contact out to his right
-    const yaw = Math.PI + rad(o.yaw);
-    this.root.quaternion.setFromAxisAngle(UP, yaw);
-    const sh = this.shoulder.clone().applyQuaternion(this.root.quaternion);
-    this.root.position.set(racket.position.x - sh.x + o.x, 0, racket.position.z - sh.z + o.z);
-    // his shoulder stands higher than the swing centre, so at contact the grip can be out of reach:
-    // step him toward it until the wrist reaches with the arm 92% straight
-    const m0 = racket.children[0];
-    if (m0) {
-      const Pv = racket.position, Xc = contact.clone().sub(Pv).normalize();
-      const gc = Pv.clone().addScaledVector(Xc, m0.userData.butt + o.gripUp);
-      const S = this.root.position.clone().add(sh).setY(this.shoulder.y - o.crouch);
-      const need = this.reach * 0.92 + this.hand.len * o.gripDepth, dy = S.y - gc.y;
-      const flat = new V(gc.x - S.x, 0, gc.z - S.z), dh = flat.length(), want = Math.sqrt(Math.max(0, need * need - dy * dy));
-      if (dh > want) this.root.position.addScaledVector(flat.normalize(), dh - want);
+    this.root.position.set(0, 0, 0); this.root.quaternion.identity(); this.root.updateMatrixWorld(true);
+    const set = (n, q) => setWorldQ(B[n], q.clone().multiply(this.restQ[n]));
+    // trunk: pelvis, chest and head as captured
+    const qp = this.frameQ(this.dir(m.pel[1]), this.dir(m.pel[2])), qt = this.frameQ(this.dir(m.trx[1]), this.dir(m.trx[2])), qh = this.frameQ(this.dir(m.hed[1]), this.dir(m.hed[2]));
+    const hip = this.map(m.pel[0]).add(new V(0, -this.moAnkMin * this.sc + this.footH, 0)); // the capture's hips, the shoes on the court
+    B.pelvis.position.copy(B.pelvis.parent.worldToLocal(hip.clone().add(this.pelRest.clone().sub(this.hipC).applyQuaternion(qp))));
+    B.pelvis.updateMatrixWorld(true);
+    set('pelvis', qp);
+    set('spine_01', qp.clone().slerp(qt, 0.34)); set('spine_02', qp.clone().slerp(qt, 0.67)); set('spine_03', qt);
+    set('neck_01', qt.clone().slerp(qh, 0.5)); set('head', qh);
+    const gy = -this.moAnkMin * this.sc + this.footH, onCourt = (v) => this.map(v).add(new V(0, gy, 0));
+    // legs: ankles where the player's were, knees toward his knees; the floor stays the floor
+    const drop = this.off.y; // the whole body was lowered (or raised) to meet the ball: the feet stay down
+    for (const s of ['l', 'r']) {
+      const A = onCourt(m['ank_' + s][0]); A.y -= drop; A.y = Math.max(this.footH, A.y);
+      const K = onCourt(m['kne_' + s][0]); K.y -= drop * 0.5;
+      twoBone(B['thigh_' + s], B['calf_' + s], B['foot_' + s], A, K.clone().add(this.dir(m.pel[1]).multiplyScalar(0.3)));
+      const toe = this.dir(m['toe_' + s][0].clone().sub(m['hee_' + s][0]));
+      set('foot_' + s, this.frameQ(new V(toe.x, Math.min(0, toe.y * 0.3), toe.z), UP));
     }
-    this.root.updateMatrixWorld(true);
-    const F = new V(0, 0, 1).applyAxisAngle(UP, yaw), R = new V(-1, 0, 0).applyAxisAngle(UP, yaw); // his forward and his right
-    const rootQ = this.root.quaternion.clone();
-
-    // the racket's frame this instant, and the grip the hand closes round
-    const model = racket.children[0];
-    if (!model) return;
-    racket.updateMatrixWorld(true);
-    const rq = racket.getWorldQuaternion(new Q());
-    const X = new V(1, 0, 0).applyQuaternion(rq), N = new V(0, 0, 1).applyQuaternion(rq); // handle toward the head; face normal
-    const grip = new V(model.userData.butt + o.gripUp, 0, 0).applyMatrix4(racket.matrixWorld);
-
-    // how far the swing has carried the body round: the head's bearing about him, against contact
-    const head = new V(model.userData.tipX - 0.17, 0, 0).applyMatrix4(racket.matrixWorld);
-    const ctr = this.root.position, bear = (p) => Math.atan2(p.x - ctr.x, p.z - ctr.z);
-    let sw = bear(head) - bear(contact); while (sw > Math.PI) sw -= 2 * Math.PI; while (sw < -Math.PI) sw += 2 * Math.PI;
-    const turn = THREE.MathUtils.clamp(sw * o.follow, -rad(80), rad(80));
-
-    // 1. hips down, turned, leaning in
-    const pel = B.pelvis, pw = wp(pel), drop = new V(0, -o.crouch, 0);
-    pel.position.copy(pel.parent.worldToLocal(pw.clone().add(drop)));
-    pel.updateMatrixWorld(true);
-    turnWorld(pel, UP, rad(o.hips) + turn * 0.55);
-    // 2. spine: the rest of the turn, a lean toward the ball and forward over the knees
-    const Fs = F.clone().applyAxisAngle(UP, rad(o.hips) + turn * 0.55);
-    for (const n of ['spine_01', 'spine_02', 'spine_03']) {
-      turnWorld(B[n], UP, (rad(o.shoulders) + turn * 0.45) / 3);
-      turnWorld(B[n], Fs, -rad(o.side) / 3); // side bend toward the hitting side
-      turnWorld(B[n], new V().crossVectors(UP, Fs).normalize(), rad(o.lean) / 3);
-    }
-    // 3. legs: feet planted on the court, knees forward and a little out
-    const footAt = (side, fwd, out) => this.root.position.clone().addScaledVector(F, fwd).addScaledVector(R, out * side);
-    for (const [s, sgn, fwd] of [['l', -1, o.leadFoot], ['r', 1, -o.backFoot]]) {
-      const T = footAt(sgn, fwd, o.stance / 2).setY(this.footH);
-      const P = wp(B['calf_' + s]).addScaledVector(F, 1).addScaledVector(R, sgn * 0.3);
-      twoBone(B['thigh_' + s], B['calf_' + s], B['foot_' + s], T, P);
-      setWorldQ(B['foot_' + s], new Q().setFromAxisAngle(UP, sgn * rad(-o.toeOut)).multiply(rootQ.clone().multiply(this.rw['foot_' + s])));
-    }
-    // 4. right arm to the grip: the handle runs across the palm toward the index knuckle (turned
-    // `gripAngle` toward the fingers), the palm behind the strings (semi-western forehand), the
-    // wrist set back from the handle by the depth of the hand
+    // racket: the captured racket's turn, in his right hand
+    const X = this.dir(m.rk[1]).normalize(), N = this.dir(m.rk[2]); N.addScaledVector(X, -N.dot(X)).normalize();
     const hl = this.hand, ga = rad(o.gripAngle);
     const latL = hl.lat.clone().multiplyScalar(Math.cos(ga)).addScaledVector(hl.fing, Math.sin(ga)).normalize();
     const fingL = new V().crossVectors(hl.palm, latL).multiplyScalar(hl.s).normalize();
-    const palmW = N.clone().addScaledVector(X, -N.dot(X)).normalize(), fingW = new V().crossVectors(palmW, X).multiplyScalar(hl.s).normalize();
-    const Ml = new THREE.Matrix4().makeBasis(latL, fingL, hl.palm), Mw = new THREE.Matrix4().makeBasis(X, fingW, palmW);
-    const handQ = new Q().setFromRotationMatrix(Mw.multiply(Ml.transpose()));
-    const wrist = grip.clone().addScaledVector(hl.fing.clone().applyQuaternion(handQ), -hl.len * o.gripDepth)
-      .addScaledVector(hl.palm.clone().applyQuaternion(handQ), -0.03);
-    const elbowPole = wp(B.upperarm_r).addScaledVector(UP, -1).addScaledVector(F, -0.4).addScaledVector(R, 0.5);
-    twoBone(B.upperarm_r, B.lowerarm_r, B.hand_r, wrist, elbowPole);
-    setWorldQ(B.hand_r, handQ);
-    this.curl('r', o.fingers);
-    // where the arm falls short (the wireframe swings about a fixed point, a body doesn't), the
-    // racket comes to the hand instead: at contact the shortfall is nil, so the shot is as set
-    const miss = wp(B.hand_r).sub(wrist); this.err = miss.length();
-    racket.position.add(miss); racket.updateMatrixWorld(true);
-    // 5. left arm folds in across the chest at contact
-    const chest = wp(B.spine_03), lt = chest.clone().addScaledVector(Fs, 0.38).addScaledVector(R, -0.05 + turn * 0.25).addScaledVector(UP, -0.12);
-    twoBone(B.upperarm_l, B.lowerarm_l, B.hand_l, lt, wp(B.upperarm_l).addScaledVector(UP, -1).addScaledVector(R, -1));
-    this.curl('l', 0.5);
-    // 6. eyes on the ball (the head does most of it, the neck the rest)
-    const want = ball.clone().sub(wp(B.head)).normalize();
-    aim(B.neck_01, this.neckFwd.clone().applyQuaternion(wq(B.neck_01)), want, 0.35);
-    aim(B.head, this.headFwd.clone().applyQuaternion(wq(B.head)), want, 0.8);
+    const fingW = new V().crossVectors(N, X).multiplyScalar(hl.s).normalize();
+    const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, fingW, N).multiply(new THREE.Matrix4().makeBasis(latL, fingL, hl.palm).transpose()));
+    const k = this.armLen / this.moArm;
+    for (const s of ['r', 'l']) {
+      const S = wp(B['upperarm_' + s]), W = S.clone().add(this.dir(m['wri_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
+      const E = S.clone().add(this.dir(m['elb_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
+      twoBone(B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], W, E.clone().addScaledVector(E.clone().sub(S.clone().lerp(W, 0.5)).normalize(), 0.3));
+      if (s === 'r') { setWorldQ(B.hand_r, handQ); this.curl('r', o.fingers); }
+      else { const hd = this.dir(m.hnd_l[0].clone().sub(m.wri_l[0])); aim(B.hand_l, wp(B.middle_01_l).sub(wp(B.hand_l)), hd); this.curl('l', 0.35); }
+    }
+    // the racket where the hand holds it
+    const grip = wp(B.hand_r).addScaledVector(hl.fing.clone().applyQuaternion(handQ), hl.len * o.gripDepth).addScaledVector(hl.palm.clone().applyQuaternion(handQ), 0.03);
+    const model = racket.children[0];
+    if (model) {
+      racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new V().crossVectors(N, X), N));
+      racket.position.copy(grip).addScaledVector(X, -(model.userData.butt + o.gripUp));
+      racket.updateMatrixWorld(true);
+      this.headNow = racket.position.clone().addScaledVector(X, model.userData.butt + 0.515);
+    }
   }
   curl(s, k) { // close the fingers toward the palm, round the handle
     const B = this.B, palmW = this.hand.palm.clone().applyQuaternion(wq(B['hand_' + s]));
