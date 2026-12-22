@@ -10,6 +10,7 @@ import { paintSkin } from '../ballskin.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
 import { wearSurface, wearMarks, macroMap } from './wear.js';
+import { buildRacketModel, makeMaterials } from './racket.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -21,7 +22,7 @@ const DEFAULTS = {
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
-  racket: { show: true, frame: '#17191d', accent: '#d9ef3b', strings: '#e8eaec', grip: '#f1f1f1' },
+  racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
 };
@@ -225,7 +226,7 @@ const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
 court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
 
 const club = new Club(scene, ground);
-window.__paint = { scene, cam, renderer, sun, courtCv, get P() { return P; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, get racket() { return racketGroup; }, get P() { return P; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -275,36 +276,13 @@ function paintBall() { paintSkin(skinCv, P.ball.felt, P.ball.ink); skinTex.needs
 // Built in the wireframe racket's own frame (arm along x, head in the xy plane), then it
 // follows that racket every frame.
 const racketGroup = new THREE.Group(); scene.add(racketGroup);
-const frameMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
-const accentMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
-const gripMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
-function stringTex(px = 512, mains = 16, crosses = 19) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = px;
-  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, px, px); g.fillStyle = '#fff';
-  for (let i = 1; i <= mains; i++) g.fillRect(i * px / (mains + 1) - 2.5, 0, 5, px);
-  for (let i = 1; i <= crosses; i++) g.fillRect(0, i * px / (crosses + 1) - 2.5, px, 5);
-  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
-}
-const stringMat = new THREE.MeshStandardMaterial({ alphaMap: stringTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5 });
+const RM = makeMaterials();
 let racketL = -1;
 function buildRacket(L) {
   racketL = L; racketGroup.clear();
-  const hc = L, rx = 0.17, ry = 0.135;
-  class Ell extends THREE.Curve { getPoint(t, o = new THREE.Vector3()) { const a = t * Math.PI * 2; return o.set(hc + rx * Math.cos(a), ry * Math.sin(a), 0); } }
-  const head = new THREE.Mesh(new THREE.TubeGeometry(new Ell(), 160, 0.0105, 12, true), frameMat);
-  const tb = hc - rx - 0.11, butt = hc - 0.515, gripLen = 0.19;
-  const tube = (a, b, r, m) => { const d = b.clone().sub(a), mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 14), m); mesh.position.copy(a).add(b).multiplyScalar(0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return mesh; };
-  const V = (x, y) => new THREE.Vector3(x, y, 0);
-  const throatA = tube(V(hc - rx * 0.92, ry * 0.4), V(tb, 0), 0.0095, accentMat), throatB = tube(V(hc - rx * 0.92, -ry * 0.4), V(tb, 0), 0.0095, accentMat);
-  const shaft = tube(V(tb, 0), V(butt + gripLen, 0), 0.012, frameMat);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0175, gripLen, 8), gripMat);
-  grip.position.set(butt + gripLen / 2, 0, 0); grip.rotation.z = Math.PI / 2;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.012, 8), frameMat); cap.position.set(butt, 0, 0); cap.rotation.z = Math.PI / 2;
-  const bed = new THREE.Mesh(new THREE.CircleGeometry(1, 64), stringMat); bed.scale.set(rx - 0.008, ry - 0.008, 1); bed.position.set(hc, 0, 0);
-  racketGroup.add(head, throatA, throatB, shaft, grip, cap, bed);
-  racketGroup.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  racketGroup.add(buildRacketModel(L, RM));
 }
-function tintRacket() { const r = P.racket; frameMat.color.set(r.frame); accentMat.color.set(r.accent); gripMat.color.set(r.grip); stringMat.color.set(r.strings); }
+function tintRacket() { const r = P.racket; RM.frame.color.set(r.frame); RM.frame.clearcoatRoughness = r.gloss; RM.grommet.color.set(r.accent); RM.grip.color.set(r.grip); RM.tape.color.set(r.tape); RM.strings.color.set(r.strings); }
 
 // ---------- panel: pick a thing, tune it ----------
 const tabs = el('div', 'ptabs', side), body = el('div', 'pbody', side);
@@ -365,7 +343,9 @@ function showGroup() {
   } else if (UI.sel === 'racket') {
     const r = P.racket;
     p.check(s, 'Show the racket', { get: () => r.show, set: (v) => (r.show = v) });
-    col(r, 'frame', 'Frame'); col(r, 'accent', 'Throat'); col(r, 'strings', 'Strings'); col(r, 'grip', 'Grip');
+    p.note(s, 'Head Speed MP Legend 2025, to spec: 686 mm, 100 in² head, 23 mm beam, 16 x 19.');
+    col(r, 'frame', 'Frame paint'); num(r, 'gloss', 'Gloss (lower = glossier)', '', { min: 0, max: 0.6, step: 0.01 });
+    col(r, 'accent', 'Grommet strip'); col(r, 'strings', 'Strings'); col(r, 'grip', 'Overgrip'); col(r, 'tape', 'Finishing tape');
   } else if (UI.sel === 'light') {
     const L = P.light;
     p.note(s, 'Noon: the sun high, shadows short and under things.');
