@@ -42,6 +42,10 @@ export const HOME_DEFAULTS = {
   jitter: 0.35, // how uneven the rhythm is
   depth: 1.6, // cm, the deepest point of the cut (the old rounded cut; the V-cut's depth comes from bevel)
   under: '#414a5a', // what the cut lays bare under the court's paint: dark rubble, between dark blue and black
+  clay: true, // the words dug in clay, as with a stick: a rounded trench, the dug clay heaped along its lips (wins over vcut)
+  boom: true, // the words are blown out: a line laid under the clay pops all at once, a puff of clay dust goes up and settles on the words
+  boomAt: 0.6, // s after the page lands that it pops
+  boomJit: 0.03, // s of spread between the letters' pops, so it crackles rather than clicks
   vcut: true, // letters cut as a V: two flat facets meeting at a sharp spine down each stroke, as in stone
   bevel: 1, // the facets' steepness: depth over half the stroke's width (1 = 45°)
   glass: false, // the devices and the photo coin (off while we work the type)
@@ -98,7 +102,7 @@ const GROOVE_FRAG = `uniform vec2 uHalf, uRes; uniform float uRad, uW, uK, uSat,
 // the cut: a V-groove from the letters' depth map, each texel arriving at its letter's time; lit by the sun.
 // Drawn as 2x multiply over the court (0.5 = no change), so the court's own colour and grain stay in the cut.
 const CUT_VERT = `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const CUT_HEAD = `uniform sampler2D tD, tT; uniform vec2 uTex; uniform vec4 uBox; uniform float uT, uTmax, uDur, uDepth, uTexel, uDark, uFlash, uGlow, uPxD; uniform vec3 uSun, uGlowCol, uUnder;
+const CUT_HEAD = `uniform sampler2D tD, tT; uniform vec2 uTex; uniform vec4 uBox; uniform float uT, uTmax, uDur, uDepth, uTexel, uDark, uFlash, uGlow, uPxD, uBerm; uniform vec3 uSun, uGlowCol, uUnder;
   varying vec3 vW;
   float tOf(vec2 uv) { vec4 e = texture2D(tT, uv); return (e.r * 65280.0 + e.g * 255.0) / 65535.0 * uTmax; }
   float dep(vec2 uv) { float p = clamp((uT - tOf(uv)) / uDur, 0.0, 1.0); return texture2D(tD, uv).r * p; }`;
@@ -161,11 +165,41 @@ const CUT_FRAG_V = CUT_HEAD + `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+// dug clay: the trench (red) and the heaps beside it (blue) as one height field, lit by the sun with the shadows the heaps
+// and lips throw; the trench's floor is the damp clay under the dry top, the heaps loose and crumbly. Drawn as a shade on
+// the clay court itself (twice the source times what is there), so the court's own grain shows through
+const CUT_FRAG_C = CUT_HEAD + `
+  float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y); }
+  float hC(vec2 uv) { float p = clamp((uT - tOf(uv)) / uDur, 0.0, 1.0); vec4 m = texture2D(tD, uv); return (m.b * uBerm - m.r * uDepth) * p; }
+  void main() {
+    vec2 sz = uBox.zw - uBox.xy, uv = (vW.xz - uBox.xy) / sz;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
+    vec4 m = texture2D(tD, uv); if (m.r < 0.003 && m.b < 0.003) discard;
+    float age = uT - tOf(uv); if (age <= 0.0) discard;
+    float h = hC(uv);
+    float dx = (hC(uv + vec2(uTex.x, 0.0)) - hC(uv - vec2(uTex.x, 0.0))) / (2.0 * uTexel);
+    float dz = (hC(uv + vec2(0.0, uTex.y)) - hC(uv - vec2(0.0, uTex.y))) / (2.0 * uTexel);
+    float loose = smoothstep(0.0, 0.1, m.b); // the heaps: loose clay, lumpy
+    vec2 g = vec2(vn(vW.xz * 300.0) - vn(vW.xz * 300.0 + 7.3), vn(vW.xz * 300.0 + 3.1) - vn(vW.xz * 300.0 + 9.7));
+    vec3 n = normalize(vec3(-dx + (0.15 + 0.6 * loose) * g.x, 1.0, -dz + (0.15 + 0.6 * loose) * g.y));
+    float sh = 1.0; vec2 sxz = uSun.xz; float L = length(sxz);
+    if (L > 1e-3) { vec2 dir = sxz / L; float sl = uSun.y / L, Lm = max(0.0, uBerm - h) / sl;
+      for (int i = 0; i < 20; i++) { float t = Lm * (float(i) + 0.5) / 20.0; vec2 q = uv + dir * t / sz;
+        sh = min(sh, smoothstep(-0.001, 0.0004, h + t * sl - hC(q))); } }
+    float lit = max(dot(n, uSun), 0.0) / max(uSun.y, 0.05) * sh;
+    float amb = 0.4 * (1.0 - 0.35 * m.r); // less sky down in the trench
+    float shade = amb + 0.6 * lit;
+    vec3 tint = mix(vec3(1.0), vec3(0.68, 0.58, 0.59), 0.85 * smoothstep(0.0, 0.25, m.r)); // the floor: damp clay, darker
+    tint *= 1.0 + loose * (0.1 * (vn(vW.xz * 520.0) - 0.5) + (hsh(floor(vW.xz * 700.0)) > 0.9 ? 0.12 : 0.0)); // crumbs
+    gl_FragColor = vec4(0.5 * shade * tint, 1.0);
+  }`;
 // one section's cut: its own maps over its own room
 class Cut {
   constructor(scene) {
     this.u = { tD: { value: null }, tT: { value: null }, uTex: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() }, uT: { value: -1 }, uTmax: { value: 1 }, uDur: { value: 0.05 },
-      uDepth: { value: 0.016 }, uTexel: { value: 0.01 / S }, uDark: { value: 0.45 }, uFlash: { value: 0.6 }, uGlow: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlowCol: { value: new THREE.Color('#eaf6ff') }, uPxD: { value: 20 }, uUnder: { value: new THREE.Color() } };
+      uDepth: { value: 0.016 }, uTexel: { value: 0.01 / S }, uDark: { value: 0.45 }, uFlash: { value: 0.6 }, uGlow: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlowCol: { value: new THREE.Color('#eaf6ff') }, uPxD: { value: 20 }, uUnder: { value: new THREE.Color() }, uBerm: { value: 0 } };
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
     this.cut = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG, transparent: true, depthWrite: false,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -173,13 +207,16 @@ class Cut {
     this.cut.visible = false; scene.add(this.cut);
     this.cutV = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG_V, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     this.cutV.position.y = 0.0006; this.cutV.renderOrder = 1; this.cutV.visible = false; scene.add(this.cutV);
+    this.cutC = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG_C, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2 }));
+    this.cutC.position.y = 0.0006; this.cutC.renderOrder = 1; this.cutC.visible = false; scene.add(this.cutC);
   }
   set(D, Tm, w, h, R, Tmax) {
     const dtx = (arr, filt) => { const x = new THREE.DataTexture(arr, w, h, THREE.RGBAFormat); x.magFilter = x.minFilter = filt; x.needsUpdate = true; return x; };
     this.u.tD.value?.dispose(); this.u.tT.value?.dispose();
     this.u.tD.value = dtx(D, THREE.LinearFilter); this.u.tT.value = dtx(Tm, THREE.NearestFilter);
     this.u.uTex.value.set(1 / w, 1 / h); this.u.uTmax.value = Tmax; this.u.uBox.value.set(R.x0, R.z0, R.x1, R.z1);
-    for (const m of [this.cut, this.cutV]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
+    for (const m of [this.cut, this.cutV, this.cutC]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
   }
 }
 
@@ -187,7 +224,7 @@ export class Home {
   // hooks: { blowClay(x, z, range, strength) }
   constructor(renderer, scene, cam, COURT, P, hooks) {
     this.renderer = renderer; this.scene = scene; this.cam = cam; this.C = COURT; this.P = P; this.hooks = hooks;
-    this.T = 0; this.active = false; this.fonts = Promise.all([['TennixInter', 'Inter-var.woff2', '100 900'], ['TennixCinzel', 'Cinzel-var.ttf', '400 900']] // Cinzel: Trajan's Column capitals, letters made to be cut in stone
+    this.T = 0; this.active = false; this.fonts = Promise.all([['TennixInter', 'Inter-var.woff2', '100 900'], ['TennixCinzel', 'Cinzel-var.ttf', '400 900'], ['TennixGeist', 'Geist-Variable.woff2', '100 900']] // Cinzel: Trajan's Column capitals, letters made to be cut in stone
       .map(([n, f, w]) => new FontFace(n, `url('assets/fonts/${f}')`, { weight: w }).load().then((ff) => { document.fonts.add(ff); }).catch(() => {})));
 
     // physics: the court, and the glass on it. Small steps: thin heavy slabs at 8 m/s must not pass through the court.
@@ -201,12 +238,12 @@ export class Home {
     const ground = new CANNON.Body({ mass: 0, material: this.groundMat }); ground.addShape(new CANNON.Plane()); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); this.world.addBody(ground);
 
     // chalk dust at each hit, which thins out
-    const N = this.DN = 4000; this.dP = new Float32Array(N * 3); this.dV = new Float32Array(N * 3); this.dL = new Float32Array(N); this.dA = new Float32Array(N); this.dS = new Float32Array(N); this.dC = new Float32Array(N * 3); this.dI = 0;
+    const N = this.DN = 6000; this.dP = new Float32Array(N * 3); this.dV = new Float32Array(N * 3); this.dL = new Float32Array(N); this.dA = new Float32Array(N); this.dS = new Float32Array(N); this.dC = new Float32Array(N * 3); this.dK = new Uint8Array(N); this.dI = 0;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.dP, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.dA, 1)); g.setAttribute('s', new THREE.BufferAttribute(this.dS, 1)); g.setAttribute('c', new THREE.BufferAttribute(this.dC, 3));
     this.dustMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { vh: { value: 1000 } },
       vertexShader: 'attribute float a; attribute float s; attribute vec3 c; varying float vA; varying vec3 vC; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vC = c; gl_PointSize = max(1.0, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vA < 0.002) discard; gl_FragColor = vec4(vC, vA * smoothstep(1.0, 0.4, d));\n#include <colorspace_fragment>\n}' });
+      fragmentShader: 'varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vA < 0.002) discard; gl_FragColor = vec4(vC, vA * pow(smoothstep(1.0, 0.0, d), 1.6));\n#include <colorspace_fragment>\n}' });
     this.dust = new THREE.Points(g, this.dustMat); this.dust.frustumCulled = false; this.dust.renderOrder = 4; scene.add(this.dust);
     // and the grains of court the cut throws out: they land and stay, like the clay's (same look as the clay grains)
     const M = this.GN = 24000; this.gP = new Float32Array(M * 3); this.gV = new Float32Array(M * 3); this.gA = new Float32Array(M); this.gS = new Float32Array(M); this.gC = new Float32Array(M * 3); this.gM = new Uint8Array(M); this.gI = 0;
@@ -290,7 +327,7 @@ export class Home {
   room() { const C = this.C, H = this.P.home, lw = this.P.court.lineW; return { x0: -C.Ws / 2 + lw + H.side, x1: C.Ws / 2 - lw - H.side, z0: -C.half + this.P.court.baseW + H.top, z1: -C.svc - lw / 2 - H.bottom }; }
   layout(g, k, W) { // the cxg header, in cm, at k: photo, name, then the bold line and the bio, wrapped to W
     const H = this.P.home, ph = 72 * k * H.photo, ns = 38 * k, bs = 15.5 * k, lh = bs * 1.6;
-    const fN = `700 ${ns}px TennixCinzel`, fB = `700 ${bs}px TennixInter`, fR = `400 ${bs}px TennixInter`;
+    const fN = `800 ${ns}px TennixGeist`, fB = `700 ${bs}px TennixGeist`, fR = `400 ${bs}px TennixGeist`; // Geist, as on cxg
     const rowH = Math.max(ph, ns * 1.1), out = { ph, rowH, ns, bs, fN, fB, fR, lines: [], k };
     const words = [...H.bold.split(/\s+/).filter(Boolean).map((w) => [w, fB]), ...H.body.split(/\s+/).filter(Boolean).map((w) => [w, fR])];
     out.lines = this.wrap(g, words, W);
@@ -334,6 +371,7 @@ export class Home {
         ls(mc, 0); }
       t += H.nameStep * 1.5;
       L.lines.forEach((ln, li) => { t = letters(glyphs, ln, base(L.fR, L.top + li * L.lh, L.lh), L.bs, 'body', t, H.bodyStep); });
+      if (H.boom) for (const q of glyphs) q.t = H.boomAt + rnd(0, H.boomJit); // the line under them pops: all at once
       this.cutMaps(sec, R, W, Hh, glyphs);
     }
     // the projects: the cxg home card at its own proportions (349 px wide: screens 58% of its 305 px stage, stacked with the
@@ -342,7 +380,7 @@ export class Home {
     this.secs.slice(1).forEach((sec, si) => {
       const B = sec.B, F = sec.fence, R = { x0: F.x0 + H.pad, x1: F.x1 - H.pad, z0: F.z0 + H.pad, z1: F.z1 - H.pad }, W = (R.x1 - R.x0) * 100, Hh = (R.z1 - R.z0) * 100;
       const X = 0.14, Y = 0.045, [ta, tb] = B.title.split('|');
-      const plan = (u) => { const ws = 13 * u, ts = 26 * u, fC = `600 ${ws}px TennixInter`, fT = `800 ${ts}px TennixInter`;
+      const plan = (u) => { const ws = 13 * u, ts = 26 * u, fC = `600 ${ws}px TennixGeist`, fT = `800 ${ts}px TennixGeist`;
         const tl = this.wrap(mc, [...ta.split(/\s+/), ...tb.split(/\s+/)].map((w) => [w, fT]), 297 * u);
         const sw = 0.58 * 305 * u, sh = sw * B.h / B.w, whoH = ws * 1.3;
         return { u, ws, ts, fC, tl, sw, sh, whoH, need: whoH + 22 * u + sh * (1 + 2 * Y) + 48 * u + tl.length * ts * 1.15 }; };
@@ -377,6 +415,7 @@ export class Home {
     const [tC, tX] = mk(), [kC, kX] = mk(), sizes = new Map(); // times, cracks; a map per letter size
     const Tmax = Math.max(...glyphs.map((q) => q.t)) + 0.5;
     const timeCol = (tt) => { const v = Math.round(Math.min(1, tt / Tmax) * 65535); return `rgb(${v >> 8},${v & 255},0)`; };
+    if (H.boom) { tX.fillStyle = timeCol(H.boomAt); tX.fillRect(0, 0, W, Hh); } // the heaps round the words come up with them
     const ls = (g, v) => { if ('letterSpacing' in g) g.letterSpacing = v + 'px'; };
     for (const G2 of glyphs) {
       const key = Math.round(G2.size * 10); if (!sizes.has(key)) sizes.set(key, { size: G2.size, cv: mk() });
@@ -385,7 +424,7 @@ export class Home {
       this.events.push({ t: G2.t, x: R.x0 + (G2.x + G2.x1) / 200, z: R.z0 + (G2.y - G2.size * 0.35) / 100, w: (G2.x1 - G2.x) / 100, kind: G2.kind, size: G2.size });
     }
     // cracks round the name's letters: hairline cuts running out from the hit, arriving just after it
-    if (H.cracks > 0) for (const G2 of glyphs.filter((q) => q.kind === 'name')) {
+    if (H.cracks > 0 && !H.clay) for (const G2 of glyphs.filter((q) => q.kind === 'name')) {
       const n = Math.round(rnd(1, 3.5) * H.cracks);
       for (let c = 0; c < n; c++) {
         let px = rnd(G2.x, G2.x1), py = Math.random() < 0.5 ? G2.y + 1 : G2.y - G2.size * 0.72, a = (py > G2.y ? 1 : -1) * Math.PI / 2 + rnd(-0.9, 0.9), len = rnd(8, 34) * H.cracks, wdt = rnd(0.5, 0.9);
@@ -399,7 +438,17 @@ export class Home {
     const px = (c) => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
     const v = (m, bl) => { const a = m / 255, q = Math.min(1, Math.max(0, (bl / 255 - 0.3) / 0.5)); return a * (0.25 + 0.75 * q); };
     const tt = px(tC), D = new Uint8Array(w * h * 4), Tm = new Uint8Array(w * h * 4);
-    if (H.vcut) { // V-cut: each point is as deep as it is far from the letter's edge, so every stroke is two flat facets meeting
+    if (H.clay) { // dug clay: inside each letter a rounded trench (steep at the lip, flat at the bottom), as deep as its letter is
+      // big; outside, the clay it pushed out heaped along the lip and falling away from it
+      const tr = new Float32Array(w * h), be = new Float32Array(w * h); let Dm = 0, Bm = 0;
+      for (const L of sizes.values()) { const m = px(L.cv[0]), din = edt(m, w, h), inv = new Uint8Array(m.length); for (let i = 0; i < w * h; i++) inv[i * 4] = 255 - m[i * 4];
+        const dout = edt(inv, w, h), dep = 0.045 * L.size, wW = Math.max(1, 0.05 * L.size * S), bh = 0.4 * dep, wB = Math.max(2, 0.1 * L.size * S);
+        Dm = Math.max(Dm, dep); Bm = Math.max(Bm, bh);
+        for (let i = 0; i < w * h; i++) { if (din[i] > 0) { const u = Math.min(1, din[i] / wW); tr[i] = Math.max(tr[i], dep * (1 - (1 - u) * (1 - u))); }
+          else if (dout[i] < wB) { const u = dout[i] / wB; be[i] = Math.max(be[i], bh * Math.pow(1 - u, 1.6) * Math.min(1, dout[i] / 0.8 + 0.6)); } } }
+      for (let i = 0; i < w * h; i++) { const o = i * 4; D[o] = Math.round(255 * tr[i] / Dm); D[o + 2] = tr[i] > 0 ? 0 : Math.round(255 * be[i] / Bm); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
+      sec.cut.clayD = Dm; sec.cut.clayB = Bm; sec.cut.dm = 0;
+    } else if (H.vcut) { // V-cut: each point is as deep as it is far from the letter's edge, so every stroke is two flat facets meeting
       // at a sharp spine down its middle; wider strokes go deeper, at the same angle, as a chisel cuts stone
       const dist = new Float32Array(w * h);
       for (const L of sizes.values()) { const m = px(L.cv[0]), dd = edt(m, w, h); for (let i = 0; i < w * h; i++) if (dd[i] > dist[i]) dist[i] = dd[i]; }
@@ -407,14 +456,14 @@ export class Home {
       const km = px(kC), kb = px(blur(kC, 0.6 * S));
       for (let i = 0; i < w * h; i++) { const o = i * 4; let d = dm ? dist[i] / dm : 0; if (km[o]) { const k = v(km[o], kb[o]); d = Math.max(d, 0.55 * k * 0.25); if (!dist[i]) D[o + 1] = Math.round(255 * Math.min(1, k * 1.5)); }
         D[o] = Math.round(255 * Math.min(1, d)); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
-      sec.cut.dm = dm / S; sec.cut.u.uPxD.value = dm; // cm: the deepest spine's distance from its edge; px of it, for the soft edge
+      sec.cut.clayD = 0; sec.cut.dm = dm / S; sec.cut.u.uPxD.value = dm; // cm: the deepest spine's distance from its edge; px of it, for the soft edge
     } else {
       const layers = [...sizes.values()].map((L) => { const big = L.size >= 30; return [px(L.cv[0]), px(blur(L.cv[0], (big ? 0.075 : 0.04) * L.size * S)), 1]; });
       layers.push([px(kC), px(blur(kC, 0.6 * S)), 0.55]);
       for (let i = 0; i < w * h; i++) { const o = i * 4; let d = 0;
         for (const [m, bl, k] of layers) { if (m[o]) d = Math.max(d, k * v(m[o], bl[o])); }
         D[o] = Math.round(255 * Math.min(1, d)); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
-      sec.cut.dm = 0;
+      sec.cut.dm = 0; sec.cut.clayD = 0;
     }
     sec.cut.set(D, Tm, w, h, R, Tmax);
   }
@@ -524,12 +573,12 @@ export class Home {
     if (!this.ready) return;
     const H = this.P.home, on = H.on;
     this.dust.visible = this.grains.visible = on;
-    for (const s of this.secs) { const v = on && !s.cut.off, V = H.vcut && !!s.cut.dm; s.cut.cut.visible = v && !V; s.cut.cutV.visible = v && V; s.cut.u.uUnder.value.set(H.under); }
+    for (const s of this.secs) { const v = on && !s.cut.off, C = H.clay && !!s.cut.clayD, V = !C && H.vcut && !!s.cut.dm; s.cut.cut.visible = v && !V && !C; s.cut.cutV.visible = v && V; s.cut.cutC.visible = v && C; s.cut.u.uUnder.value.set(H.under); }
     for (const sl of this.slabs) sl.face.group.visible = on && sl.dropped;
     if (!on) return;
     if (this.active) this.T += dt;
     for (const s of this.secs) { const u = s.cut.u;
-      u.uDepth.value = H.vcut && s.cut.dm ? s.cut.dm * H.bevel / 100 : H.depth / 100; u.uDark.value = H.dark; u.uSun.value.copy(sunDir); u.uT.value = this.active ? this.T : -1;
+      u.uDepth.value = H.clay && s.cut.clayD ? s.cut.clayD / 100 : H.vcut && s.cut.dm ? s.cut.dm * H.bevel / 100 : H.depth / 100; u.uBerm.value = H.clay ? (s.cut.clayB || 0) / 100 : 0; u.uDark.value = H.dark; u.uSun.value.copy(sunDir); u.uT.value = this.active ? this.T : -1;
     }
     for (const sl of this.slabs) if (H.glass && this.active && !sl.dropped && this.T >= sl.dropAt) this.drop(sl);
     // hits: dust and grains, and a jolt for the name's letters
@@ -679,7 +728,24 @@ export class Home {
 
   get shake() { return this.shakeV * this.P.home.shake; } // the jolt to add to the camera, radians
   get stats() { return this.slabs.map((sl) => ({ section: sl.sec.id, w: +sl.W2.toFixed(3), h: +sl.H2.toFixed(3), th: +sl.th.toFixed(4), kg: +sl.kg.toFixed(1) })); }
+  pop(e) { // the line under the word goes off: a puff of clay dust goes up and spreads, clods fly and land, then it all settles
+    const H = this.P.home, heavy = e.kind === 'name', clay = new THREE.Color(this.P.clay.base), dc = clay.clone().lerp(new THREE.Color('#f2e2d2'), 0.4), c = new THREE.Color();
+    const n = Math.round((heavy ? 80 : 13) * H.dust);
+    for (let i = 0; i < n; i++) { const j = this.dI = (this.dI + 1) % this.DN, a = Math.random() * Math.PI * 2, sp = rnd(0.3, 2.2) * (heavy ? 1 : 0.6);
+      this.dP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.dP[j * 3 + 1] = 0.02; this.dP[j * 3 + 2] = e.z + rnd(-0.3, 0.3) * e.size / 100;
+      this.dV[j * 3] = Math.cos(a) * sp; this.dV[j * 3 + 1] = rnd(1, 4.5) * (heavy ? 1 : 0.6); this.dV[j * 3 + 2] = Math.sin(a) * sp;
+      c.copy(dc).multiplyScalar(rnd(0.85, 1.1)); this.dC[j * 3] = c.r; this.dC[j * 3 + 1] = c.g; this.dC[j * 3 + 2] = c.b;
+      this.dL[j] = rnd(2.2, 4); this.dS[j] = rnd(0.12, 0.3) * (heavy ? 1.3 : 0.8); this.dA[j] = 0.42; this.dK[j] = 1; }
+    const m = Math.round((heavy ? 120 : 10) * H.dust);
+    for (let i = 0; i < m; i++) { const j = this.gI = (this.gI + 1) % this.GN, a = Math.random() * Math.PI * 2, sp = rnd(0.4, 3.5) * (heavy ? 1 : 0.5);
+      this.gP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.gP[j * 3 + 1] = 0.005; this.gP[j * 3 + 2] = e.z + rnd(-0.25, 0.25) * e.size / 100;
+      this.gV[j * 3] = Math.cos(a) * sp; this.gV[j * 3 + 1] = rnd(1, 3.5) * (heavy ? 1 : 0.6); this.gV[j * 3 + 2] = Math.sin(a) * sp;
+      c.copy(clay).multiplyScalar(rnd(0.7, 1.1)); this.gC[j * 3] = c.r; this.gC[j * 3 + 1] = c.g; this.gC[j * 3 + 2] = c.b;
+      this.gS[j] = heavy ? rnd(0.008, 0.03) : rnd(0.005, 0.016); this.gA[j] = 1; this.gM[j] = 1; }
+    if (heavy) this.shakeV = Math.min(0.006, this.shakeV + 0.003);
+  }
   hit(e) {
+    if (this.P.home.boom) { this.pop(e); return; }
     const H = this.P.home, heavy = e.kind === 'name', mid = e.kind === 'title';
     // the chalky puff
     const n = Math.round((heavy ? 50 : mid ? 14 : 2) * H.dust), chalk = new THREE.Color(H.under).lerp(new THREE.Color('#ffffff'), 0.55); // concrete dust
@@ -687,7 +753,7 @@ export class Home {
       this.dP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.dP[j * 3 + 1] = 0.01; this.dP[j * 3 + 2] = e.z + rnd(-0.2, 0.2) * e.size / 100;
       this.dV[j * 3] = Math.cos(a) * sp; this.dV[j * 3 + 1] = heavy ? rnd(0.5, 2.4) : rnd(0.2, 0.9); this.dV[j * 3 + 2] = Math.sin(a) * sp;
       this.dC[j * 3] = chalk.r; this.dC[j * 3 + 1] = chalk.g; this.dC[j * 3 + 2] = chalk.b;
-      this.dL[j] = rnd(0.5, 1.4); this.dS[j] = rnd(0.016, 0.04) * (heavy ? 1.6 : 1); this.dA[j] = 0.55; }
+      this.dL[j] = rnd(0.5, 1.4); this.dS[j] = rnd(0.016, 0.04) * (heavy ? 1.6 : 1); this.dA[j] = 0.55; this.dK[j] = 0; }
     // the grains of court the cut throws out: they land and stay where they fall
     const m = Math.round((heavy ? 140 : mid ? 45 : 9) * H.dust), base = new THREE.Color(this.P.court.inside), c = new THREE.Color();
     for (let i = 0; i < m; i++) { const j = this.gI = (this.gI + 1) % this.GN, a = Math.random() * Math.PI * 2, sp = heavy ? rnd(0.3, 2.6) : mid ? rnd(0.2, 1.4) : rnd(0.1, 0.6);
@@ -701,7 +767,12 @@ export class Home {
   }
   stepDust(dt) {
     for (let j = 0; j < this.DN; j++) { if (this.dL[j] <= 0) { this.dA[j] = 0; continue; }
-      const o = j * 3; this.dL[j] -= dt; this.dV[o + 1] -= 2.5 * dt;
+      const o = j * 3; this.dL[j] -= dt;
+      if (this.dK[j]) { // the puff: the air stops it fast, it spreads as it slows, and sinks back down slowly
+        const dr = Math.exp(-dt * 2.4); this.dV[o] *= dr; this.dV[o + 1] = this.dV[o + 1] * dr - 0.5 * dt; this.dV[o + 2] *= dr; this.dS[j] *= 1 + 0.45 * dt;
+        this.dP[o] += this.dV[o] * dt; this.dP[o + 1] = Math.max(0.01, this.dP[o + 1] + this.dV[o + 1] * dt); this.dP[o + 2] += this.dV[o + 2] * dt;
+        this.dA[j] = 0.42 * Math.min(1, this.dL[j] / 1.5); continue; }
+      this.dV[o + 1] -= 2.5 * dt;
       const drag = Math.exp(-dt * 3); this.dV[o] *= drag; this.dV[o + 2] *= drag;
       this.dP[o] += this.dV[o] * dt; this.dP[o + 1] += this.dV[o + 1] * dt; this.dP[o + 2] += this.dV[o + 2] * dt;
       if (this.dP[o + 1] < 0.003) { this.dP[o + 1] = 0.003; this.dV[o + 1] *= -0.25; this.dV[o] *= 0.5; this.dV[o + 2] *= 0.5; }

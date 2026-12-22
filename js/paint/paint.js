@@ -414,6 +414,7 @@ function bounceInfo() {
   return (bounce = { key: JSON.stringify(T.S.ball), t: best.t, p: p.setY(0), d });
 }
 function clayBounce(t) {
+  if (HOMEONLY) { mark.visible = fastMark.visible = grains.visible = puff.visible = false; return; } // the home's clay is even: no mark from the shot
   const b = bounceInfo(), share = P.view.surface === 'cycle' && P.cycle.atContact ? clayShareAt(b.t) : clayShare(), on = share > 0, age = (t - b.t) / P.loopRate; // the splat runs on the 1x clock, seconds on screen, not loop time
   const ms = clayShare(); // the mark is pressed into the clay court, so it goes with it
   mark.visible = ms > 0 && P.clay.mark > 0 && age >= 0;
@@ -448,6 +449,7 @@ function clayBounce(t) {
 
 const club = new Club(scene, ground);
 const home = new Home(renderer, scene, cam, COURT, P, { blowClay }); window.__home = home; // for checks from the console
+if (HOMEONLY) P.view.surface = 'clay'; // the home is on clay: one even court, the words blown out of it
 P.home.on = HOMEONLY; // the home content lives on ?paint&home only; ?paint is the camera loop alone
 homeBtn.classList.toggle('on', P.home.on);
 let homeLanded = false, homeClock = 0;
@@ -465,7 +467,7 @@ if (HOMEONLY) {
 }
 function dropAgain() { grOff.fill(0); grVel.fill(0); home.reset(); if (homeLanded) { homeClock = 0; home.land(); } }
 let homeKey = '', homeT = null; // the cut is redrawn when its words or room change
-function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.shrink, H.spill, H.vcut, H.boxType, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
+function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.shrink, H.spill, H.vcut, H.boxType, H.clay, H.boom, H.boomAt, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
