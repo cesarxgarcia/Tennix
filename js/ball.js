@@ -109,7 +109,7 @@ function solveApex(ball, g, k) {
   // Ground pace. Drag sets how much speed is left at the bounce (r, as real drag would over
   // this distance); Hold sets when it goes: 1 = like real drag (most lost right off the
   // racket), higher = it keeps its speed longer and loses it late. Speed always falls.
-  const r = Math.exp(-k * D), p = Math.max(0.5, ball.hold ?? 1);
+  const r = Math.exp(-k * D), p = Math.max(0.2, ball.hold ?? 1);
   const vAt = (x) => v0 * Math.pow(r, Math.pow(x / D, p));
   const N = 2400, rec = [];
   let t = 0, tNet = 0;
@@ -121,7 +121,10 @@ function solveApex(ball, g, k) {
   }
   const tLand = t, land = rec[N].slice(1);
   land[1] = R;
+  // No spin kick off the bounce here: the drawn arc never sped up from spin, so the bounce mustn't either.
+  const spin = SPIN; SPIN = 0;
   const tEnd = afterBounce(land, tLand, k, ball.after, rec, ball.keep ?? BOUNCE.keep);
+  SPIN = spin;
   const n = rec.length, T = new Float64Array(n), P = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const [t, x, y] = rec[i]; T[i] = t; P[i * 3] = g.cx + g.ux * x; P[i * 3 + 1] = y; P[i * 3 + 2] = g.cz + g.uz * x; }
   return {
