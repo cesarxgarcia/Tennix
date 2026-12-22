@@ -1166,9 +1166,36 @@ function followDir() { // the flight's direction on the ground, and the right of
 }
 // On the ball's own line, Behind metres back along it (so it looks up while the ball climbs);
 // until the ball is that far out, on the line drawn back from the racket.
+// Chase: the gap to the ball breathes instead of staying fixed. At contact the ball leaps away
+// while the camera starts from rest; the camera then speeds up and eases back in, settling at
+// Behind without ever overshooting it (a critically damped chase; Chase is its time in seconds,
+// and the gap peaks that long after contact). 0 keeps the gap fixed.
+let chaseMemo = { sig: '', t0: 0, dt: 0.002, e: null };
+function chaseGap(t) {
+  const F = S.camera.follow, tau = F.chase || 0;
+  if (tau <= 0) return 0;
+  const tEnd = keys.length ? keys[keys.length - 1].t : S.timing.duration;
+  const sig = JSON.stringify([S.ball, S.timing, tau, tEnd]);
+  if (chaseMemo.sig !== sig) {
+    const t0 = S.timing.ballStart, dt = 0.002, n = Math.ceil((tEnd + 0.1 - t0) / dt) + 1;
+    const vb = new Float64Array(n), a = new V3(), b = new V3();
+    for (let i = 0; i < n; i++) { const tt = t0 + i * dt; ballAt(tt, a); ballAt(tt + 1e-3, b); vb[i] = a.distanceTo(b) / 1e-3; }
+    const w = 1 / tau, e = new Float64Array(n);
+    let x = 0, v = vb[0]; // the camera is at rest as the ball leaves: the gap opens at the ball's speed
+    for (let i = 0; i < n; i++) {
+      e[i] = x;
+      if (i < n - 1) { v += ((vb[i + 1] - vb[i]) / dt - 2 * w * v - w * w * x) * dt; x += v * dt; }
+    }
+    chaseMemo = { sig, t0, dt, e };
+  }
+  const m = chaseMemo, f = (t - m.t0) / m.dt;
+  if (f <= 0) return 0;
+  const i = Math.min(m.e.length - 2, Math.floor(f)), u = Math.min(1, f - i);
+  return m.e[i] + (m.e[i + 1] - m.e[i]) * u;
+}
 const fB = new V3(), fC = new V3(), fQ = new V3();
 function followAt(t, out) {
-  const F = S.camera.follow, d = followDir(), t0 = S.timing.ballStart, back = Math.max(0, F.back);
+  const F = S.camera.follow, d = followDir(), t0 = S.timing.ballStart, back = Math.max(0, F.back + chaseGap(t));
   ballAt(t, fB); fC.fromArray(S.ball.contact);
   const out0 = fB.distanceTo(fC);
   if (out0 <= back) {
@@ -1394,6 +1421,7 @@ function rebuildCamPanel() {
     el('h4', null, fb, 'Follow the ball');
     P.check(fb, 'On: from contact, ride behind the ball, then get pulled into End', { get: () => F.on, set: (v) => { F.on = !!v; rebuild(); } });
     P.num(fb, 'Behind, along its line', { get: () => F.back, set: (v) => { F.back = v; rebuild(); }, unit: 'm', step: 0.1 });
+    P.num(fb, 'Chase (ball pulls away, camera catches up)', { get: () => F.chase ?? 0, set: (v) => { F.chase = Math.max(0, v); rebuild(); }, unit: 's', min: 0, step: 0.05 });
     P.num(fb, 'Above the line', { get: () => F.up, set: (v) => { F.up = v; rebuild(); }, unit: 'm', step: 0.1 });
     P.num(fb, 'Right', { get: () => F.side, set: (v) => { F.side = v; rebuild(); }, unit: 'm', step: 0.1 });
     P.num(fb, 'Reach it in', { get: () => F.catch, set: (v) => { F.catch = Math.max(0.01, v); rebuild(); }, unit: 's', min: 0.01, step: 0.05 });

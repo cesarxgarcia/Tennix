@@ -44,7 +44,7 @@ export const DEFAULTS = {
     // Follow: from contact the camera beelines onto the ball and rides behind it (its arc too),
     // then is pulled up into the End shot. back / up / side: metres from the ball; catch: seconds
     // to reach it; release: when the pull starts (null = as the ball crosses the net).
-    follow: { on: false, back: 2.5, up: 0, side: 0, catch: 0.35, release: null, lead: 0.3 }, // lead: the pull starts this long before Pulled at and fades in
+    follow: { on: false, back: 2.5, up: 0, side: 0, catch: 0.35, release: null, lead: 0.3, chase: 0.33 }, // lead: the pull starts this long before Pulled at and fades in; chase: the gap to the ball opens at contact and closes back to Behind, peaking this long after (0 = fixed gap)
     // hold: from this time the far baseline keeps its place near the top edge, easing to the End framing
     hold: { on: true, from: 2.1, mix: 0.5 } }, // track: what the camera keeps centred up to the bounce: ball, landing or off
   // The camera is set by shots: each one a framing (position, pan, tilt, roll, lens) at a
