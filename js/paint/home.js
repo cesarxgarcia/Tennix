@@ -187,7 +187,8 @@ export class Home {
   // hooks: { blowClay(x, z, range, strength) }
   constructor(renderer, scene, cam, COURT, P, hooks) {
     this.renderer = renderer; this.scene = scene; this.cam = cam; this.C = COURT; this.P = P; this.hooks = hooks;
-    this.T = 0; this.active = false; this.fonts = new FontFace('TennixInter', "url('assets/fonts/Inter-var.woff2')", { weight: '100 900' }).load().then((f) => { document.fonts.add(f); }).catch(() => {});
+    this.T = 0; this.active = false; this.fonts = Promise.all([['TennixInter', 'Inter-var.woff2', '100 900'], ['TennixCinzel', 'Cinzel-var.ttf', '400 900']] // Cinzel: Trajan's Column capitals, letters made to be cut in stone
+      .map(([n, f, w]) => new FontFace(n, `url('assets/fonts/${f}')`, { weight: w }).load().then((ff) => { document.fonts.add(ff); }).catch(() => {})));
 
     // physics: the court, and the glass on it. Small steps: thin heavy slabs at 8 m/s must not pass through the court.
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -G, 0), allowSleep: true });
@@ -289,7 +290,7 @@ export class Home {
   room() { const C = this.C, H = this.P.home, lw = this.P.court.lineW; return { x0: -C.Ws / 2 + lw + H.side, x1: C.Ws / 2 - lw - H.side, z0: -C.half + this.P.court.baseW + H.top, z1: -C.svc - lw / 2 - H.bottom }; }
   layout(g, k, W) { // the cxg header, in cm, at k: photo, name, then the bold line and the bio, wrapped to W
     const H = this.P.home, ph = 72 * k * H.photo, ns = 38 * k, bs = 15.5 * k, lh = bs * 1.6;
-    const fN = `800 ${ns}px TennixInter`, fB = `700 ${bs}px TennixInter`, fR = `400 ${bs}px TennixInter`;
+    const fN = `700 ${ns}px TennixCinzel`, fB = `700 ${bs}px TennixInter`, fR = `400 ${bs}px TennixInter`;
     const rowH = Math.max(ph, ns * 1.1), out = { ph, rowH, ns, bs, fN, fB, fR, lines: [], k };
     const words = [...H.bold.split(/\s+/).filter(Boolean).map((w) => [w, fB]), ...H.body.split(/\s+/).filter(Boolean).map((w) => [w, fR])];
     out.lines = this.wrap(g, words, W);
