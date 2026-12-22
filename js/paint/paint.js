@@ -448,7 +448,7 @@ function clayBounce(t) {
 
 const club = new Club(scene, ground);
 const home = new Home(renderer, scene, cam, COURT, P, { blowClay }); window.__home = home; // for checks from the console
-if (HOMEONLY) P.home.on = true;
+P.home.on = HOMEONLY; // the home content lives on ?paint&home only; ?paint is the camera loop alone
 homeBtn.classList.toggle('on', P.home.on);
 let homeLanded = false, homeClock = 0;
 function replayHome() { t = T.range()[0]; holdLeft = 0; homeLanded = false; homeClock = 0; grOff.fill(0); grVel.fill(0); home.reset(); setPlaying(true); } // from the top of the loop
