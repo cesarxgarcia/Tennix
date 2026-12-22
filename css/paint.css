@@ -22,3 +22,18 @@ html.paint #paint { display: grid; grid-template-columns: minmax(0, 1fr) 300px; 
 #paint .pbar .psurf button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
 #paint .pbar .psurf button:last-child { border-radius: 0 4px 4px 0; }
 #paint .pbar .psurf button.on, #paint .pbar .pact.on { background: var(--segon); }
+/* Home on the last frame: the cxg header (photo, name, bio) on the court, under the far baseline; js/paint/home.js
+   sets the sheet onto the court plane (1 px = 1 cm of court), sizes as cxg's, x1.6 */
+#paint .phome { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#paint .psheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; pointer-events: auto; color: var(--ink);
+  font: 400 calc(24.8px * var(--k)) / 1.6 TennixInter, Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+#paint .psheet .hrow { display: flex; align-items: center; gap: calc(29px * var(--k)); }
+#paint .psheet .me { width: calc(115px * var(--ph)); height: calc(115px * var(--ph)); border-radius: 50%; object-fit: cover; flex: none; }
+#paint .psheet h1 { margin: 0; font-size: calc(61px * var(--k)); line-height: 1.1; font-weight: 800; letter-spacing: -.03em; color: var(--lead); }
+#paint .psheet p { margin: calc(16px * var(--k)) 0 0; text-wrap: pretty; }
+#paint .psheet p b { font-weight: 700; color: var(--lead); }
+#paint .psheet [contenteditable] { outline: none; cursor: text; }
+#paint .psheet [contenteditable]:focus { box-shadow: 0 2px 0 rgba(255,255,255,.6); }
+#paint .psheet.words .me { visibility: hidden; }
+#paint .psheet.pic { pointer-events: none; }
+#paint .psheet.pic h1, #paint .psheet.pic p { visibility: hidden; }

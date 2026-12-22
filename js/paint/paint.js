@@ -16,6 +16,7 @@ import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
 import { paintClay, paintGrass, heightToNormal } from './surfaces.js';
 import { cornerFast } from './corners.js';
+import { Home, HOME_DEFAULTS } from './home.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -38,6 +39,7 @@ const DEFAULTS = {
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', liquid: 0.3, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.16, nameWashBack: 0.26, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
+  home: HOME_DEFAULTS, // the loop held on its last frame, his bio on the court (see home.js)
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
@@ -64,6 +66,8 @@ scrub.type = 'range'; scrub.min = 0; scrub.max = 1000; scrub.step = 1;
 el('span', 'pdim', bar, 'Loop 1× · Space play · ⌘-click the wireframe link to tune the loop');
 const surfSeg = el('span', 'seg psurf', bar), surfBtns = [['grass', 'Grass'], ['clay', 'Clay'], ['fast', 'Fast'], ['cycle', 'Cycle']].map(([v, l]) => { const b = el('button', null, surfSeg, l); b.addEventListener('click', () => { P.view.surface = v; showSurface(); save(); if (UI.sel === 'court') showGroup(); }); return [v, b]; });
 const actBtn = el('button', 'pact', bar, 'Ball & players'); actBtn.addEventListener('click', () => { P.view.actors = !P.view.actors; showSurface(); save(); });
+const homeBtn = el('button', 'pact', bar, 'Home'); homeBtn.title = 'Hold the last frame and lay the bio on the court';
+homeBtn.addEventListener('click', () => { P.home.on = !P.home.on; homeBtn.classList.toggle('on', P.home.on); save(); if (UI.sel === 'home') showGroup(); });
 const back = el('a', 'plink', bar, 'Wireframe'); back.href = './';
 const stat = el('span', 'pstat', bar);
 function status(t, warn) { stat.textContent = t; stat.classList.toggle('warn', !!warn); }
@@ -410,6 +414,9 @@ function clayBounce(t) {
 }
 
 const club = new Club(scene, ground);
+const home = new Home(frame, cam, COURT, P, save);
+if (new URLSearchParams(location.search).has('home')) P.home.on = true;
+homeBtn.classList.toggle('on', P.home.on);
 window.__paint = { scene, cam, renderer, sun, courtCv, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get P() { return P; } };
 
 // ---------- net ----------
@@ -524,7 +531,7 @@ function tintRacket() { const r = P.racket; RM.frame.color.set(r.frame); RM.fram
 
 // ---------- panel: pick a thing, tune it ----------
 const tabs = el('div', 'ptabs', side), body = el('div', 'pbody', side);
-const GROUPS = [['court', 'Court'], ['club', 'Club'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['player', 'Player'], ['opp', 'Opponent'], ['light', 'Light'], ['loop', 'Loop']];
+const GROUPS = [['court', 'Court'], ['club', 'Club'], ['net', 'Net'], ['ball', 'Ball'], ['racket', 'Racket'], ['player', 'Player'], ['opp', 'Opponent'], ['light', 'Light'], ['loop', 'Loop'], ['home', 'Home']];
 const tabBtns = GROUPS.map(([k, t]) => { const b = el('button', null, tabs, t); b.addEventListener('click', () => { UI.sel = k; keepUI(); showGroup(); }); return [k, b]; });
 let panel = null;
 function live() { applyAll(); }
@@ -679,6 +686,16 @@ function showGroup() {
     num(L, 'clouds', 'Clouds (drawn sky)', '', { min: 0, max: 1, step: 0.05 });
     num(L, 'fog', 'Air (distance haze)', '', { min: 0, max: 0.03, step: 0.001, digits: 3 });
     num(L, 'exposure', 'Exposure', '', { min: 0.1, max: 3, step: 0.05 });
+  } else if (UI.sel === 'home') {
+    const H = P.home;
+    p.check(s, 'Hold the last frame, bio on the court', { get: () => H.on, set: (v) => { H.on = v; homeBtn.classList.toggle('on', v); } });
+    p.note(s, 'The cxg home header (photo, name, bio) laid on the court under the far baseline. Click the words on the court to edit them.');
+    col(H, 'lead', 'Name and bold line'); col(H, 'ink', 'Bio');
+    num(H, 'painted', 'Painted into the court', '', { min: 0, max: 1, step: 0.05 });
+    num(H, 'size', 'Copy size', '\u00d7', { min: 0.5, max: 2, step: 0.01 });
+    num(H, 'photo', 'Photo size', '\u00d7', { min: 0, max: 2.5, step: 0.01 });
+    num(H, 'top', 'Gap under the baseline', 'm', { min: 0, max: 3, step: 0.05 });
+    num(H, 'side', 'In from the singles lines', 'm', { min: -1.4, max: 2, step: 0.05 });
   } else if (UI.sel === 'loop') {
     p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');
     num(P, 'loopRate', 'Speed of the wireframe loop', '\u00d7', { min: 0.25, max: 4, step: 0.05 });
@@ -795,6 +812,7 @@ window.__paintTick = (dt) => {
     if (holdLeft > 0) { holdLeft -= dt; if (holdLeft <= 0) t = a; } // held on the last frame, then round again
     else { t += dt * P.loopRate * slowAt(t).f; if (t >= b) { if (P.endHold > 0) { t = b; holdLeft = Math.max(0, (fastDone() - b) / P.loopRate) + P.endHold; holdLen = holdLeft; } else t = a + (t - b); } }
   }
+  if (P.home.on) { t = b; holdLeft = 0; } // the home: held on the last frame
   t = Math.min(b, Math.max(a, t));
   camAt(t);
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
@@ -804,11 +822,12 @@ window.__paintTick = (dt) => {
   oppRacket.visible = P.opp.show && opp.ready;
   if (oppRacket.visible) { if (Math.abs(rk.L - oppL) > 1e-4) { oppL = rk.L; oppRacket.clear(); oppRacket.add(buildRacketModel(rk.L, RM2)); } opp.runPose(P.opp, P.player, oppRacket, t, oppPath, T.ballAt); }
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
-  const tx = t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
+  const tx = P.home.on ? b + 100 : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: long after, the fast court down and the clay settled // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   placeSurface(tx); clayBounce(tx);
   const gs = grassShare(); if (gs > 0) buildBlades(); blades.fade(gs);
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
+  home.update();
   renderer.render(scene, cam);
 };
 
