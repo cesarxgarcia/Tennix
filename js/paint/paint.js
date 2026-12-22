@@ -26,7 +26,7 @@ const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay just before the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
   cycle: { toClay: 0, clayLen: 0.35, toFast: 0.25, fastLen: 0.4 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
-  clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 1 }, // Roland Garros: crushed brick
+  clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 1, grains: 1 }, // Roland Garros: crushed brick
   grass: { base: '#3f7330', light: '#9a9a62', soil: '#806b52', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
@@ -287,7 +287,6 @@ function buildBlades() {
 // the dissolve: a second court a millimetre above the first, the next surface fading in on it
 const court2 = new THREE.Mesh(court.geometry, courtMat); court2.rotation.x = -Math.PI / 2; court2.position.y = 0.001; court2.receiveShadow = true; court2.visible = false; scene.add(court2);
 const surfMat = (k) => (k === 'fast' ? courtMat : SURF[k].mat);
-for (const m of [courtMat, SURF.clay.mat, SURF.grass.mat]) m.transparent = true; // so either can fade in over the other
 function surfaceAt(t) { // [the surface down, the one fading in over it, how far]
   const k = P.view.surface; if (k !== 'cycle') return [k, null, 0];
   const c = P.cycle, t1 = slowWin().ts - c.clayLen + c.toClay, t2 = bounceInfo().t + c.toFast; // the clay is down by the time the camera closes on the ball
@@ -301,9 +300,10 @@ function surfaceAt(t) { // [the surface down, the one fading in over it, how far
 let surfNow = ['fast', null, 0];
 function placeSurface(t) {
   const [a, b, w] = surfNow = surfaceAt(t);
-  court.material = surfMat(a); court.material.opacity = 1; court.material.depthWrite = true;
+  const see = (m, tr) => { if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } };
+  court.material = surfMat(a); see(court.material, false); court.material.opacity = 1; court.material.depthWrite = true; // the court down is solid, so whatever sits on it draws over it
   court2.visible = !!b && w > 0;
-  if (court2.visible) { court2.material = surfMat(b); court2.material.opacity = w; court2.material.depthWrite = false; }
+  if (court2.visible) { court2.material = surfMat(b); see(court2.material, true); court2.material.opacity = w; court2.material.depthWrite = false; }
 }
 const grassShare = () => (surfNow[0] === 'grass' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'grass' ? surfNow[2] : 0);
 const clayShare = () => (surfNow[0] === 'clay' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'clay' ? surfNow[2] : 0);
@@ -319,15 +319,15 @@ const markCv = document.createElement('canvas'); markCv.width = 256; markCv.heig
 { const g = markCv.getContext('2d'), rr = rng0(55);
   // pressed flat and darker where the ball sat; the clay scraped forward, a thin paler rim
   const blob = (x, y, rx, ry, a, c) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(0.75, `rgba(${c},${a * 0.7})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
-  blob(124, 64, 86, 36, 0.5, '150,70,44'); blob(120, 64, 70, 28, 0.35, '135,62,40'); // swept clean and pressed: darker, smooth
+  blob(124, 64, 88, 38, 0.7, '128,54,32'); blob(118, 64, 72, 30, 0.6, '104,42,26'); blob(112, 64, 46, 20, 0.45, '88,34,22'); // pressed flat where the ball sat: the damp clay under the dry top, dark, darkest where it hit first
   for (let i = 0; i < 70; i++) { const a = rr() * 6.283, d = 0.9 + rr() * 0.2, fw = Math.cos(a) > 0 ? 1.15 : 1; blob(124 + Math.cos(a) * 88 * d * fw, 64 + Math.sin(a) * 38 * d, 3 + rr() * 5, 2 + rr() * 3, 0.45, '222,142,104'); } // the clay pushed to the rim, most at the front
 }
 function rng0(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 const markTex = new THREE.CanvasTexture(markCv); markTex.colorSpace = THREE.SRGBColorSpace;
-const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshStandardMaterial({ map: markTex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 }));
-mark.rotation.x = -Math.PI / 2; mark.visible = false; scene.add(mark);
-const PUFF = 180, puffPos = new Float32Array(PUFF * 3), puffA = new Float32Array(PUFF), puffS = new Float32Array(PUFF), puffSeed = [];
-{ const r = rng0(77); for (let i = 0; i < PUFF; i++) { const a = r() * 6.283, fwdish = r() < 0.55; puffSeed.push({ a, fwd: fwdish, sp: 0.15 + r() * 0.45, up: 0.02 + r() ** 2 * 0.18, sz: 0.006 + r() * 0.02, life: 0.5 + r() * 0.9, del: r() * 0.06 }); } }
+const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.07), new THREE.MeshStandardMaterial({ map: markTex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 }));
+mark.rotation.x = -Math.PI / 2; mark.visible = false; mark.renderOrder = 2; scene.add(mark);
+const PUFF = 260, puffPos = new Float32Array(PUFF * 3), puffA = new Float32Array(PUFF), puffS = new Float32Array(PUFF), puffSeed = [];
+{ const r = rng0(77); for (let i = 0; i < PUFF; i++) { const a = r() * 6.283, fwdish = r() < 0.55; puffSeed.push({ a, fwd: fwdish, sp: 0.3 + r() * 1.1, up: 0.04 + r() ** 1.5 * 0.35, sz: 0.012 + r() * 0.035, life: 0.6 + r() * 1.2, del: r() * 0.05 }); } }
 const puffGeo = new THREE.BufferGeometry(); puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3)); puffGeo.setAttribute('a', new THREE.BufferAttribute(puffA, 1)); puffGeo.setAttribute('s', new THREE.BufferAttribute(puffS, 1));
 const puffMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { col: { value: new THREE.Color('#e3a582') }, vh: { value: 1000 } },
   vertexShader: 'attribute float a; attribute float s; varying float vA; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; gl_PointSize = s * projectionMatrix[1][1] * vh * 0.5 / -mv.z; gl_Position = projectionMatrix * mv; }',
@@ -335,7 +335,19 @@ const puffMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
     void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(col, vA * (1.0 - d * d));
     #include <colorspace_fragment>
     }` });
-const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; scene.add(puff);
+const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; puff.renderOrder = 3; scene.add(puff);
+// and the loose clay it throws: grains flung out in low arcs, mostly ahead of the ball, that land and stay
+const GR = 320, grPos = new Float32Array(GR * 3), grA = new Float32Array(GR), grS = new Float32Array(GR), grC = new Float32Array(GR * 3), grSeed = [];
+{ const r = rng0(91); for (let i = 0; i < GR; i++) { const fw = r() < 0.75, a = fw ? (r() - 0.5) * 1.6 : r() * 6.283, sp = fw ? 0.5 + r() * 2.2 : 0.2 + r() * 0.8;
+    grSeed.push({ a, fw, sp, up: 0.3 + r() ** 1.5 * 1.8, sz: 0.0025 + r() ** 2 * 0.006, del: r() * 0.02, lum: 0.8 + r() * 0.5 }); } }
+const grGeo = new THREE.BufferGeometry(); grGeo.setAttribute('position', new THREE.BufferAttribute(grPos, 3)); grGeo.setAttribute('a', new THREE.BufferAttribute(grA, 1)); grGeo.setAttribute('s', new THREE.BufferAttribute(grS, 1)); grGeo.setAttribute('c', new THREE.BufferAttribute(grC, 3));
+const grMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { vh: { value: 1000 } },
+  vertexShader: 'attribute float a; attribute float s; attribute vec3 c; varying float vA; varying vec3 vC; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vC = c; gl_PointSize = max(1.5, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: `varying float vA; varying vec3 vC;
+    void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(vC * (1.0 - 0.35 * (q.y + 0.5)), vA * smoothstep(1.0, 0.6, d));
+    #include <colorspace_fragment>
+    }` });
+const grains = new THREE.Points(grGeo, grMat); grains.frustumCulled = false; grains.visible = false; grains.renderOrder = 3; scene.add(grains);
 let bounce = null; // { t, p, d }: when and where the ball lands, and which way it was going
 function bounceInfo() {
   if (bounce && bounce.key === JSON.stringify(T.S.ball)) return bounce;
@@ -348,15 +360,27 @@ function clayBounce(t) {
   const share = clayShare(), on = share > 0, b = bounceInfo(), age = t - b.t;
   mark.visible = on && P.clay.mark > 0 && age >= 0;
   if (mark.visible) { mark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); mark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); mark.material.opacity = Math.min(1, P.clay.mark) * share; }
-  puff.visible = on && P.clay.puff > 0 && age >= 0 && age < 1.6;
-  if (!puff.visible) return;
   const side = new THREE.Vector3(-b.d.z, 0, b.d.x);
+  grains.visible = on && P.clay.grains > 0 && age >= 0;
+  if (grains.visible) {
+    const base = new THREE.Color(P.clay.base);
+    for (let i = 0; i < GR; i++) { const q = grSeed[i], u = Math.max(0, age - q.del), sp = q.sp * Math.sqrt(P.clay.grains), up = q.up * Math.sqrt(P.clay.grains);
+      const dx = q.fw ? b.d.x * Math.cos(q.a) + side.x * Math.sin(q.a) : Math.cos(q.a), dz = q.fw ? b.d.z * Math.cos(q.a) + side.z * Math.sin(q.a) : Math.sin(q.a);
+      const tl = 2 * up / 9.8, tt = Math.min(u, tl), skid = Math.max(0, u - tl), go = sp * tt + sp * 0.25 * (1 - Math.exp(-skid * 12)) / 12 * 12 * 0.1; // up and over, lands, skids a touch and stops
+      grPos[i * 3] = b.p.x + dx * go; grPos[i * 3 + 1] = 0.002 + Math.max(0, up * tt - 4.9 * tt * tt); grPos[i * 3 + 2] = b.p.z + dz * go;
+      grA[i] = (i < GR * Math.min(1, P.clay.grains) ? 1 : 0) * share; grS[i] = q.sz;
+      grC[i * 3] = base.r * q.lum; grC[i * 3 + 1] = base.g * q.lum * 0.97; grC[i * 3 + 2] = base.b * q.lum * 0.97; } // the loose top dressing: the court's own colour, some grains lighter, some darker
+    grGeo.attributes.position.needsUpdate = grGeo.attributes.a.needsUpdate = grGeo.attributes.s.needsUpdate = grGeo.attributes.c.needsUpdate = true;
+    grMat.uniforms.vh.value = renderer.domElement.height;
+  }
+  puff.visible = on && P.clay.puff > 0 && age >= 0 && age < 2;
+  if (!puff.visible) return;
   for (let i = 0; i < PUFF; i++) { const q = puffSeed[i], u = Math.max(0, age - q.del), k = u / q.life;
     // thrown out low and mostly forward, with the ball; slows in the air, drifts up a touch, thins out
     const dir = q.fwd ? b.d.clone().multiplyScalar(0.8).addScaledVector(side, Math.sin(q.a) * 0.6) : new THREE.Vector3(Math.cos(q.a), 0, Math.sin(q.a));
-    const go = q.sp * (1 - Math.exp(-u * 4)) / 4 * P.clay.puff;
-    puffPos[i * 3] = b.p.x + dir.x * go; puffPos[i * 3 + 1] = 0.005 + q.up * (1 - Math.exp(-u * 3)) * P.clay.puff; puffPos[i * 3 + 2] = b.p.z + dir.z * go;
-    puffA[i] = k >= 1 ? 0 : Math.min(1, u / 0.03) * (1 - k) ** 2 * 0.8 * share; puffS[i] = q.sz * (1 + k * 2.5) * Math.sqrt(P.clay.puff); }
+    const go = q.sp * (1 - Math.exp(-u * 3)) / 3 * P.clay.puff;
+    puffPos[i * 3] = b.p.x + dir.x * go; puffPos[i * 3 + 1] = 0.005 + q.up * (1 - Math.exp(-u * 2.5)) * P.clay.puff + 0.03 * u; // spreads, rises, hangs and drifts up puffPos[i * 3 + 2] = b.p.z + dir.z * go;
+    puffA[i] = k >= 1 ? 0 : Math.min(1, u / 0.03) * (1 - k) ** 1.5 * 0.75 * share; puffS[i] = q.sz * (1 + k * 4) * Math.sqrt(P.clay.puff); } // thinning as it spreads
   puffGeo.attributes.position.needsUpdate = puffGeo.attributes.a.needsUpdate = puffGeo.attributes.s.needsUpdate = true;
   puffMat.uniforms.vh.value = renderer.domElement.height;
 }
@@ -492,6 +516,7 @@ function showGroup() {
     num(c, 'rough', 'Roughness', '', { min: 0.5, max: 1, step: 0.01 });
     num(c, 'mark', 'The bounce mark', '', { min: 0, max: 1, step: 0.05 });
     num(c, 'puff', 'Dust puff at the bounce', '', { min: 0, max: 3, step: 0.05 });
+    num(c, 'grains', 'Loose clay thrown at the bounce', '', { min: 0, max: 3, step: 0.05 });
   } else if (UI.sel === 'court' && P.view.surface === 'cycle') {
     p.note(s, 'The loop runs all three: grass, then clay just before the camera closes on the ball, then fast after the bounce, just before the bird’s-eye. Pick Grass, Clay or Fast in the bar to tune one. The dissolves are timed in the Loop tab.');
   } else if (UI.sel === 'court' && P.view.surface === 'grass') {
