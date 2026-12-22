@@ -25,7 +25,9 @@ function crack(g, r, x, y, len, ang, px, depth = 0) {
     if (depth < 2 && r() < 0.06) crack(g, r, x, y, len * (0.2 + r() * 0.35), a + (r() < 0.5 ? 1 : -1) * (0.5 + r() * 0.8), px, depth + 1); }
   const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); };
   g.lineJoin = 'round'; g.lineCap = 'round';
-  path(); g.strokeStyle = 'rgba(235,240,245,0.05)'; g.lineWidth = px * 2.2; g.stroke();
+  // a raised ridge: the coat pushed up along the crack catches light on one side and shades the other
+  g.save(); g.translate(-px * 1.2, -px * 1.2); path(); g.strokeStyle = 'rgba(240,245,250,0.10)'; g.lineWidth = px * 2.4; g.stroke(); g.restore();
+  g.save(); g.translate(px * 1.2, px * 1.2); path(); g.strokeStyle = 'rgba(10,15,25,0.10)'; g.lineWidth = px * 2.4; g.stroke(); g.restore();
   path(); g.strokeStyle = `rgba(18,20,26,${0.55 - depth * 0.12})`; g.lineWidth = px * (depth ? 0.7 : 1); g.stroke();
 }
 
@@ -33,10 +35,16 @@ function crack(g, r, x, y, len, ang, px, depth = 0) {
 export function wearMarks(g, M, C, w, o) {
   const r = rng(98), { X, Z, sx } = M, px = 1;
   // 1. hairline cracks, lightly scattered; some run across a line
-  const nc = Math.round(14 * o.cracks);
+  const nc = Math.round(22 * o.cracks);
   for (let i = 0; i < nc; i++) {
     const x = (r() * 2 - 1) * (M.RW - 0.5), z = (r() * 2 - 1) * (M.RL - 0.5);
     crack(g, r, X(x), Z(z), (0.25 + r() ** 2 * 1.6) * sx, r() * Math.PI * 2, px);
+  }
+  // now and then a crack runs straight across a line (lines are laid over the coat and crack with it)
+  for (let i = 0; i < Math.round(6 * o.cracks); i++) {
+    const Ln = M.lines[Math.floor(r() * M.lines.length)], t = 0.1 + r() * 0.8, len = Math.hypot(Ln[2] - Ln[0], Ln[3] - Ln[1]);
+    const nx = (Ln[3] - Ln[1]) / len, nz = -(Ln[2] - Ln[0]) / len, x = Ln[0] + (Ln[2] - Ln[0]) * t + nx * 0.25, z = Ln[1] + (Ln[3] - Ln[1]) * t + nz * 0.25;
+    crack(g, r, X(x), Z(z), (0.5 + r() * 0.8) * sx, Math.atan2(-nz * sx, -nx * sx) + (r() - 0.5) * 0.6, px);
   }
   // 2. line paint chipped: small flakes gone at the edges (once in a while mid-line), showing the coat
   const total = M.lines.reduce((s, l) => s + Math.hypot(l[2] - l[0], l[3] - l[1]), 0);
@@ -131,37 +139,8 @@ function wobbly(g, n, cx, cy, rx, ry, amt, seed) {
   g.closePath();
 }
 
-// before the lines. o: { repairs, stains, inside: '#hex', outside: '#hex' }
+// before the lines: nothing at full resolution for now (puddle stains and streaks live in the soft macro map)
 export function publicSurface(g, M, C, o) {
-  const r = rng(4242), n = vnoise(31), { X, Z, sx, sz } = M, W = C.W / 2, L = C.half;
-  // 2. patched repairs: newer paint over old cracks or dips, a squarish trowel patch that never matches
-  const nr = Math.round(5 * o.repairs);
-  for (let i = 0; i < nr; i++) {
-    const inCourt = r() < 0.7, x = inCourt ? (r() * 2 - 1) * (W - 0.6) : (r() < 0.5 ? -1 : 1) * (W + 0.5 + r() * 2.5);
-    const z = (r() * 2 - 1) * (inCourt ? L - 0.8 : M.RL - 1);
-    const hw = (0.3 + r() * 1.1) * sx, hh = (0.25 + r() * 0.9) * sz, rot = (r() - 0.5) * 0.12, [cr, cg, cb] = rgbOf(inCourt ? o.inside : o.outside), k = 0.86 + r() * 0.1;
-    g.save(); g.translate(X(x), Z(z)); g.rotate(rot);
-    g.beginPath(); // a rough rectangle: corners off square, edges slightly wavy
-    const pts = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([a, b]) => [a + (r() - 0.5) * 0.25 * hw, b + (r() - 0.5) * 0.25 * hh]);
-    pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath();
-    g.fillStyle = `rgba(${Math.round(cr * k)},${Math.round(cg * k)},${Math.round(Math.min(255, cb * (k + 0.06)))},${0.55 + r() * 0.35})`; g.fill();
-    g.clip();
-    for (let s = 0; s < 14; s++) { // trowel arcs inside the patch
-      g.beginPath(); const cy = (r() * 2 - 1) * hh; g.ellipse((r() * 2 - 1) * hw, cy, hw * (0.4 + r() * 0.6), hh * (0.1 + r() * 0.2), (r() - 0.5) * 0.6, 0, Math.PI * 2);
-      g.strokeStyle = r() < 0.5 ? 'rgba(240,245,250,0.018)' : 'rgba(10,15,30,0.022)'; g.lineWidth = 6 + r() * 10; g.stroke(); }
-    g.restore();
-  }
-  // 3. dried puddles: rain sat in the low spots and left a pale silt film with a darker tide line
-  const ns = Math.round(6 * o.stains);
-  for (let i = 0; i < ns; i++) {
-    const x = (r() * 2 - 1) * (M.RW - 1.5), z = (r() * 2 - 1) * (M.RL - 1.5), rx = (0.5 + r() * 1.8) * sx, ry = rx * (0.5 + r() * 0.5), sd = r() * 50;
-    for (let ring = 0; ring < 3; ring++) {
-      const s = 1 - ring * (0.12 + r() * 0.1);
-      wobbly(g, n, X(x), Z(z), rx * s, ry * s, 0.35, sd + ring * 0.7);
-      if (ring === 0) { g.fillStyle = `rgba(215,215,200,${0.035 + r() * 0.03})`; g.fill(); }
-      g.strokeStyle = `rgba(70,65,55,${(0.035 + r() * 0.04) * (1 - ring * 0.3)})`; g.lineWidth = 1.2 + r() * 1.5; g.stroke();
-    }
-  }
 }
 
 // after the lines. o: { fade, scuffs, inside: '#hex' }
@@ -187,7 +166,7 @@ export function publicMarks(g, M, C, o) {
   // 2. shoe scuffs: grey rubber smears where feet stop and turn, behind the baselines and by the service line
   const zones = [[0, L + 0.6, 2.4, 0.9, 1], [0, -L - 0.6, 2.4, 0.9, 1], [0, L - 1.2, 2, 0.9, 0.5], [0, -L + 1.2, 2, 0.9, 0.5], [0, C.svc + 0.8, 1.5, 0.8, 0.35], [0, -C.svc - 0.8, 1.5, 0.8, 0.35]];
   const tot = zones.reduce((s, q) => s + q[4], 0);
-  for (let i = 0; i < 260 * o.scuffs; i++) {
+  for (let i = 0; i < 52 * o.scuffs; i++) {
     let p = r() * tot, q = zones[0]; for (const zz of zones) { p -= zz[4]; if (p <= 0) { q = zz; break; } }
     const x = q[0] + gauss(r) * q[2], z = q[1] + gauss(r) * q[3], len = (0.05 + r() ** 2 * 0.25) * sx, ang = r() * Math.PI * 2, bend = (r() - 0.5) * 1.2;
     g.save(); g.translate(X(x), Z(z)); g.rotate(ang); g.lineCap = 'round';
@@ -200,10 +179,13 @@ export function publicMarks(g, M, C, o) {
 
 // The large-scale wear for the court shader, at low resolution, in the macro map's blue channel:
 // sun-faded, chalky coat in uneven patches, and worn pale where players stand.
+const PUDDLES = (() => { const r = rng(4243), out = []; for (let i = 0; i < 6; i++) out.push([(r() * 2 - 1) * 7, (r() * 2 - 1) * 16, 0.7 + r() * 1.6]); return out; })();
 export function fadeField(x, z, C, o, n) {
   const L = C.half, wx = fbm(n, x * 0.18 + 3, z * 0.18, 3) - 0.5, wz = fbm(n, x * 0.18, z * 0.18 - 5, 3) - 0.5; // warp, so the patches twist
   const sun = sstep(0.5, 0.72, fbm(n, x / 5 + wx * 2, z / 5 + wz * 2, 5));
   const busy = Math.exp(-((x / 2.6) ** 2) - (((Math.abs(z) - L - 0.4) / 1.6) ** 2)) + 0.28 * Math.exp(-((x / 1.6) ** 2) - (((Math.abs(z) - C.svc) / 1.0) ** 2));
-  return Math.min(1, o.fade * (0.32 * sun + 0.3 * busy * (0.35 + 1.3 * (fbm(n, x * 1.3, z * 1.3, 4) - 0.25))));
+  let pud = 0; for (const [px, pz, pr] of PUDDLES) { const d = Math.hypot((x - px) / pr, (z - pz) / (pr * 0.7)) + (fbm(n, x * 0.9 + px, z * 0.9 - pz, 3) - 0.5) * 0.9;
+    pud = Math.max(pud, 1 - sstep(0.35, 1.25, d)); } // dried puddles: a pale silt film that thins out to nothing at the edge
+  return Math.min(1, (o.stains ?? 1) * 0.28 * pud + o.fade * (0.32 * sun + 0.3 * busy * (0.35 + 1.3 * (fbm(n, x * 1.3, z * 1.3, 4) - 0.25))));
 }
 export { vnoise, fbm };
