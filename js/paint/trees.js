@@ -1,6 +1,6 @@
 // Real trees as cut-outs: each Poly Haven tree was rendered from 8 sides (colour and surface
-// direction), see assets/CREDITS.md. Every tree here is a card that turns to the camera, shows
-// the side it would show, and is lit by the scene's sun and sky, so moving the sun moves its light.
+// direction), see assets/CREDITS.md. Every tree here is a fixed card that faces the court and shows
+// the side seen from the court, and is lit by the scene's sun and sky, so moving the sun moves its light.
 import * as THREE from 'three';
 
 export const KINDS = [ // one row each in the atlas; frame = size of one picture, in metres
@@ -21,7 +21,7 @@ varying vec2 vUv; varying float vPhi; varying vec3 vTint; varying float vH;
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 void main() {
-  vec2 d = cameraPosition.xz - iPos.xz; float phi = atan(d.x, d.y);
+  vec2 d = -iPos.xz; float phi = atan(d.x, d.y); // faces the court, fixed: no turning, no swapping sides as the camera moves
   vec3 right = vec3(cos(phi), 0.0, -sin(phi));
   vec3 wp = iPos + right * position.x * iSize + vec3(0.0, position.y * iSize, 0.0);
   float k = mod(floor((phi - iYaw) / (6.2831853 / uN) + 0.5), uN);
