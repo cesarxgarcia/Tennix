@@ -46,7 +46,7 @@ export const HOME_DEFAULTS = {
   dust: 1, // dust and grains thrown up at each hit
   shake: 1, // the jolt at each of the name's hits and each heavy landing
   // the hover
-  shrink: 0.8, // the glass is this much of the size it is framed at: pulled up toward the camera, it grows into its frame
+  shrink: 0.65, // the glass is this much of the size it is framed at: pulled up toward the camera, it grows into its frame
   sep: 0.6, // m between stacked screens when pulled (the front one above), so they knock into each other as they fall
   glassBounce: 0.3, // glass on glass
   crackAt: 2, // the knocks a slab takes before it cracks (each hard landing counts about (speed/10 m/s)²); chips fly from the second hard knock on
