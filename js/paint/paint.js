@@ -513,6 +513,7 @@ const ballMat = new THREE.MeshPhysicalMaterial({ map: skinTex, bumpMap: bumpTex,
 const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 256, 192), ballMat); ball.castShadow = true; scene.add(ball);
 // the nap: real fibres standing off the core (see fibres.js)
 const fibreMat = fibreMaterial(), fibres = new THREE.LineSegments(new THREE.BufferGeometry(), fibreMat); fibres.frustumCulled = false; ball.add(fibres);
+const fibreAt = new THREE.Vector3();
 fibres.onBeforeRender = () => {
   fibreMat.uniforms.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
   fibreMat.uniforms.sunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
@@ -526,7 +527,7 @@ function paintBall() {
   for (const t of [skinTex, bumpTex, roughTex, sheenTex, dispTex, furTex]) t.needsUpdate = true;
   ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
   ballMat.displacementScale = b.groove / 1000; ballMat.displacementBias = -b.groove / 1000; // felt top at the ball's radius
-  fibres.geometry.dispose(); fibres.geometry = buildFibres({ count: b.fibres, len: b.hair, lean: b.lean, curl: b.curl, seamW: b.seamW, bleed: b.bleed }, R); fibres.visible = b.hair > 0;
+  fibres.geometry.dispose(); fibres.geometry = buildFibres({ count: b.fibres, len: b.hair, lean: b.lean, curl: b.curl, seamW: b.seamW, bleed: b.bleed }, R); fibres.geometry.computeBoundingSphere(); fibres.geometry.boundingSphere.radius *= 1.5; fibres.frustumCulled = true; fibres.visible = b.hair > 0; // skipped when the ball is out of frame
 }
 
 // ---------- racket ----------
@@ -929,6 +930,7 @@ window.__paintTick = (dt) => {
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
   const tx = homeLanded ? b + homeClock * P.loopRate : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   stepClay(dt); placeSurface(tx); clayBounce(tx);
+  { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
   const gs = grassShare(); if (gs > 0) buildBlades(); blades.fade(gs);
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
