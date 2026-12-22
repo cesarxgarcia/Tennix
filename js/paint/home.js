@@ -41,6 +41,7 @@ export const HOME_DEFAULTS = {
   bodyStep: 0.012, // s between the bio's letters
   jitter: 0.35, // how uneven the rhythm is
   depth: 1.6, // cm, the deepest point of the cut (the old rounded cut; the V-cut's depth comes from bevel)
+  under: '#a39d92', // what the cut lays bare under the court's paint: dark concrete
   vcut: true, // letters cut as a V: two flat facets meeting at a sharp spine down each stroke, as in stone
   bevel: 1, // the facets' steepness: depth over half the stroke's width (1 = 45°)
   glass: false, // the devices and the photo coin (off while we work the type)
@@ -97,7 +98,7 @@ const GROOVE_FRAG = `uniform vec2 uHalf, uRes; uniform float uRad, uW, uK, uSat,
 // the cut: a V-groove from the letters' depth map, each texel arriving at its letter's time; lit by the sun.
 // Drawn as 2x multiply over the court (0.5 = no change), so the court's own colour and grain stay in the cut.
 const CUT_VERT = `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const CUT_HEAD = `uniform sampler2D tD, tT; uniform vec2 uTex; uniform vec4 uBox; uniform float uT, uTmax, uDur, uDepth, uTexel, uDark, uFlash, uGlow; uniform vec3 uSun, uGlowCol;
+const CUT_HEAD = `uniform sampler2D tD, tT; uniform vec2 uTex; uniform vec4 uBox; uniform float uT, uTmax, uDur, uDepth, uTexel, uDark, uFlash, uGlow, uPxD; uniform vec3 uSun, uGlowCol, uUnder;
   varying vec3 vW;
   float tOf(vec2 uv) { vec4 e = texture2D(tT, uv); return (e.r * 65280.0 + e.g * 255.0) / 65535.0 * uTmax; }
   float dep(vec2 uv) { float p = clamp((uT - tOf(uv)) / uDur, 0.0, 1.0); return texture2D(tD, uv).r * p; }`;
@@ -128,23 +129,57 @@ function edt(m, w, h) {
   for (let y = 0; y < h; y++) pass(w, (x) => g[y * w + x], (x, val) => { g[y * w + x] = val; });
   const out = new Float32Array(w * h); for (let i = 0; i < w * h; i++) if (g[i] > 0) out[i] = Math.max(0, Math.sqrt(g[i]) - 1 + m[i * 4] / 255); return out;
 }
+// the V-cut: a hole in the court. The paint is gone where it is cut, so what shows is what lies under it (dark concrete),
+// lit by the sun on each facet, and the wall on the sun's side throws its shadow across the cut (marched over the depth map)
+const CUT_FRAG_V = CUT_HEAD + `
+  float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), f.x), f.y); }
+  void main() {
+    vec2 sz = uBox.zw - uBox.xy, uv = (vW.xz - uBox.xy) / sz;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
+    float e = texture2D(tD, uv).r; if (e < 0.001) discard;
+    float age = uT - tOf(uv); if (age <= 0.0) discard;
+    float d = e * clamp(age / uDur, 0.0, 1.0);
+    float a = clamp(d * uPxD - 1.6 * vn(vW.xz * 260.0) * (1.0 - texture2D(tD, uv).g), 0.0, 1.0); // the cut's edge: broken a pixel or two, as cut ground breaks
+    float dx = (dep(uv + vec2(uTex.x, 0.0)) - dep(uv - vec2(uTex.x, 0.0))) * uDepth / (2.0 * uTexel);
+    float dz = (dep(uv + vec2(0.0, uTex.y)) - dep(uv - vec2(0.0, uTex.y))) * uDepth / (2.0 * uTexel);
+    vec2 g = vec2(vn(vW.xz * 900.0) - vn(vW.xz * 900.0 + 7.3), vn(vW.xz * 900.0 + 3.1) - vn(vW.xz * 900.0 + 9.7)); // chisel grain
+    vec3 n = normalize(vec3(dx + 0.25 * g.x, 1.0, dz + 0.25 * g.y));
+    // the shadow: from this point toward the sun, does the court (or the cut's other wall) stand above the ray?
+    float sh = 1.0, h0 = -d * uDepth; vec2 sxz = uSun.xz; float L = length(sxz);
+    if (L > 1e-3 && h0 < -1e-4) { vec2 dir = sxz / L; float sl = uSun.y / L, Lm = -h0 / sl;
+      for (int i = 0; i < 20; i++) { float t = Lm * (float(i) + 0.5) / 20.0; vec2 q = uv + dir * t / sz;
+        float ter = -dep(q) * uDepth, ray = h0 + t * sl; sh = min(sh, smoothstep(-0.0015, 0.0005, ray - ter)); } }
+    float sun = max(dot(n, uSun), 0.0) / max(uSun.y, 0.05) * sh;
+    float amb = 0.5 * (1.0 - (0.4 + uDark) * d); // the sky: the walls hide more of it the deeper the point (a 90-degree V sees ~70% at its spine)
+    float grit = 0.82 + 0.3 * vn(vW.xz * 350.0) + 0.18 * (hsh(floor(vW.xz * 600.0)) > 0.93 ? 1.0 : 0.0) - 0.1 * vn(vW.xz * 40.0);
+    vec3 col = uUnder * grit * (amb + (1.0 - 0.5) * sun);
+    col = mix(col, vec3(0.92), uFlash * exp(-age * 9.0) * 0.6); // the hit: dust for a moment
+    col *= 1.0 - 0.7 * texture2D(tD, uv).g; // a hairline crack: too narrow for light to reach its bottom
+    gl_FragColor = vec4(col, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
 // one section's cut: its own maps over its own room
 class Cut {
   constructor(scene) {
     this.u = { tD: { value: null }, tT: { value: null }, uTex: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() }, uT: { value: -1 }, uTmax: { value: 1 }, uDur: { value: 0.05 },
-      uDepth: { value: 0.016 }, uTexel: { value: 0.01 / S }, uDark: { value: 0.45 }, uFlash: { value: 0.6 }, uGlow: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlowCol: { value: new THREE.Color('#eaf6ff') } };
+      uDepth: { value: 0.016 }, uTexel: { value: 0.01 / S }, uDark: { value: 0.45 }, uFlash: { value: 0.6 }, uGlow: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlowCol: { value: new THREE.Color('#eaf6ff') }, uPxD: { value: 20 }, uUnder: { value: new THREE.Color() } };
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
     this.cut = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG, transparent: true, depthWrite: false,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2 }));
     this.cut.position.y = 0.0006; this.cut.renderOrder = 1;
     this.cut.visible = false; scene.add(this.cut);
+    this.cutV = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG_V, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    this.cutV.position.y = 0.0006; this.cutV.renderOrder = 1; this.cutV.visible = false; scene.add(this.cutV);
   }
   set(D, Tm, w, h, R, Tmax) {
     const dtx = (arr, filt) => { const x = new THREE.DataTexture(arr, w, h, THREE.RGBAFormat); x.magFilter = x.minFilter = filt; x.needsUpdate = true; return x; };
     this.u.tD.value?.dispose(); this.u.tT.value?.dispose();
     this.u.tD.value = dtx(D, THREE.LinearFilter); this.u.tT.value = dtx(Tm, THREE.NearestFilter);
     this.u.uTex.value.set(1 / w, 1 / h); this.u.uTmax.value = Tmax; this.u.uBox.value.set(R.x0, R.z0, R.x1, R.z1);
-    for (const m of [this.cut]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
+    for (const m of [this.cut, this.cutV]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
   }
 }
 
@@ -369,9 +404,9 @@ export class Home {
       for (const L of sizes.values()) { const m = px(L.cv[0]), dd = edt(m, w, h); for (let i = 0; i < w * h; i++) if (dd[i] > dist[i]) dist[i] = dd[i]; }
       let dm = 0; for (let i = 0; i < w * h; i++) if (dist[i] > dm) dm = dist[i];
       const km = px(kC), kb = px(blur(kC, 0.6 * S));
-      for (let i = 0; i < w * h; i++) { const o = i * 4; let d = dm ? dist[i] / dm : 0; if (km[o]) d = Math.max(d, 0.55 * v(km[o], kb[o]) * 0.25);
+      for (let i = 0; i < w * h; i++) { const o = i * 4; let d = dm ? dist[i] / dm : 0; if (km[o]) { const k = v(km[o], kb[o]); d = Math.max(d, 0.55 * k * 0.25); if (!dist[i]) D[o + 1] = Math.round(255 * Math.min(1, k * 1.5)); }
         D[o] = Math.round(255 * Math.min(1, d)); D[o + 3] = 255; Tm[o] = tt[o]; Tm[o + 1] = tt[o + 1]; Tm[o + 3] = 255; }
-      sec.cut.dm = dm / S; // cm: the deepest spine's distance from its edge
+      sec.cut.dm = dm / S; sec.cut.u.uPxD.value = dm; // cm: the deepest spine's distance from its edge; px of it, for the soft edge
     } else {
       const layers = [...sizes.values()].map((L) => { const big = L.size >= 30; return [px(L.cv[0]), px(blur(L.cv[0], (big ? 0.075 : 0.04) * L.size * S)), 1]; });
       layers.push([px(kC), px(blur(kC, 0.6 * S)), 0.55]);
@@ -488,7 +523,7 @@ export class Home {
     if (!this.ready) return;
     const H = this.P.home, on = H.on;
     this.dust.visible = this.grains.visible = on;
-    for (const s of this.secs) s.cut.cut.visible = on && !s.cut.off;
+    for (const s of this.secs) { const v = on && !s.cut.off, V = H.vcut && !!s.cut.dm; s.cut.cut.visible = v && !V; s.cut.cutV.visible = v && V; s.cut.u.uUnder.value.set(H.under); }
     for (const sl of this.slabs) sl.face.group.visible = on && sl.dropped;
     if (!on) return;
     if (this.active) this.T += dt;
@@ -646,7 +681,7 @@ export class Home {
   hit(e) {
     const H = this.P.home, heavy = e.kind === 'name', mid = e.kind === 'title';
     // the chalky puff
-    const n = Math.round((heavy ? 50 : mid ? 14 : 2) * H.dust), chalk = new THREE.Color('#e9f0f6');
+    const n = Math.round((heavy ? 50 : mid ? 14 : 2) * H.dust), chalk = new THREE.Color(H.under).lerp(new THREE.Color('#ffffff'), 0.55); // concrete dust
     for (let i = 0; i < n; i++) { const j = this.dI = (this.dI + 1) % this.DN, a = Math.random() * Math.PI * 2, sp = heavy ? rnd(0.6, 3) : rnd(0.2, 1);
       this.dP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.dP[j * 3 + 1] = 0.01; this.dP[j * 3 + 2] = e.z + rnd(-0.2, 0.2) * e.size / 100;
       this.dV[j * 3] = Math.cos(a) * sp; this.dV[j * 3 + 1] = heavy ? rnd(0.5, 2.4) : rnd(0.2, 0.9); this.dV[j * 3 + 2] = Math.sin(a) * sp;
@@ -657,7 +692,8 @@ export class Home {
     for (let i = 0; i < m; i++) { const j = this.gI = (this.gI + 1) % this.GN, a = Math.random() * Math.PI * 2, sp = heavy ? rnd(0.3, 2.6) : mid ? rnd(0.2, 1.4) : rnd(0.1, 0.6);
       this.gP[j * 3] = e.x + rnd(-0.5, 0.5) * e.w; this.gP[j * 3 + 1] = 0.005; this.gP[j * 3 + 2] = e.z + rnd(-0.25, 0.25) * e.size / 100;
       this.gV[j * 3] = Math.cos(a) * sp; this.gV[j * 3 + 1] = heavy ? rnd(0.4, 2.2) : mid ? rnd(0.3, 1.3) : rnd(0.1, 0.6); this.gV[j * 3 + 2] = Math.sin(a) * sp;
-      c.copy(base).lerp(new THREE.Color('#ffffff'), rnd(0.15, 0.55)).multiplyScalar(rnd(0.85, 1.1)); // the court ground up: paler than its coat
+      if (Math.random() < 0.75) c.set(H.under).multiplyScalar(rnd(0.7, 1.15)); // what the cut digs out: crumbs of the concrete under the court
+      else c.copy(base).lerp(new THREE.Color('#ffffff'), rnd(0.05, 0.3)).multiplyScalar(rnd(0.85, 1.1)); // and flakes of its paint
       this.gC[j * 3] = c.r; this.gC[j * 3 + 1] = c.g; this.gC[j * 3 + 2] = c.b;
       this.gS[j] = (heavy ? rnd(0.008, 0.028) : mid ? rnd(0.007, 0.022) : rnd(0.005, 0.016)); this.gA[j] = 1; this.gM[j] = 1; }
     if (heavy) this.shakeV = Math.min(0.004, this.shakeV + 0.0022);
