@@ -1175,24 +1175,31 @@ function followDir() { // the flight's direction on the ground, and the right of
 // On the ball's own line, Behind metres back along it (so it looks up while the ball climbs);
 // until the ball is that far out, on the line drawn back from the racket.
 // Chase: the gap to the ball breathes instead of staying fixed. At contact the ball leaps away
-// while the camera starts from rest; the camera then speeds up and eases back in, settling at
-// Behind without ever overshooting it (a critically damped chase; Chase is its time in seconds,
-// and the gap peaks that long after contact). 0 keeps the gap fixed.
+// from the camera (which keeps its own speed); the camera then speeds up and eases back in, settling at
+// Behind without ever overshooting it. Chase is its time in seconds; 0 keeps the gap fixed.
 let chaseMemo = { sig: '', t0: 0, dt: 0.002, e: null };
 function chaseGap(t) {
   const F = S.camera.follow, tau = F.chase || 0;
   if (tau <= 0) return 0;
   const tEnd = keys.length ? keys[keys.length - 1].t : S.timing.duration;
-  const sig = JSON.stringify([S.ball, S.timing, tau, tEnd]);
+  const sig = JSON.stringify([S.ball, S.timing, tau, tEnd, S.shots, F.back]);
   if (chaseMemo.sig !== sig) {
     const t0 = S.timing.ballStart, dt = 0.002, n = Math.ceil((tEnd + 0.1 - t0) / dt) + 1;
     const vb = new Float64Array(n), a = new V3(), b = new V3();
     for (let i = 0; i < n; i++) { const tt = t0 + i * dt; ballAt(tt, a); ballAt(tt + 1e-3, b); vb[i] = a.distanceTo(b) / 1e-3; }
+    // It starts from where the camera really is at contact and its speed there, so nothing
+    // jolts: the ball visibly pulls away first, then the camera's push
+    // builds up and reels it back in (a smooth third-order chase, all three poles at 1/Chase).
+    const c = new V3().fromArray(S.ball.contact), tan = ballAt(t0 + 0.02, new V3()).sub(c).normalize();
+    const h = 0.01, qm = new V3(), q0 = new V3(), qp = new V3();
+    rig.at(t0 - h, rigTmp); qm.copy(rigTmp.pos); rig.at(t0, rigTmp); q0.copy(rigTmp.pos); rig.at(t0 + h, rigTmp); qp.copy(rigTmp.pos);
+    const vc0 = qp.distanceTo(qm) / (2 * h), ac0 = 0; // the camera's own speed at contact; it carries on from there
+    const k = Math.min(10, n - 1), ab0 = (vb[k] - vb[0]) / (k * dt);
     const w = 1 / tau, e = new Float64Array(n);
-    let x = 0, v = vb[0]; // the camera is at rest as the ball leaves: the gap opens at the ball's speed
+    let x = Math.max(0, q0.distanceTo(c) - Math.max(0, F.back)), v = vb[0] - vc0, acc = ab0 - ac0;
     for (let i = 0; i < n; i++) {
       e[i] = x;
-      if (i < n - 1) { v += ((vb[i + 1] - vb[i]) / dt - 2 * w * v - w * w * x) * dt; x += v * dt; }
+      if (i < n - 1) { acc += (-3 * w * acc - 3 * w * w * v - w * w * w * x) * dt; v += acc * dt; x += v * dt; }
     }
     chaseMemo = { sig, t0, dt, e };
   }
@@ -1230,7 +1237,7 @@ function camPos(t, out) {
   if (!F || !F.on || !keys.length || !sol || !sol.ok) return out.copy(rigTmp.pos);
   const { t0, tc, tR, tE } = followTimes();
   if (t <= t0) return out.copy(rigTmp.pos);
-  if (t < tc) { const u = (t - t0) / (tc - t0), w = u * u * (3 - 2 * u); return out.copy(rigTmp.pos).lerp(followAt(t, fTmp), w); }
+  if (t < tc) { const u = (t - t0) / (tc - t0), w = u * u * u * (u * (6 * u - 15) + 10); return out.copy(rigTmp.pos).lerp(followAt(t, fTmp), w); } // eases on and off the line with no jolt
   // the pull starts Ease-in seconds before Pulled at, so it has longer to build; the aim keeps
   // the ball framed while it does
   const lead = clamp(F.lead ?? 0.3, 0, Math.max(0, tR - tc)), tP = tR - lead;
