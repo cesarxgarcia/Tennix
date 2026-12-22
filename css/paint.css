@@ -36,6 +36,9 @@ html.homeonly #paint { grid-template-columns: minmax(0, 1fr); }
 html.homeonly #paint .pside { display: none; }
 html.homeonly #paint .stage { background: #000; }
 html.homeonly #paint .pbar { justify-content: center; }
-html.homeonly #paint .pbar > :not(.prefresh) { display: none; }
+html.homeonly #paint .pbar > :not(.prefresh):not(.pstep) { display: none; }
 #paint .prefresh { display: none; }
 html.homeonly #paint .prefresh { display: inline-block; }
+html.homeonly #paint .pstep { display: inline-flex; align-items: center; gap: 6px; margin-left: 18px; }
+html.homeonly #paint .pstep button { width: 24px; padding: 2px 0; }
+html.homeonly #paint .pstep .pval { font-family: 'IBM Plex Mono', ui-monospace, monospace; min-width: 3ch; text-align: center; }

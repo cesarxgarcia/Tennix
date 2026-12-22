@@ -452,6 +452,16 @@ homeBtn.classList.toggle('on', P.home.on); loopBox.checked = !P.home.on;
 let homeLanded = false, homeClock = 0;
 function replayHome() { t = T.range()[0]; holdLeft = 0; homeLanded = false; homeClock = 0; grOff.fill(0); grVel.fill(0); home.reset(); setPlaying(true); } // from the top of the loop
 refreshBtn.addEventListener('click', () => dropAgain());
+// ?paint&home: a stepper for the photo's lean toward you when pulled (kept across reloads)
+if (HOMEONLY) {
+  const KEY = 'tennix.photoTilt', st = el('span', 'pstep', bar); el('span', 'plab', st, 'Photo tilt');
+  const dn = el('button', null, st, '\u2212'), val = el('span', 'pval', st), up = el('button', null, st, '+');
+  try { const v = localStorage.getItem(KEY); if (v != null) P.home.photoTilt = +v; } catch (e) {}
+  const show = () => { const sl = home.secs[0].slabs[0]; const v = P.home.photoTilt ?? (sl.slot ? Math.round(home.photoFull(sl)) : 0); val.textContent = v + '\u00b0'; return v; };
+  const step = (dv) => { P.home.photoTilt = Math.max(-30, Math.min(90, show() + dv)); try { localStorage.setItem(KEY, P.home.photoTilt); } catch (e) {} show(); };
+  dn.addEventListener('click', () => step(-1)); up.addEventListener('click', () => step(1));
+  setTimeout(show, 500);
+}
 function dropAgain() { grOff.fill(0); grVel.fill(0); home.reset(); if (homeLanded) { homeClock = 0; home.land(); } }
 let homeKey = '', homeT = null; // the cut is redrawn when its words or room change
 function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H.side, H.size, H.photo, H.name, H.bold, H.body, H.stampAt, H.nameStep, H.titleStep, H.bodyStep, H.pad, H.shrink, H.jitter, H.cracks, P.court.lineW, P.court.baseW]);

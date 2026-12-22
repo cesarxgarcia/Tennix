@@ -49,6 +49,7 @@ export const HOME_DEFAULTS = {
   shrink: 0.65, // the glass is this much of the size it is framed at: pulled up toward the camera, it grows into its frame
   sep: 0.6, // m between stacked screens when pulled (the front one above), so they knock into each other as they fall
   glassBounce: 0.3, // glass on glass
+  photoTilt: null, // degrees the photo, pulled, leans its face toward the camera (null: square to the camera)
   crackAt: 2, // the knocks a slab takes before it cracks (each hard landing counts about (speed/10 m/s)²); chips fly from the second hard knock on
   snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
   letGo: 0.2, // s between the far side and the near side starting to sag
@@ -393,7 +394,8 @@ export class Home {
         const c = this.cam.position, y = c.y * (1 - H.shrink) + (sl.slot.up ? H.sep : 0) + 0.02 * Math.sin(performance.now() / 600 + sl.order), fr = y / c.y;
         const w = H.snap, K = w * w, Cd = 2 * 0.6 * w, tgt = new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
         const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
-        const qc = b.quaternion, qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
+        const qc = b.quaternion; let qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
+        if (sl.kind === 'disc') { const tq = this.photoLean(sl); qe = new CANNON.Quaternion(tq.x, tq.y, tq.z, tq.w).mult(qe); } // the photo leans toward you
         if (qe.w < 0) { qe.x = -qe.x; qe.y = -qe.y; qe.z = -qe.z; qe.w = -qe.w; }
         const I = m * (sl.hx * sl.hx + sl.hz * sl.hz) / 4;
         b.applyTorque(new CANNON.Vec3(qe.x * 2, qe.y * 2, qe.z * 2).scale(K * I).vsub(b.angularVelocity.scale(Cd * I)));
@@ -453,6 +455,15 @@ export class Home {
       sl.face.group.quaternion.copy(new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).multiply(this.qFlat));
     }
   }
+  // the photo, pulled: its face turned from straight up toward the camera (pulled, it sits on the camera's line through its place, so that line is the way to the camera), by photoTilt degrees (all the way: square to the camera)
+  photoFull(sl) { const c = this.cam.position, p = sl.slot, d = new THREE.Vector3(c.x - p.x, c.y, c.z - p.z).normalize(); return THREE.MathUtils.radToDeg(Math.acos(Math.min(1, d.y))); }
+  photoLean(sl) {
+    const c = this.cam.position, p = sl.slot, d = new THREE.Vector3(c.x - p.x, c.y, c.z - p.z).normalize(), up = new THREE.Vector3(0, 1, 0);
+    const full = Math.acos(Math.min(1, d.y)), t = this.P.home.photoTilt == null ? full : THREE.MathUtils.degToRad(this.P.home.photoTilt);
+    const ax = up.clone().cross(d); if (ax.lengthSq() < 1e-9) return new THREE.Quaternion();
+    return new THREE.Quaternion().setFromAxisAngle(ax.normalize(), t);
+  }
+
   // ---------- knocks: a jolt, chips, cracks ----------
   knock(sl, e) {
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), now = this.T; if (!this.active || v < 1.5) return;
