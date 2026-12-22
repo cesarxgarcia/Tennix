@@ -254,7 +254,7 @@ export class Player {
     for (const [s, sg, off] of [['l', -1, 0], ['r', 1, Math.PI]]) {
       const a = ph + off, cyc = Math.floor(a / (2 * Math.PI)), u = a / (2 * Math.PI) - cyc; // u: 0..0.38 on the ground, then in the air
       const side = right.clone().multiplyScalar(sg * (0.17 * (1 - kRun) + 0.09 * kRun));
-      let A;
+      let A, inAir = 0;
       if (kRun < 0.02) A = G.clone().add(side).setY(this.footH);
       else {
         // where this foot lands: under the body a little ahead of the hips, read from the path at that moment
@@ -262,13 +262,20 @@ export class Player {
           for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (path(m).s < want) lo = m; else hi = m; } return lo; };
         const P0 = plant(tOf(cyc)), P1 = plant(tOf(cyc + 1));
         const air = Math.min(1, Math.max(0, (u - 0.38) / 0.62)), lift = Math.sin(air * Math.PI) * (0.1 + 0.22 * kRun) + Math.max(0, Math.sin(air * Math.PI * 1.6 - 0.4)) * 0.2 * kRun;
+        inAir = u < 0.38 ? 0 : sm(0, 0.2, air) * (1 - sm(0.8, 1, air)) * sm(0.02, 0.4, kRun);
         A = (u < 0.38 ? P0.clone() : P0.clone().lerp(P1, air * air * (3 - 2 * air))).add(side).setY(this.footH + lift);
         A.lerp(G.clone().add(side).setY(this.footH), 1 - sm(0.02, 0.4, kRun));
       }
       A.y += 0.06 * split;
       const K = hip.clone().lerp(A, 0.5).addScaledVector(fwd, 0.4).addScaledVector(right, sg * 0.05);
       twoBone(B['thigh_' + s], B['calf_' + s], B['foot_' + s], A, K);
-      set('foot_' + s, this.frameQ(fwd.clone().addScaledVector(right, sg * 0.15).normalize(), UP));
+      // the foot: flat on the court while it's down; in the air it hangs off the shin as an ankle
+      // lets it, square to the shin and pointed a little, never twisted out
+      const flat = this.frameQ(fwd.clone().addScaledVector(right, sg * 0.08).normalize(), UP);
+      const shinUp = wp(B['calf_' + s]).sub(wp(B['foot_' + s])).normalize(), toe = fwd.clone().addScaledVector(shinUp, -fwd.dot(shinUp)).normalize();
+      const lat = new V().crossVectors(shinUp, toe).normalize(), t1 = toe.clone().applyAxisAngle(lat, rad(18)), t2 = toe.clone().applyAxisAngle(lat, -rad(18));
+      const hang = this.frameQ(t1.y < t2.y ? t1 : t2, shinUp); // pointed: toes down
+      set('foot_' + s, flat.clone().slerp(hang, inAir));
     }
     // the racket in his right hand: up in front, ready; pumping as he runs; out toward the ball as he reaches
     const Sr = wp(B.upperarm_r), Sl = wp(B.upperarm_l), down = new V(0, -1, 0), sw = Math.sin(ph) * kRun;
