@@ -9,7 +9,7 @@ import { R } from '../ball.js';
 import { paintSkin } from '../ballskin.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
-import { wearSurface, wearMarks } from './wear.js';
+import { wearSurface, wearMarks, macroMap } from './wear.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -18,8 +18,8 @@ const rad = (d) => d * Math.PI / 180;
 // ---------- looks (paint.json) ----------
 const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
-  court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.1, grain: 0.6, rough: 0.8, wear: 0.6 }, // AO: lighter blue in play, darker around
-  net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.045 },
+  court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1 }, // AO: lighter blue in play, darker around
+  net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
   racket: { show: true, frame: '#17191d', accent: '#d9ef3b', strings: '#e8eaec', grip: '#f1f1f1' },
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
@@ -173,8 +173,10 @@ function paintCourt() {
   wearSurface(g, M, COURT, c.wear);
   g.fillStyle = c.lines;
   const lw = c.lineW, bw = c.baseW;
-  const hl = (x1, x2, z, w) => { g.fillRect(X(x1), Z(z - w / 2), (x2 - x1) * sx, w * sz); M.lines.push([x1, z - w / 2, x2, z - w / 2], [x2, z + w / 2, x1, z + w / 2]); }; // across the court
-  const vl = (x, z1, z2, w) => { g.fillRect(X(x - w / 2), Z(z1), w * sx, (z2 - z1) * sz); M.lines.push([x - w / 2, z1, x - w / 2, z2], [x + w / 2, z2, x + w / 2, z1]); };   // along it
+  // every line snapped to whole pixels with the same pixel width, so all lines read as one thickness
+  const pw = (w) => Math.max(1, Math.round(w * sx)) / sx; // width rounded to whole pixels
+  const hl = (x1, x2, z, w) => { w = pw(w); const z0 = Math.round(Z(z - w / 2)), h = Math.round(w * sz); g.fillRect(Math.round(X(x1)), z0, Math.round(X(x2)) - Math.round(X(x1)), h); M.lines.push([x1, z - w / 2, x2, z - w / 2, w], [x2, z + w / 2, x1, z + w / 2, w]); }; // across the court
+  const vl = (x, z1, z2, w) => { w = pw(w); const x0 = Math.round(X(x - w / 2)), ww = Math.round(w * sx); g.fillRect(x0, Math.round(Z(z1)), ww, Math.round(Z(z2)) - Math.round(Z(z1))); M.lines.push([x - w / 2, z2, x - w / 2, z1, w], [x + w / 2, z1, x + w / 2, z2, w]); };   // along it
   // lines sit inside the court they mark (baselines and sidelines are part of the court)
   hl(-W, W, -L + bw / 2, bw); hl(-W, W, L - bw / 2, bw);
   vl(-W + lw / 2, -L, L, lw); vl(W - lw / 2, -L, L, lw);
@@ -182,11 +184,12 @@ function paintCourt() {
   hl(-Ws, Ws, -S, lw); hl(-Ws, Ws, S, lw);
   vl(0, -S, S, lw);
   vl(0, -L, -L + 0.1, lw); vl(0, L - 0.1, L, lw);
-  const hx = parseInt(c.inside.slice(1), 16), rgb = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the paint, for flecks over the lines
-  wearMarks(g, M, COURT, c.wear, rgb);
+  const hx = parseInt(c.inside.slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
+  wearMarks(g, M, COURT, c.wear, { cracks: c.cracks, chips: c.chips, coat });
   courtTex.needsUpdate = true;
+  macroMap(macroCv, M, COURT, c); macroTex.needsUpdate = true;
   courtMat.roughness = groundMat.roughness = c.rough;
-  courtMat.normalScale.setScalar(c.grain);
+  courtMat.normalScale.setScalar(c.grain); courtDetail.value = c.detail;
 }
 const groundGrain = grain.clone(); groundGrain.repeat.set(600, 600); groundGrain.needsUpdate = true;
 const groundMat = new THREE.MeshStandardMaterial({ normalMap: groundGrain });
@@ -194,15 +197,35 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), groundMat);
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
 const courtGrain = grain.clone(); courtGrain.repeat.set(2 * RW * 2, 2 * RL * 2); courtGrain.needsUpdate = true;
 const courtMat = new THREE.MeshStandardMaterial({ map: courtTex, normalMap: courtGrain });
-// scanned acrylic grain (Poly Haven 'Rubberized Track', CC0): bumps and shine, one tile per 1.2 m
-for (const [src, key] of [['assets/tex/rubberized_track_nor_gl.jpg', 'normalMap'], ['assets/tex/rubberized_track_rough.jpg', 'roughnessMap']]) {
-  new THREE.TextureLoader().load(src, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.repeat.set(2 * RW / 1.2, 2 * RL / 1.2); courtMat[key] = t; courtMat.needsUpdate = true; });
+// scanned grain (Poly Haven 'Rubberized Track', CC0, 2 m a tile, its true size): bumps, shine, and the
+// speckle of the sand in the coat, laid over the court colours
+const macroCv = document.createElement('canvas'); macroCv.width = 256; macroCv.height = 512;
+const macroTex = new THREE.CanvasTexture(macroCv); macroTex.colorSpace = THREE.NoColorSpace;
+const TILE = 2, courtDetail = { value: 1 }, detailTex = { value: null }, detailRep = new THREE.Vector2(2 * RW / TILE, 2 * RL / TILE);
+for (const [src, key] of [['assets/tex/rubberized_track_nor_gl.jpg', 'normalMap'], ['assets/tex/rubberized_track_rough.jpg', 'roughnessMap'], ['assets/tex/rubberized_track_detail.jpg', 'detail']]) {
+  new THREE.TextureLoader().load(src, (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.repeat.copy(detailRep);
+    if (key === 'detail') { t.colorSpace = THREE.SRGBColorSpace; detailTex.value = t; } else courtMat[key] = t;
+    courtMat.needsUpdate = true; });
 }
+courtMat.onBeforeCompile = (sh) => {
+  sh.uniforms.tMacro = { value: macroTex }; sh.uniforms.tDetail = detailTex; sh.uniforms.uDetail = courtDetail; sh.uniforms.uDetailRep = { value: detailRep };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    #ifdef USE_MAP
+      vec3 dtl = texture2D(tDetail, vMapUv * uDetailRep).rgb / 0.5; // the scan's speckle, 1 on average
+      diffuseColor.rgb *= mix(vec3(1.0), dtl, uDetail);
+      vec4 mac = texture2D(tMacro, vMapUv);
+      diffuseColor.rgb *= mac.r * 2.0; // patches of light and dark, darker by the walls
+    #endif`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    #ifdef USE_MAP
+      roughnessFactor = clamp(roughnessFactor * texture2D(tMacro, vMapUv).g * 2.0, 0.04, 1.0); // shinier and duller patches, polished where players run
+    #endif`).replace('void main() {', 'uniform sampler2D tDetail, tMacro; uniform float uDetail; uniform vec2 uDetailRep;\nvoid main() {');
+};
 const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
 court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
 
 const club = new Club(scene, ground);
-window.__paint = { scene, cam, renderer, sun, get P() { return P; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, get P() { return P; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -212,7 +235,7 @@ function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 const netGroup = new THREE.Group(); scene.add(netGroup);
-const netMeshMat = new THREE.MeshStandardMaterial({ alphaMap: cellTex(), transparent: false, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.9 });
+const netMeshMat = new THREE.MeshStandardMaterial({ alphaMap: cellTex(64, P.net.strand), transparent: false, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.9 });
 const tapeMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide });
 const postMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.3 });
 function strip(x0, x1, yLo, yHi, n, uvScale) { // a sheet that hangs from the sagging top
@@ -228,6 +251,7 @@ function strip(x0, x1, yLo, yHi, n, uvScale) { // a sheet that hangs from the sa
   return g;
 }
 function buildNet() {
+  if (netMeshMat.userData.strand !== P.net.strand) { netMeshMat.alphaMap?.dispose(); netMeshMat.alphaMap = cellTex(64, P.net.strand); netMeshMat.userData.strand = P.net.strand; netMeshMat.needsUpdate = true; }
   netGroup.clear();
   const Pp = COURT.post, n = P.net;
   const mesh = new THREE.Mesh(strip(-Pp, Pp, () => 0.03, (x, top) => top - 0.05, 128, n.cell), netMeshMat); mesh.castShadow = true;
@@ -301,9 +325,15 @@ function showGroup() {
     col(c, 'inside', 'Inside the lines'); col(c, 'outside', 'Around the court'); col(c, 'lines', 'Lines');
     num(c, 'lineW', 'Line width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
     num(c, 'baseW', 'Baseline width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
-    num(c, 'grain', 'Grain', '', { min: 0, max: 2, step: 0.05 });
-    num(c, 'wear', 'Wear and dirt', '', { min: 0, max: 1.5, step: 0.05 });
-    num(c, 'rough', 'Roughness', '', { min: 0, max: 1, step: 0.02 });
+    num(c, 'grain', 'Grain bumps', '', { min: 0, max: 3, step: 0.05 });
+    num(c, 'detail', 'Grain speckle', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'cracks', 'Hairline cracks', '', { min: 0, max: 4, step: 0.25 });
+    num(c, 'chips', 'Chipped line paint', '', { min: 0, max: 4, step: 0.25 });
+    num(c, 'wear', 'Tone, ball marks, fence dirt', '', { min: 0, max: 1.5, step: 0.05 });
+    num(c, 'rough', 'Roughness (lower = more sheen)', '', { min: 0, max: 1, step: 0.02 });
+    num(c, 'patches', 'Light and shine patches', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'polish', 'Polished where players run', '', { min: 0, max: 2, step: 0.1 });
+    num(c, 'walls', 'Darker by the windscreens', '', { min: 0, max: 2, step: 0.1 });
   } else if (UI.sel === 'club') {
     const c = P.club;
     p.note(s, 'Around the court, like the Caparica club: fence, windscreens with the No Excuses name, pines and trees.');
@@ -327,6 +357,7 @@ function showGroup() {
     const n = P.net;
     col(n, 'mesh', 'Mesh'); col(n, 'tape', 'Tape and strap'); col(n, 'posts', 'Posts');
     num(n, 'cell', 'Mesh square', 'm', { min: 0.03, max: 0.08, step: 0.0025, digits: 4 });
+    num(n, 'strand', 'Strand thickness', 'px of 64', { min: 2, max: 16, step: 1, digits: 0 });
   } else if (UI.sel === 'ball') {
     const b = P.ball;
     col(b, 'felt', 'Felt'); col(b, 'ink', 'Logo');
