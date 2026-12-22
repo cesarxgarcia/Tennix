@@ -328,15 +328,8 @@ function rng0(seed) { return () => (seed = (seed * 16807) % 2147483647) / 214748
 const markTex = new THREE.CanvasTexture(markCv); markTex.colorSpace = THREE.SRGBColorSpace;
 const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.07), new THREE.MeshStandardMaterial({ map: markTex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 }));
 mark.rotation.x = -Math.PI / 2; mark.visible = false; mark.renderOrder = 2; scene.add(mark);
-// on the fast court the ball leaves only a faint skid of felt fuzz, longer than it is wide, palest where it first touched
-const fmCv = document.createElement('canvas'); fmCv.width = 256; fmCv.height = 128;
-{ const g = fmCv.getContext('2d'), rr = rng0(63);
-  const blob = (x, y, rx, ry, a, c) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
-  blob(110, 64, 100, 34, 0.4, '226,230,190'); blob(96, 64, 60, 22, 0.32, '236,238,200'); // a pale smear of felt
-  for (let i = 0; i < 260; i++) { const x = 20 + rr() * 200, y = 64 + (rr() - 0.5) * 50 * (1 - Math.abs(x - 110) / 120); blob(x, y, 1 + rr() * 2.5, 0.6 + rr() * 1.2, 0.22 + rr() * 0.35, rr() < 0.7 ? '240,242,205' : '120,128,120'); } // fuzz rubbed off, a few grey scuffs of rubber
-}
-const fmTex = new THREE.CanvasTexture(fmCv); fmTex.colorSpace = THREE.SRGBColorSpace;
-const fastMark = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), new THREE.MeshStandardMaterial({ map: fmTex, transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 }));
+// on the fast court the ball leaves the same mark it left on the clay
+const fastMark = new THREE.Mesh(mark.geometry, mark.material.clone());
 fastMark.visible = false; fastMark.renderOrder = 2; scene.add(fastMark);
 const PUFF = 420, puffPos = new Float32Array(PUFF * 3), puffA = new Float32Array(PUFF), puffS = new Float32Array(PUFF), puffSeed = [];
 { const r = rng0(77); for (let i = 0; i < PUFF; i++) { const a = r() * 6.283, fwdish = r() < 0.55; puffSeed.push({ a, fwd: fwdish, sp: 0.3 + r() * 1.1, up: 0.04 + r() ** 1.5 * 0.35, sz: 0.012 + r() * 0.035, life: 0.6 + r() * 1.2, del: r() * 0.05 }); } }
@@ -378,9 +371,9 @@ function clayBounce(t) {
   const ms = clayShare(); // the mark is pressed into the clay court, so it goes with it
   mark.visible = ms > 0 && P.clay.mark > 0 && age >= 0;
   if (mark.visible) { mark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); mark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); mark.material.opacity = Math.min(1, P.clay.mark) * ms; }
-  const fs = Math.max(0, 1 - clayShare() - grassShare()); // and the faint felt skid, on the fast court
+  const fs = Math.max(0, 1 - clayShare() - grassShare()); // and the same mark, on the fast court
   fastMark.visible = fs > 0 && P.court.ballMark > 0 && age >= 0;
-  if (fastMark.visible) { fastMark.position.set(b.p.x + b.d.x * 0.03, 0.0025, b.p.z + b.d.z * 0.03); fastMark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); fastMark.material.opacity = Math.min(1, P.court.ballMark) * fs; }
+  if (fastMark.visible) { fastMark.position.set(b.p.x + b.d.x * 0.02, 0.0025, b.p.z + b.d.z * 0.02); fastMark.rotation.set(-Math.PI / 2, 0, Math.atan2(-b.d.z, b.d.x)); fastMark.material.opacity = Math.min(1, P.court.ballMark) * fs; }
   const side = new THREE.Vector3(-b.d.z, 0, b.d.x);
   grains.visible = on && P.clay.grains > 0 && age >= 0;
   if (grains.visible) {
@@ -556,7 +549,7 @@ function showGroup() {
   } else if (UI.sel === 'court') {
     const c = P.court;
     p.note(s, 'Hard court, Australian Open colours.');
-    num(c, 'ballMark', 'The ball\u2019s faint mark at the bounce', '', { min: 0, max: 1, step: 0.05 });
+    num(c, 'ballMark', 'The ball\u2019s mark at the bounce, as on the clay', '', { min: 0, max: 1, step: 0.05 });
     col(c, 'inside', 'Inside the lines'); col(c, 'outside', 'Around the court'); col(c, 'lines', 'Lines');
     num(c, 'lineW', 'Line width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
     num(c, 'baseW', 'Baseline width', 'm', { min: 0.025, max: 0.1, step: 0.005, digits: 3 });
