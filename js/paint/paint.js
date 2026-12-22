@@ -63,22 +63,26 @@ const keepUI = () => { try { localStorage.setItem(UK, JSON.stringify(UI)); } cat
 // ---------- page ----------
 const root = el('div', null, document.body); root.id = 'paint';
 const stage = el('div', 'stage', root), frame = el('div', 'pframe', stage), canvas = el('canvas', null, frame);
-const side = el('aside', 'pside', root);
 const bar = el('div', 'pbar', root);
-const playBtn = el('button', null, bar, 'Pause'), tRead = el('span', 'pt', bar), scrub = el('input', 'pscrub', bar);
+// the bar holds only play, the scrubber and Loop; every other control is built off the page (its saved value still applies)
+const off = document.createElement('div'), side = el('aside', 'pside', off);
+const playBtn = el('button', null, bar, 'Pause'), tRead = el('span', 'pt', off), scrub = el('input', 'pscrub', bar);
 scrub.type = 'range'; scrub.min = 0; scrub.max = 1000; scrub.step = 1;
-el('span', 'pdim', bar, 'Loop 1× · Space play · ⌘-click the wireframe link to tune the loop');
-const surfSeg = el('span', 'seg psurf', bar), surfBtns = [['grass', 'Grass'], ['clay', 'Clay'], ['fast', 'Fast'], ['cycle', 'Cycle']].map(([v, l]) => { const b = el('button', null, surfSeg, l); b.addEventListener('click', () => { P.view.surface = v; showSurface(); save(); if (UI.sel === 'court') showGroup(); }); return [v, b]; });
-const actBtn = el('button', 'pact', bar, 'Ball & players'); actBtn.addEventListener('click', () => { P.view.actors = !P.view.actors; showSurface(); save(); });
+const loopLab = el('label', 'ploop', bar), loopBox = el('input', null, loopLab); loopBox.type = 'checkbox'; el('span', null, loopLab, 'Loop');
+// Loop on: round and round. Off: it plays once and lands on the bird's-eye, where the home happens
+loopBox.addEventListener('change', () => { P.home.on = !loopBox.checked; homeBtn.classList.toggle('on', P.home.on); save(); if (P.home.on) replayHome(); });
+const surfSeg = el('span', 'seg psurf', off), surfBtns = [['grass', 'Grass'], ['clay', 'Clay'], ['fast', 'Fast'], ['cycle', 'Cycle']].map(([v, l]) => { const b = el('button', null, surfSeg, l); b.addEventListener('click', () => { P.view.surface = v; showSurface(); save(); if (UI.sel === 'court') showGroup(); }); return [v, b]; });
+const actBtn = el('button', 'pact', off, 'Ball & players'); actBtn.addEventListener('click', () => { P.view.actors = !P.view.actors; showSurface(); save(); });
 // watch: the loop's own camera, or one that stays on a player as the loop plays (front three-quarter, his height)
-const watchSeg = el('span', 'seg psurf', bar), watchBtns = [['loop', 'Loop camera'], ['near', 'Near player'], ['far', 'Far player']].map(([v, l]) => { const b = el('button', null, watchSeg, l); b.addEventListener('click', () => { UI.watch = v; keepUI(); showWatch(); }); return [v, b]; });
+const watchSeg = el('span', 'seg psurf', off), watchBtns = [['loop', 'Loop camera'], ['near', 'Near player'], ['far', 'Far player']].map(([v, l]) => { const b = el('button', null, watchSeg, l); b.addEventListener('click', () => { UI.watch = v; keepUI(); showWatch(); }); return [v, b]; });
+UI.watch = 'loop'; // its switch is off the page: always the loop's own camera
 function showWatch() { for (const [v, b] of watchBtns) b.classList.toggle('on', (UI.watch || 'loop') === v); }
 showWatch();
-const homeBtn = el('button', 'pact', bar, 'Home'); homeBtn.title = 'The loop lands on the bird’s-eye and the home happens there';
+const homeBtn = el('button', 'pact', off, 'Home'); homeBtn.title = 'The loop lands on the bird’s-eye and the home happens there';
 homeBtn.addEventListener('click', () => { P.home.on = !P.home.on; homeBtn.classList.toggle('on', P.home.on); save(); if (P.home.on) replayHome(); if (UI.sel === 'home') showGroup(); });
-const refreshBtn = el('button', 'prefresh', bar, 'Refresh'); refreshBtn.title = 'The glass falls and the words are cut again';
-const back = el('a', 'plink', bar, 'Wireframe'); back.href = './';
-const stat = el('span', 'pstat', bar);
+const refreshBtn = el('button', 'prefresh', off, 'Refresh'); refreshBtn.title = 'The glass falls and the words are cut again';
+const back = el('a', 'plink', off, 'Wireframe'); back.href = './';
+const stat = el('span', 'pstat', off);
 function status(t, warn) { stat.textContent = t; stat.classList.toggle('warn', !!warn); }
 
 // ---------- renderer, scene ----------
@@ -440,7 +444,7 @@ function clayBounce(t) {
 const club = new Club(scene, ground);
 const home = new Home(renderer, scene, cam, COURT, P, { blowClay }); window.__home = home; // for checks from the console
 if (HOMEONLY) P.home.on = true;
-homeBtn.classList.toggle('on', P.home.on);
+homeBtn.classList.toggle('on', P.home.on); loopBox.checked = !P.home.on;
 let homeLanded = false, homeClock = 0;
 function replayHome() { t = T.range()[0]; holdLeft = 0; homeLanded = false; homeClock = 0; grOff.fill(0); grVel.fill(0); home.reset(); setPlaying(true); } // from the top of the loop
 refreshBtn.addEventListener('click', () => dropAgain());
