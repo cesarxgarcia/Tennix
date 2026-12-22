@@ -24,7 +24,7 @@ const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
-  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, fibres: 220000, lean: 72, curl: 15 },
+  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
   player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
@@ -298,7 +298,7 @@ function paintBall() {
   for (const t of [skinTex, bumpTex, roughTex, sheenTex, dispTex, furTex]) t.needsUpdate = true;
   ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
   ballMat.displacementScale = b.groove / 1000; ballMat.displacementBias = -b.groove / 1000; // felt top at the ball's radius
-  fibres.geometry.dispose(); fibres.geometry = buildFibres({ count: b.fibres, len: b.hair, lean: b.lean, curl: b.curl, seamW: b.seamW }, R); fibres.visible = b.hair > 0;
+  fibres.geometry.dispose(); fibres.geometry = buildFibres({ count: b.fibres, len: b.hair, lean: b.lean, curl: b.curl, seamW: b.seamW, bleed: b.bleed }, R); fibres.visible = b.hair > 0;
 }
 
 // ---------- racket ----------
@@ -386,6 +386,7 @@ function showGroup() {
     num(b, 'lean', 'Fibres lean over', '°', { min: 0, max: 85, step: 1, digits: 0 });
     num(b, 'curl', 'Fibres curl', '°', { min: 0, max: 180, step: 5, digits: 0 });
     num(b, 'worn', 'Logo worn', '', { min: 0, max: 1, step: 0.05 });
+    num(b, 'bleed', 'Ink soaked into the felt', '', { min: 0, max: 1, step: 0.05 });
   } else if (UI.sel === 'racket') {
     const r = P.racket;
     p.check(s, 'Show the racket', { get: () => r.show, set: (v) => (r.show = v) });

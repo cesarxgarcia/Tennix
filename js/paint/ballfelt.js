@@ -18,7 +18,7 @@ const fbm = (x, y, z, o) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - b < 0 && a > b) ? (a - x) / (a - b) : (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
-let cache = null, LAST = null; // the per-pixel fields don't change with colour, so they are worked out once
+let cache = null, LAST = null, INK = new Float32Array(W * H), FELT = [217, 239, 59]; // the per-pixel fields don't change with colour, so they are worked out once
 function fields() {
   if (cache) return cache;
   const { pts } = seamModel(), N = W * H;
@@ -49,11 +49,11 @@ export function paintFelt(out, o) {
   for (const c of Object.values(out)) { c.width = W; c.height = H; }
   // the logo, drawn alone first so its coverage can be worn into the felt
   const { u, v } = seamModel(), lc = document.createElement('canvas'); lc.width = W; lc.height = H;
-  const lg = lc.getContext('2d'); lg.fillStyle = '#fff'; lg.font = '800 184px Geist, Inter, Helvetica, Arial, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle';
+  const lg = lc.getContext('2d'); lg.fillStyle = '#fff'; lg.font = '800 184px Geist, Inter, Helvetica, Arial, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.filter = `blur(${1 + o.bleed * 2.5}px)`; // ink bleeds a touch into the felt
   const ul = (u + 0.5) % 1; // the far-side patch: the logo that shows in the close-up
-  for (const x of [ul * W - W, ul * W, ul * W + W]) lg.fillText('CG', x, v * H); // one logo (drawn across the map's edge if it falls there)
+  for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); lg.rotate(Math.PI); lg.fillText('CG', 0, 0); lg.restore(); } // one logo, turned to read upright when the spin brings it to the camera
   const logo = lg.getImageData(0, 0, W, H).data;
-  const f = rgb(o.felt), k = rgb(o.ink), rub = [238, 236, 226];
+  const f = rgb(o.felt), k = rgb(o.ink); FELT = f; const rub = [238, 236, 226];
   const half = o.seamW / 2 / R, edge = 0.5 / R; // seam half-width and its soft edge, radians
   const C = new ImageData(W, H), Bm = new ImageData(W, H), Ro = new ImageData(W, H), Sh = new ImageData(W, H), Dp = new ImageData(W, H), Fu = new ImageData(W, H);
   for (let i = 0; i < N; i++) {
@@ -65,8 +65,10 @@ export function paintFelt(out, o) {
     let r = f[0] * lum * (1 + warm), g = f[1] * lum, b = f[2] * lum * (1 - warm * 2);
     // ink: printed on, a touch worn: thinner where fibres stand up, and a few rubbed patches
     const lo = logo[i * 4 + 3] / 255, rub2 = Math.min(1, Math.max(0, (wear[i] - (0.78 - o.worn * 0.2)) * 6));
-    const ia = lo * 0.93 * (1 - o.worn * (0.55 * Math.max(0, fuzz) + 0.6 * rub2));
-    r += (k[0] - r) * ia; g += (k[1] - g) * ia; b += (k[2] - b) * ia;
+    // ink soaked into the felt: multiplied over the felt's colour, thinner where fibres stand up
+    const ia = lo * (0.93 - o.bleed * 0.2) * (1 - o.worn * (0.55 * Math.max(0, fuzz) + 0.6 * rub2)) * (1 - o.bleed * 0.45 * Math.max(0, fuzz + 0.3));
+    INK[i] = ia;
+    r *= 1 - ia * (1 - k[0] / 255); g *= 1 - ia * (1 - k[1] / 255); b *= 1 - ia * (1 - k[2] / 255);
     // rubber seam
     r += (rub[0] * (0.97 + fuzz * 0.01) - r) * sm; g += (rub[1] * (0.97 + fuzz * 0.01) - g) * sm; b += (rub[2] * (0.97 + fuzz * 0.01) - b) * sm;
     // a thin shadow where the felt meets the groove
@@ -100,5 +102,5 @@ export function paintFelt(out, o) {
 export function feltAt(d) {
   const th = Math.acos(Math.max(-1, Math.min(1, d[1]))), ph = (Math.atan2(d[2], -d[0]) + Math.PI * 2) % (Math.PI * 2);
   const px = Math.min(W - 1, Math.floor(ph / (Math.PI * 2) * W)), py = Math.min(H - 1, Math.floor(th / Math.PI * H)), i = py * W + px;
-  return { seam: fields().seam[i], rgb: LAST ? [LAST[i * 4], LAST[i * 4 + 1], LAST[i * 4 + 2]] : [217, 239, 59] };
+  return { seam: fields().seam[i], ink: INK[i], felt: FELT, rgb: LAST ? [LAST[i * 4], LAST[i * 4 + 1], LAST[i * 4 + 2]] : FELT };
 }

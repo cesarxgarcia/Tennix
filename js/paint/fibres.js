@@ -36,19 +36,18 @@ export function buildFibres(o, R) {
     flow.addScaledVector(d, -flow.dot(d)); if (flow.lengthSq() < 1e-6) flow.set(1, 0, 0).addScaledVector(d, -d.x);
     t.copy(flow).normalize().applyAxisAngle(d, (rnd() - 0.5) * 0.7); // each fibre strays a little off the comb
     // near the seam the nap leans away from the groove's edge, over it
-    const inked = s.rgb[0] + s.rgb[1] + s.rgb[2] < 300;
-    const len = o.len / 1000 * (0.6 + rnd() * 0.8) * Math.min(1, 0.5 + (s.seam - half) * R * 1000 / 2) * (inked ? 0.35 : 1);
+    const len = o.len / 1000 * (0.6 + rnd() * 0.8) * Math.min(1, 0.5 + (s.seam - half) * R * 1000 / 2) * (1 - s.ink * (0.65 - o.bleed * 0.4)); // inked fibres lie flatter
     const lean = THREE.MathUtils.degToRad(o.lean * (0.6 + rnd() * 0.8)), curl = THREE.MathUtils.degToRad(o.curl * (rnd() * 2 - 1));
     f.copy(d).multiplyScalar(Math.cos(lean)).addScaledVector(t, Math.sin(lean)).normalize();
     b.crossVectors(d, t).normalize();
     p.copy(d).multiplyScalar(R - 0.0002); // rooted just under the surface
-    const c = s.rgb.map(lin), dark = 0.95 + rnd() * 0.1;
+    const c = s.rgb.map(lin), cf = s.felt.map(lin), dark = 0.95 + rnd() * 0.1, seep = s.ink * o.bleed * 0.8; // toward its tip an inked fibre shows its own felt through the ink
     // printed fibres are glued down by the ink: they lie short and flat, so the CG stays crisp
     for (let j = 0; j < SEG; j++) {
       q.copy(p).addScaledVector(f, len / SEG);
       for (const [P, h] of [[p, j / SEG], [q, (j + 1) / SEG]]) {
         pos[k * 3] = P.x; pos[k * 3 + 1] = P.y; pos[k * 3 + 2] = P.z;
-        col[k * 3] = c[0] * dark; col[k * 3 + 1] = c[1] * dark; col[k * 3 + 2] = c[2] * dark;
+        const m = seep * h; col[k * 3] = (c[0] + (cf[0] - c[0]) * m) * dark; col[k * 3 + 1] = (c[1] + (cf[1] - c[1]) * m) * dark; col[k * 3 + 2] = (c[2] + (cf[2] - c[2]) * m) * dark;
         nrm[k * 3] = d.x; nrm[k * 3 + 1] = d.y; nrm[k * 3 + 2] = d.z;
         tng[k * 3] = f.x; tng[k * 3 + 1] = f.y; tng[k * 3 + 2] = f.z; hh[k] = h; k++;
       }
