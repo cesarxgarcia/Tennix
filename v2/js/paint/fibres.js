@@ -1,0 +1,92 @@
+// The felt's nap as real fibres: each one a short strand rooted in the ball, leaning with the
+// tufts around it and curling as it goes, coloured by what is printed under its root (so the CG
+// sits on the fibres) and darker at the root, where its neighbours shade it. Lit as hair is:
+// light wraps round the strand, and a thin highlight runs along it (Kajiya-Kay).
+import * as THREE from 'three';
+import { feltAt } from './ballfelt.js';
+
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const h3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+function vn(x, y, z) { // smooth value noise
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), u = x - xi, v = y - yi, w = z - zi;
+  const s = (t) => t * t * (3 - 2 * t), l = (a, b, t) => a + (b - a) * t, U = s(u), Vv = s(v), Wv = s(w);
+  const c = (i, j, k) => h3(xi + i, yi + j, zi + k);
+  return l(l(l(c(0, 0, 0), c(1, 0, 0), U), l(c(0, 1, 0), c(1, 1, 0), U), Vv), l(l(c(0, 0, 1), c(1, 0, 1), U), l(c(0, 1, 1), c(1, 1, 1), U), Vv), Wv);
+}
+const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+
+// o: { count, len (mm), lean (deg), curl (deg), seamW (mm) }; R: ball radius (m)
+export function buildFibres(o, R) {
+  seed = 7;
+  const n = o.count, SEG = 3, verts = n * SEG * 2;
+  const pos = new Float32Array(verts * 3), col = new Float32Array(verts * 3), nrm = new Float32Array(verts * 3), tng = new Float32Array(verts * 3), hh = new Float32Array(verts);
+  const half = o.seamW / 2 / (R * 1000), V = THREE.Vector3;
+  const d = new V(), t = new V(), b = new V(), f = new V(), p = new V(), q = new V(), flow = new V();
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    // a root anywhere on the felt (none on the rubber seam)
+    const z = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+    d.set(r * Math.cos(a), z, r * Math.sin(a));
+    const s = feltAt([d.x, d.y, d.z]); if (s.seam < half + 0.0002 / R) continue;
+    // the tuft's direction here: a slow field over the ball, so neighbours comb the same way
+    // combed: one gentle sweep round the ball, bent a little by patches about 1 cm across (no whorls)
+    const fx = d.x * 6, fy = d.y * 6, fz = d.z * 6;
+    flow.set(-d.z, 0.35, d.x).multiplyScalar(1.4).add(new V(vn(fx, fy, fz) - 0.5, vn(fx + 31, fy, fz) - 0.5, vn(fx, fy + 57, fz) - 0.5));
+    flow.addScaledVector(d, -flow.dot(d)); if (flow.lengthSq() < 1e-6) flow.set(1, 0, 0).addScaledVector(d, -d.x);
+    t.copy(flow).normalize().applyAxisAngle(d, (rnd() - 0.5) * 0.7); // each fibre strays a little off the comb
+    // near the seam the nap leans away from the groove's edge, over it
+    const len = o.len / 1000 * (0.6 + rnd() * 0.8) * Math.min(1, 0.5 + (s.seam - half) * R * 1000 / 2) * (1 - s.ink * (0.65 - o.bleed * 0.4)); // inked fibres lie flatter
+    const lean = THREE.MathUtils.degToRad(o.lean * (0.6 + rnd() * 0.8)), curl = THREE.MathUtils.degToRad(o.curl * (rnd() * 2 - 1));
+    f.copy(d).multiplyScalar(Math.cos(lean)).addScaledVector(t, Math.sin(lean)).normalize();
+    b.crossVectors(d, t).normalize();
+    p.copy(d).multiplyScalar(R - 0.0002); // rooted just under the surface
+    const c = s.rgb.map(lin), cf = s.felt.map(lin), dark = 0.95 + rnd() * 0.1, seep = s.ink * o.bleed * 0.8; // toward its tip an inked fibre shows its own felt through the ink
+    // printed fibres are glued down by the ink: they lie short and flat, so the CG stays crisp
+    for (let j = 0; j < SEG; j++) {
+      q.copy(p).addScaledVector(f, len / SEG);
+      for (const [P, h] of [[p, j / SEG], [q, (j + 1) / SEG]]) {
+        pos[k * 3] = P.x; pos[k * 3 + 1] = P.y; pos[k * 3 + 2] = P.z;
+        const m = seep * h; col[k * 3] = (c[0] + (cf[0] - c[0]) * m) * dark; col[k * 3 + 1] = (c[1] + (cf[1] - c[1]) * m) * dark; col[k * 3 + 2] = (c[2] + (cf[2] - c[2]) * m) * dark;
+        nrm[k * 3] = d.x; nrm[k * 3 + 1] = d.y; nrm[k * 3 + 2] = d.z;
+        tng[k * 3] = f.x; tng[k * 3 + 1] = f.y; tng[k * 3 + 2] = f.z; hh[k] = h; k++;
+      }
+      // the strand droops further over and curls sideways as it goes
+      f.addScaledVector(t, 0.35 * Math.sin(lean)).applyAxisAngle(d, curl / SEG).normalize();
+      if (f.dot(d) < 0.08) f.addScaledVector(d, 0.08 - f.dot(d)).normalize(); // never into the ball
+      p.copy(q);
+    }
+  }
+  const g = new THREE.BufferGeometry(), cut = (a, w) => new THREE.BufferAttribute(a.subarray(0, k * w), w);
+  g.setAttribute('position', cut(pos, 3)); g.setAttribute('color', cut(col, 3)); g.setAttribute('nrm', cut(nrm, 3)); g.setAttribute('tng', cut(tng, 3)); g.setAttribute('h', cut(hh, 1));
+  return g;
+}
+
+export function fibreMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(1, 1, 1) }, amb: { value: new THREE.Color(0.3, 0.32, 0.36) }, shine: { value: 0.25 } },
+    vertexShader: `
+      attribute vec3 color; attribute vec3 nrm; attribute vec3 tng; attribute float h;
+      varying vec3 vC; varying vec3 vN; varying vec3 vT; varying vec3 vW; varying float vH;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz; vN = normalize(mat3(modelMatrix) * nrm); vT = normalize(mat3(modelMatrix) * tng); vC = color; vH = h;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 amb; uniform float shine;
+      varying vec3 vC; varying vec3 vN; varying vec3 vT; varying vec3 vW; varying float vH;
+      void main() {
+        vec3 V = normalize(cameraPosition - vW), Hh = normalize(sunDir + V);
+        float lit = smoothstep(-0.25, 0.35, dot(vN, sunDir));          // the ball's own shadow side
+        float wrap = clamp(dot(vT, sunDir) * 0.0 + 0.55 + 0.45 * sqrt(max(0.0, 1.0 - pow(dot(vT, sunDir), 2.0))), 0.0, 1.0);
+        float th = dot(vT, Hh), spec = pow(sqrt(max(0.0, 1.0 - th * th)), 80.0) * lit;
+        float far = smoothstep(0.5, 2.0, length(cameraPosition - vW));  // past a metre or two a strand is under a pixel: show the felt's even tone, not specks
+        float ao = mix(mix(0.72, 1.0, vH), 0.95, far);                   // a little shaded at the root by its neighbours
+        vec3 c = vC * mix(1.0, 0.98, far) * ao * (amb + sunCol * wrap * lit * 0.318) + sunCol * spec * shine * 0.06 * vH * (1.0 - far);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
