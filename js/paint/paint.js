@@ -23,7 +23,7 @@ const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
-  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5 },
+  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 1.6 },
   player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
@@ -279,14 +279,25 @@ function buildNet() {
 
 // ---------- ball ----------
 const mk = (srgb) => { const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [c, t]; };
-const [skinCv, skinTex] = mk(true), [bumpCv, bumpTex] = mk(false), [roughCv, roughTex] = mk(false), [sheenCv, sheenTex] = mk(true);
-const ballMat = new THREE.MeshPhysicalMaterial({ map: skinTex, bumpMap: bumpTex, roughnessMap: roughTex, roughness: 1, sheen: 1, sheenColorMap: sheenTex, sheenRoughness: 0.55 });
-const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 128, 96), ballMat); ball.castShadow = true; scene.add(ball);
+const [skinCv, skinTex] = mk(true), [bumpCv, bumpTex] = mk(false), [roughCv, roughTex] = mk(false), [sheenCv, sheenTex] = mk(true), [dispCv, dispTex] = mk(false), [furCv, furTex] = mk(false);
+// the core: felt surface with the seam pressed in (displaced, so the groove shows on the outline too)
+const ballMat = new THREE.MeshPhysicalMaterial({ map: skinTex, bumpMap: bumpTex, roughnessMap: roughTex, roughness: 1, sheen: 1, sheenColorMap: sheenTex, sheenRoughness: 0.55, displacementMap: dispTex });
+const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 256, 192), ballMat); ball.castShadow = true; scene.add(ball);
+// the nap: shells of fibre tips standing off the core, thinning toward the top (fur shells);
+// each fibre carries the colour under it, so the print sits on the fibres too
+const SHELLS = 14, shellGeo = new THREE.SphereGeometry(R, 96, 64), shells = [];
+for (let i = 1; i <= SHELLS; i++) {
+  const u = i / SHELLS, m = new THREE.MeshStandardMaterial({ map: skinTex, alphaMap: furTex, alphaTest: 0.32 + 0.62 * u, roughness: 1 });
+  m.color.setScalar(0.62 + 0.38 * u); // the nap is darker at its roots
+  const sh = new THREE.Mesh(shellGeo, m); sh.userData.u = u; ball.add(sh); shells.push(sh);
+}
 function paintBall() {
   const b = P.ball;
-  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv }, b);
-  for (const t of [skinTex, bumpTex, roughTex, sheenTex]) t.needsUpdate = true;
+  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, b);
+  for (const t of [skinTex, bumpTex, roughTex, sheenTex, dispTex, furTex]) t.needsUpdate = true;
   ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
+  ballMat.displacementScale = b.groove / 1000; ballMat.displacementBias = -b.groove / 1000; // felt top at the ball's radius
+  for (const sh of shells) { sh.scale.setScalar(1 + (b.hair / 1000) * sh.userData.u / R); sh.visible = b.hair > 0; }
 }
 
 // ---------- racket ----------
@@ -368,6 +379,8 @@ function showGroup() {
     num(b, 'fuzz', 'Fuzz (glow of the felt at the edges)', '', { min: 0, max: 1, step: 0.05 });
     num(b, 'nap', 'Felt depth', '', { min: 0, max: 4, step: 0.1 });
     num(b, 'seamW', 'Seam width', 'mm', { min: 2, max: 8, step: 0.5 });
+    num(b, 'groove', 'Seam groove depth', 'mm', { min: 0, max: 3, step: 0.1 });
+    num(b, 'hair', 'Nap length', 'mm', { min: 0, max: 4, step: 0.1 });
     num(b, 'worn', 'Logo worn', '', { min: 0, max: 1, step: 0.05 });
   } else if (UI.sel === 'racket') {
     const r = P.racket;

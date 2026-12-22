@@ -1,5 +1,24 @@
 // The ball's skin: its colour, a thick white seam (the real ball's curve) and a CG logo,
 // painted on an equirectangular canvas so the spin reads. Shared by the wireframe and paint views.
+// The seam: a closed curve on the sphere, turned so the clear patch for the logo sits on the
+// equator. Returns its points (unit vectors) and the logo's place (u, v in 0..1 of the
+// equirectangular map, as three.js lays a sphere out).
+let MODEL = null;
+export function seamModel() {
+  if (MODEL) return MODEL;
+  const seamPts = (swap) => { const b = 0.25, a = 1 - b, z = 2 * Math.sqrt(a * b), p = [];
+    for (let i = 0; i < 240; i++) { const t = i / 240 * Math.PI * 2, v = [a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), z * Math.sin(2 * t)];
+      const n = Math.hypot(...v); p.push((swap ? [v[0], v[2], v[1]] : v).map((x) => x / n)); } return p; };
+  const dirOf = (px, py, ww, hh) => { const th = (py + 0.5) / hh * Math.PI, ph = (px + 0.5) / ww * Math.PI * 2;
+    return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; };
+  const near = (pts, d) => { let m = -2; for (const q of pts) { const c = q[0] * d[0] + q[1] * d[1] + q[2] * d[2]; if (c > m) m = c; } return Math.acos(Math.min(1, m)); };
+  let best = null;
+  for (const swap of [false, true]) { const pts = seamPts(swap); let far = { d: -1 };
+    for (let py = 4; py < 64; py += 4) for (let px = 0; px < 128; px += 4) { const d = near(pts, dirOf(px, py, 128, 64)); if (d > far.d) far = { d, px, py }; }
+    const lat = Math.abs(far.py / 64 - 0.5); if (!best || lat < best.lat) best = { pts, far, lat }; }
+  return (MODEL = { pts: best.pts, u: best.far.px / 128, v: best.far.py / 64 });
+}
+
 export function paintSkin(cv, hex, ink = '#16181d') {
   const W = 1024, H = 512, w = 512, h = 256, SEAM = 0.1; // seam half-width, radians
   // the seam: a closed curve on the sphere; turned so the clear patch for the logo sits on the equator
