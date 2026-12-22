@@ -6,7 +6,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { COURT, netHeightAt } from '../state.js';
 import { R } from '../ball.js';
-import { paintSkin } from '../ballskin.js';
+import { paintFelt } from './ballfelt.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
@@ -23,8 +23,8 @@ const DEFAULTS = {
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
-  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7 },
-  player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0.005, depth: 0.03, gripTurn: 0, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
+  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5 },
+  player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', logo: true, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
@@ -278,10 +278,16 @@ function buildNet() {
 }
 
 // ---------- ball ----------
-const skinCv = document.createElement('canvas'), skinTex = new THREE.CanvasTexture(skinCv); skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.anisotropy = 8;
-const ballMat = new THREE.MeshPhysicalMaterial({ map: skinTex, roughness: 0.95, sheen: 1, sheenRoughness: 0.6 });
-const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48), ballMat); ball.castShadow = true; scene.add(ball);
-function paintBall() { paintSkin(skinCv, P.ball.felt, P.ball.ink); skinTex.needsUpdate = true; ballMat.sheen = P.ball.fuzz; ballMat.sheenColor.set(P.ball.felt); }
+const mk = (srgb) => { const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [c, t]; };
+const [skinCv, skinTex] = mk(true), [bumpCv, bumpTex] = mk(false), [roughCv, roughTex] = mk(false), [sheenCv, sheenTex] = mk(true);
+const ballMat = new THREE.MeshPhysicalMaterial({ map: skinTex, bumpMap: bumpTex, roughnessMap: roughTex, roughness: 1, sheen: 1, sheenColorMap: sheenTex, sheenRoughness: 0.55 });
+const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 128, 96), ballMat); ball.castShadow = true; scene.add(ball);
+function paintBall() {
+  const b = P.ball;
+  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv }, b);
+  for (const t of [skinTex, bumpTex, roughTex, sheenTex]) t.needsUpdate = true;
+  ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
+}
 
 // ---------- racket ----------
 // Built in the wireframe racket's own frame (arm along x, head in the xy plane), then it
@@ -359,7 +365,10 @@ function showGroup() {
   } else if (UI.sel === 'ball') {
     const b = P.ball;
     col(b, 'felt', 'Felt'); col(b, 'ink', 'Logo');
-    num(b, 'fuzz', 'Fuzz', '', { min: 0, max: 1, step: 0.05 });
+    num(b, 'fuzz', 'Fuzz (glow of the felt at the edges)', '', { min: 0, max: 1, step: 0.05 });
+    num(b, 'nap', 'Felt depth', '', { min: 0, max: 4, step: 0.1 });
+    num(b, 'seamW', 'Seam width', 'mm', { min: 2, max: 8, step: 0.5 });
+    num(b, 'worn', 'Logo worn', '', { min: 0, max: 1, step: 0.05 });
   } else if (UI.sel === 'racket') {
     const r = P.racket;
     p.check(s, 'Show the racket', { get: () => r.show, set: (v) => (r.show = v) });
@@ -377,9 +386,8 @@ function showGroup() {
     num(o, 'yaw', 'Turn', '°', { min: -45, max: 45, step: 1, digits: 0 });
     num(o, 'speed', 'Swing speed', '×', { min: 0.5, max: 1.5, step: 0.01 });
     num(o, 'shift', 'Swing earlier / later', 's', { min: -0.1, max: 0.1, step: 0.005, digits: 3 });
-    num(o, 'cap', 'Butt cap below the heel of the palm', 'm', { min: -0.03, max: 0.05, step: 0.001, digits: 3 });
-    num(o, 'depth', 'Handle out from the palm', 'm', { min: 0, max: 0.06, step: 0.001, digits: 3 });
-    num(o, 'gripTurn', 'Grip turned on the handle', '°', { min: -60, max: 60, step: 1, digits: 0 });
+    num(o, 'cap', 'Butt cap past the little finger', 'm', { min: -0.03, max: 0.05, step: 0.001, digits: 3 });
+    num(o, 'gripTurn', 'Grip turned on the handle', '°', { min: 0, max: 360, step: 1, digits: 0 });
     num(o, 'tight', 'Fingers looser (+) or tighter (−)', 'm', { min: -0.01, max: 0.02, step: 0.001, digits: 3 });
     num(o, 'roll', 'Forearm rolls with the hand', '', { min: 0, max: 1, step: 0.05 });
   } else if (UI.sel === 'light') {

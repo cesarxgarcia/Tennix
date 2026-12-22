@@ -94,6 +94,7 @@ export class Player {
     this.calfLen = wp(B.calf_r).distanceTo(wp(B.foot_r));
     this.armLen = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r));
     this.restQ = {}; for (const [n, b] of Object.entries(B)) this.restQ[n] = wq(b);
+    this.restL = {}; for (const [n, b] of Object.entries(B)) this.restL[n] = b.quaternion.clone(); // local rest, where every grip starts from
     this.mo = await (await fetch(url.replace(/player\.glb$/, 'forehand.json'))).json();
     this.prepMo();
     this.ready = true;
@@ -181,10 +182,9 @@ export class Player {
     }
     // racket: the captured racket's turn, in his right hand
     const X = this.dir(m.rk[1]).normalize(), N = this.dir(m.rk[2]); N.addScaledVector(X, -N.dot(X)).normalize();
-    const hl = this.hand, G = this.gripL;
-    const hd = G.idx.clone().sub(G.heel).normalize(), pl = hl.palm.clone().addScaledVector(hd, -hl.palm.dot(hd)).normalize();
+    const hl = this.hand, F = this.fist(o);
     const Nw = N.clone().applyAxisAngle(X, rad(o.gripTurn)); // the palm behind the strings, turned by the grip
-    const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Nw, new V().crossVectors(X, Nw)).multiply(new THREE.Matrix4().makeBasis(hd, pl, new V().crossVectors(hd, pl)).transpose()));
+    const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Nw, new V().crossVectors(X, Nw)).multiply(new THREE.Matrix4().makeBasis(F.A, F.U, new V().crossVectors(F.A, F.U)).transpose()));
     const k = this.armLen / this.moArm;
     for (const s of ['r', 'l']) {
       const S = wp(B['upperarm_' + s]), W = S.clone().add(this.dir(m['wri_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
@@ -200,37 +200,50 @@ export class Player {
       }
       else { const hd = this.dir(m.hnd_l[0].clone().sub(m.wri_l[0])); aim(B.hand_l, wp(B.middle_01_l).sub(wp(B.hand_l)), hd); this.curl('l', 0.35); }
     }
-    // the racket where the hand holds it: the handle's axis runs along that diagonal, a handle's
-    // radius plus the palm's flesh out from the bones, the butt cap at the heel of the palm
+    // the racket where the hand holds it: the handle runs through the hollow of the closed fist,
+    // the butt cap just past the little finger
     const model = racket.children[0];
+    for (const [n, q] of Object.entries(F.pose)) B[n].quaternion.copy(q);
+    B.hand_r.updateMatrixWorld(true);
     if (model) {
-      const hw = wp(B.hand_r), H = hw.clone().add(G.heel.clone().addScaledVector(pl, o.depth).applyQuaternion(handQ));
+      const hw = wp(B.hand_r), Hp = hw.clone().add(F.Cp.clone().applyQuaternion(handQ));
       racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new V().crossVectors(N, X), N));
-      racket.position.copy(H).addScaledVector(X, -(model.userData.butt + o.cap));
+      racket.position.copy(Hp).addScaledVector(X, -(model.userData.butt + 0.004 + o.cap)); // the cap flush with the edge of the little finger
       racket.updateMatrixWorld(true);
       this.headNow = racket.position.clone().addScaledVector(X, model.userData.butt + 0.515);
-      this.wrap(H, X, hl.palm.clone().applyQuaternion(handQ), o);
     }
   }
-  // each finger closes round the handle until its tip reaches it (a handle 35 mm across)
-  wrap(H, X, palmW, o) {
-    const B = this.B, r = 0.0175 + 0.008 + o.tight;
-    const off = (p) => { const d = p.clone().sub(H); return d.addScaledVector(X, -d.dot(X)).length(); };
-    for (const f of ['index', 'middle', 'ring', 'pinky', 'thumb']) {
-      const bs = [1, 2, 3].map((i) => B[`${f}_0${i}_r`]); if (bs.some((b) => !b)) continue;
-      const rest = bs.map((b) => b.quaternion.clone());
-      const tip = () => { const a = wp(bs[1]), c = wp(bs[2]); return c.clone().addScaledVector(c.clone().sub(a).normalize(), a.distanceTo(c) * 0.75); };
-      const pose = (k) => {
-        bs.forEach((b, i) => b.quaternion.copy(rest[i])); bs[0].updateMatrixWorld(true);
-        const w = f === 'thumb' ? [0.45, 0.8, 0.6] : [1, 1.1, 0.75];
-        bs.forEach((b, i) => {
-          const c = i < 2 ? wp(bs[i + 1]) : tip(), d = c.sub(wp(b)).normalize(); // each joint bends on its own hinge, toward the palm
-          turnWorld(b, new V().crossVectors(d, palmW).normalize(), k * w[i]);
-        });
-      };
-      let k = 0, last = Infinity; for (; k <= 1.8; k += 0.05) { pose(k); const dd = off(tip()); if (dd <= r) break; if (dd > last) { k -= 0.05; pose(k); break; } last = dd; } // closes until the tip meets the handle
-      const least = { index: 1.25, thumb: 0.9 }[f]; if (least && k < least) pose(least); // the index wraps round too (no trigger finger), the thumb closes over
-    }
+  // The closed hand, posed once and held: each finger bends on its own hinge by fixed angles
+  // (knuckle, middle joint, end joint), all scaled until the loop the fingers make fits a
+  // 35 mm handle plus the flesh of the fingers. Returns, in the hand's own space, the handle's
+  // axis (A, little finger to index), the palm's side of it (U) and where the little finger's
+  // loop is centred (Cp).
+  fist(o) {
+    const key = [o.tight].join(); if (this.fistKey === key) return this.fistV;
+    const B = this.B, FS = ['index', 'middle', 'ring', 'pinky'], ANG = { index: [62, 88, 55], middle: [70, 95, 60], ring: [74, 95, 58], pinky: [78, 92, 52], thumb: [18, 32, 30] };
+    const names = [...FS, 'thumb'].flatMap((f) => [1, 2, 3].map((i) => `${f}_0${i}_r`)).filter((n) => B[n]);
+    const hqi = wq(B.hand_r).invert(), h = wp(B.hand_r), L = (w) => w.clone().sub(h).applyQuaternion(hqi);
+    const palmW = this.hand.palm.clone().applyQuaternion(wq(B.hand_r));
+    const tipOf = (f) => { const a = wp(B[`${f}_02_r`]), c = wp(B[`${f}_03_r`]); return c.clone().addScaledVector(c.clone().sub(a).normalize(), a.distanceTo(c) * 0.8); };
+    const pose = (kk) => {
+      for (const n of names) B[n].quaternion.copy(this.restL[n]); B.hand_r.updateMatrixWorld(true);
+      for (const f of [...FS, 'thumb']) for (let i = 1; i <= 3; i++) {
+        const b = B[`${f}_0${i}_r`]; if (!b) continue;
+        const c = i < 3 ? wp(B[`${f}_0${i + 1}_r`]) : tipOf(f), d = c.sub(wp(b)).normalize();
+        turnWorld(b, new V().crossVectors(d, palmW).normalize(), rad(ANG[f][i - 1]) * (f === 'thumb' ? Math.min(kk, 1) : kk));
+      }
+    };
+    const circ = (a, b, c) => { const ab = b.clone().sub(a), ac = c.clone().sub(a), n = new V().crossVectors(ab, ac), n2 = n.lengthSq();
+      return a.clone().add(new V().crossVectors(n, ab).multiplyScalar(ac.lengthSq()).add(new V().crossVectors(ac, n).multiplyScalar(ab.lengthSq())).multiplyScalar(1 / (2 * n2))); };
+    const fit = () => { const C = {}; let r = 0; for (const f of FS) { const a = wp(B[`${f}_01_r`]), b = wp(B[`${f}_02_r`]), t = tipOf(f); C[f] = circ(a, b, t); r += C[f].distanceTo(b) / FS.length; } return { C, r }; };
+    const want = 0.0175 + 0.0085 + o.tight; let best = null;
+    for (let kk = 0.6; kk <= 1.5; kk += 0.025) { pose(kk); const { C, r } = fit(); const e = Math.abs(r - want); if (!best || e < best.e) best = { e, kk, C, r }; }
+    pose(best.kk);
+    const A = L(best.C.index).sub(L(best.C.pinky)).normalize(), palmL = this.hand.palm.clone();
+    const U = palmL.addScaledVector(A, -palmL.dot(A)).normalize();
+    const pose0 = {}; for (const n of names) pose0[n] = B[n].quaternion.clone();
+    this.fistKey = key; this.fistV = { A, U, Cp: L(best.C.pinky), pose: pose0, kk: best.kk, r: best.r };
+    return this.fistV;
   }
   curl(s, k) { // close the fingers toward the palm, round the handle
     const B = this.B, palmW = this.hand.palm.clone().applyQuaternion(wq(B['hand_' + s]));
