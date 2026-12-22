@@ -42,7 +42,7 @@ export function buildFibres(o, R) {
     f.copy(d).multiplyScalar(Math.cos(lean)).addScaledVector(t, Math.sin(lean)).normalize();
     b.crossVectors(d, t).normalize();
     p.copy(d).multiplyScalar(R - 0.0002); // rooted just under the surface
-    const c = s.rgb.map(lin), dark = 0.9 + rnd() * 0.2;
+    const c = s.rgb.map(lin), dark = 0.95 + rnd() * 0.1;
     // printed fibres are glued down by the ink: they lie short and flat, so the CG stays crisp
     for (let j = 0; j < SEG; j++) {
       q.copy(p).addScaledVector(f, len / SEG);
@@ -82,8 +82,9 @@ export function fibreMaterial() {
         float lit = smoothstep(-0.25, 0.35, dot(vN, sunDir));          // the ball's own shadow side
         float wrap = clamp(dot(vT, sunDir) * 0.0 + 0.55 + 0.45 * sqrt(max(0.0, 1.0 - pow(dot(vT, sunDir), 2.0))), 0.0, 1.0);
         float th = dot(vT, Hh), spec = pow(sqrt(max(0.0, 1.0 - th * th)), 80.0) * lit;
-        float ao = mix(0.35, 1.0, vH);                                   // shaded at the root by its neighbours
-        vec3 c = vC * ao * (amb + sunCol * wrap * lit * 0.318) + sunCol * spec * shine * 0.06 * vH;
+        float far = smoothstep(0.5, 2.0, length(cameraPosition - vW));  // past a metre or two a strand is under a pixel: show the felt's even tone, not specks
+        float ao = mix(mix(0.72, 1.0, vH), 0.95, far);                   // a little shaded at the root by its neighbours
+        vec3 c = vC * mix(1.0, 0.98, far) * ao * (amb + sunCol * wrap * lit * 0.318) + sunCol * spec * shine * 0.06 * vH * (1.0 - far);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

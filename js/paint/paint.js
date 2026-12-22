@@ -289,7 +289,7 @@ const fibreMat = fibreMaterial(), fibres = new THREE.LineSegments(new THREE.Buff
 fibres.onBeforeRender = () => {
   fibreMat.uniforms.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
   fibreMat.uniforms.sunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
-  fibreMat.uniforms.amb.value.setRGB(0.42, 0.45, 0.5).multiplyScalar(P.light.sky * (scene.environmentIntensity ?? 1));
+  fibreMat.uniforms.amb.value.setRGB(0.55, 0.58, 0.62).multiplyScalar(P.light.sky * (scene.environmentIntensity ?? 1));
   fibreMat.uniforms.shine.value = P.ball.fuzz;
 };
 function paintBall() {
