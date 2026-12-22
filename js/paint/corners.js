@@ -11,9 +11,10 @@ export const CORNERS = [
   [1, 1, 0.4, 2.1, 2.3], // near right: the cleanest
 ];
 const N = vnoise(6161), N2 = vnoise(6162);
-export function cornerAt(x, z, M) {
+export function cornerAt(x, z, M, farOnly = false) { // farOnly: just the two far corners (the clay is only ever seen looking at the far end)
   let c = 0;
   for (const [sx, sz, amt, rx, rz] of CORNERS) {
+    if (farOnly && sz > 0) continue;
     const ex = M.RW - sx * x, ez = M.RL - sz * z; // metres from this corner's two walls
     if (ex > rx * 4 || ez > rz * 4) continue;
     const k = Math.exp(-((ex / rx) ** 1.3) - ((ez / rz) ** 1.3)) + 0.18 * Math.exp(-Math.min(ex / 0.35, ez / 0.35)) * Math.exp(-Math.max(ex / (rx * 2), ez / (rz * 2))); // the corner, and a thin drift along each wall from it

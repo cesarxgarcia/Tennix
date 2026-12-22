@@ -33,7 +33,7 @@ export function paintClay(cv, hcv, M, C, o, lines) {
   const [br, bg, bb] = rgbOf(o.base), n = vnoise(301), n2 = vnoise(302), r = rng(9090);
   const busy = (x, z) => Math.exp(-((x / 3) ** 2) - (((Math.abs(z) - L - 0.6) / 1.6) ** 2)) + 0.35 * Math.exp(-(((Math.abs(x) - 4.2) / 1.2) ** 2) - (((Math.abs(z) - L + 1) / 3) ** 2));
   const tone = field(M, (x, z) => 1 + 0.035 * (fbm(n, x / 2.5, z / 2.5, 4) - 0.5) * 2 + 0.03 * (fbm(n2, x * 1.4, z * 1.4, 3) - 0.5) * 2 - 0.05 * busy(x, z)
-    - 0.12 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.8) - 0.45 * (o.corners ?? 1) * cornerAt(x, z, M)); // compacted and darker where they play; darker by the walls, darkest in the corners
+    - 0.12 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.8) - 0.45 * (o.corners ?? 1) * cornerAt(x, z, M, true)); // compacted and darker where they play; darker by the walls, darkest in the corners
   const damp = field(M, (x, z) => sstep(0.58, 0.75, fbm(n2, x / 4 + 9, z / 4, 4))); // watered unevenly: damp patches a touch deeper red
   // brushed: the drag net leaves faint long strokes down the court
   const brush = field(M, (x, z) => 0.007 * Math.sin((x + 0.4 * fbm(n, x * 0.3, z * 0.05, 2)) * Math.PI / 0.55), 512, 512);
@@ -77,9 +77,9 @@ export function paintClay(cv, hcv, M, C, o, lines) {
     dab(hg, px, py, rx, ry, ang, [[0, hUp(0.1 + r() * 0.08)], [0.6, hUp(0.05)], [1, hUp(0)]]); }
   // the corners: loose clay swept and blown there, never played off: drifts of it, older and damper so darker, heaped up,
   // lying along the walls; each corner as much as has gathered in it
-  { const ck = o.corners ?? 1, cf = field(M, (x, z) => cornerAt(x, z, M), 256, 512);
-    const tot = CORNERS.reduce((a, q) => a + q[2], 0);
-    for (let i = 0; i < 3200 * ck; i++) { let p = r() * tot, q = CORNERS[0]; for (const cc of CORNERS) { p -= cc[2]; if (p <= 0) { q = cc; break; } } // into a corner, the fuller ones more often
+  { const ck = o.corners ?? 1, cf = field(M, (x, z) => cornerAt(x, z, M, true), 256, 512), FAR = CORNERS.filter((q) => q[1] < 0); // the clay is only seen looking at the far end: its near corners are never on screen
+    const tot = FAR.reduce((a, q) => a + q[2], 0);
+    for (let i = 0; i < 3200 * ck; i++) { let p = r() * tot, q = FAR[0]; for (const cc of FAR) { p -= cc[2]; if (p <= 0) { q = cc; break; } } // into a corner, the fuller ones more often
       const x = q[0] * (M.RW - q[3] * 2.4 * r() ** 1.4), z = q[1] * (M.RL - q[4] * 2.4 * r() ** 1.4), c = cf(x, z); if (r() > c * 1.6) continue;
       const ex = M.RW - Math.abs(x), ez = M.RL - Math.abs(z), along = ex < ez ? Math.PI / 2 : 0; // drifts lie along the nearer wall
       const rx = (0.04 + r() ** 2 * 0.22) * (0.6 + c) * M.sx, ry = rx * (0.25 + r() * 0.35), ang = along + (r() - 0.5) * 0.7, px = X(x), py = Z(z), dk = 0.72 + 0.14 * r();

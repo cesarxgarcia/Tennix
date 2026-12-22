@@ -141,9 +141,9 @@ export class Club {
     if (c.liquid > 0) liquid(g, W, h, ppm, c, L * 7.3 + (which === 'far' ? 0 : which === 'near' ? 40 : 90)); // the cxg liquid, in the screen's greens
     for (let k = 0; k < W * h / 60; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},0.04)`; g.fillRect(r() * W, r() * h, 2, 2); } // weave
     g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, W, ppm * 0.05); g.fillRect(0, h - ppm * 0.05, W, ppm * 0.05); // hems
-    if (c.logo) { // the name, big and quiet: a darker green at low strength, so it sinks into the screen and the liquid runs through it
-      const hx = c.screenCol.replace('#', ''), deep = [0, 2, 4].map((n) => Math.round(parseInt(hx.slice(n, n + 2), 16) * 0.62));
-      g.globalAlpha = c.nameWash; nameLockup(g, W / 2, h / 2, h * c.nameSize, `rgb(${deep.join(',')})`); g.globalAlpha = 1;
+    if (c.logo) { // the name, big and quiet: a touch lighter than the screen, at low strength, so the liquid runs through it
+      const hx = c.screenCol.replace('#', ''), pale = [0, 2, 4].map((n) => { const v = parseInt(hx.slice(n, n + 2), 16); return Math.round(v + (255 - v) * 0.35); });
+      g.globalAlpha = c.nameWash; nameLockup(g, W / 2, h / 2, h * c.nameSize, `rgb(${pale.join(',')})`); g.globalAlpha = 1;
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
   }
