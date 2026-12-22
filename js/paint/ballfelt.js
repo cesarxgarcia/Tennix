@@ -51,7 +51,7 @@ export function paintFelt(out, o) {
   const { u, v } = seamModel(), lc = document.createElement('canvas'); lc.width = W; lc.height = H;
   const lg = lc.getContext('2d'); lg.fillStyle = '#fff'; lg.font = '800 184px Geist, Inter, Helvetica, Arial, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.filter = `blur(${1 + o.bleed * 2.5}px)`; // ink bleeds a touch into the felt
   const ul = (u + 0.5) % 1; // the far-side patch: the logo that shows in the close-up
-  for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); lg.rotate(Math.PI); lg.fillText('CG', 0, 0); lg.restore(); } // one logo, turned to read upright when the spin brings it to the camera
+  for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); if (o.flip) lg.rotate(Math.PI); lg.fillText('CG', 0, 0); lg.restore(); } // one logo; turned over (flip) when the spin would bring it to the camera upside down
   const logo = lg.getImageData(0, 0, W, H).data;
   const f = rgb(o.felt), k = rgb(o.ink); FELT = f; const rub = [238, 236, 226];
   const half = o.seamW / 2 / R, edge = 0.5 / R; // seam half-width and its soft edge, radians

@@ -292,9 +292,10 @@ fibres.onBeforeRender = () => {
   fibreMat.uniforms.amb.value.setRGB(0.55, 0.58, 0.62).multiplyScalar(P.light.sky * (scene.environmentIntensity ?? 1));
   fibreMat.uniforms.shine.value = P.ball.fuzz;
 };
+let logoFlip = false; // set by phaseSpin so the CG reads upright in the close-up
 function paintBall() {
   const b = P.ball;
-  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, b);
+  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, { ...b, flip: logoFlip });
   for (const t of [skinTex, bumpTex, roughTex, sheenTex, dispTex, furTex]) t.needsUpdate = true;
   ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
   ballMat.displacementScale = b.groove / 1000; ballMat.displacementBias = -b.groove / 1000; // felt top at the ball's radius
@@ -488,6 +489,12 @@ function phaseSpin() {
   let best = null;
   for (const d of skinCv.cgDirs) { const p = flat(new THREE.Vector3(...d).applyQuaternion(qc)), ang = Math.atan2(axis.dot(new THREE.Vector3().crossVectors(p, tg)), p.dot(tg)); if (best === null || Math.abs(ang) < Math.abs(best)) best = ang; }
   spinFix.setFromAxisAngle(axis, best);
+  // which way up the CG arrives: its print's up (toward the map's top) against the screen's up
+  const d0 = new THREE.Vector3(...skinCv.cgDirs[0]), upL = new THREE.Vector3(0, 1, 0).addScaledVector(d0, -d0.y).normalize();
+  const upW = upL.applyQuaternion(qc).applyQuaternion(spinFix), view = toCam.clone().negate();
+  const scrUp = new THREE.Vector3(0, 1, 0).addScaledVector(view, -view.y).normalize();
+  const flip = upW.addScaledVector(view, -upW.dot(view)).dot(scrUp) < 0;
+  if (flip !== logoFlip) { logoFlip = flip; paintBall(); } // repaint it turned over; it sits in the same place
 }
 const lookM = new THREE.Matrix4(), lookQ = new THREE.Quaternion(), toBall = new THREE.Vector3(), closeP = new THREE.Vector3();
 
