@@ -17,7 +17,6 @@ import { Player } from './player.js';
 import { paintClay, paintGrass, heightToNormal } from './surfaces.js';
 import { cornerFast } from './corners.js';
 import { Home, HOME_DEFAULTS } from './home.js';
-import { makeLens } from './lens.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -850,12 +849,7 @@ function layout() {
   const W = stage.clientWidth - 24, H = stage.clientHeight - 24, w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
   frame.style.width = w + 'px'; frame.style.height = h + 'px';
   renderer.setSize(w, h, false); cam.aspect = 16 / 9; cam.updateProjectionMatrix();
-  if (lens) lens.setSize(w, h, renderer.getPixelRatio());
 }
-// the lens and contact shading on the loop (?paint); ?lens=0 all of it, 1 the cheap half, 2 off; none given: the page picks by its own speed
-const lensQ = new URLSearchParams(location.search).get('lens');
-const lens = HOMEONLY ? null : makeLens(renderer, scene, cam, lensQ == null ? {} : { level: +lensQ });
-let lensT = null; window.__paint.lens = lens;
 new ResizeObserver(layout).observe(stage);
 
 // ---------- slow-mo at the net ----------
@@ -955,8 +949,7 @@ window.__paintTick = (dt) => {
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
   home.backdrop();
-  if (lens) { lens.render({ dt, cut: lensT == null || Math.abs(t - lensT) > 0.25, close: closeW(t), focus: cam.position.distanceTo(ball.position) }); lensT = t; }
-  else renderer.render(scene, cam);
+  renderer.render(scene, cam);
 };
 
 applyAll();
