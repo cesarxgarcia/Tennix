@@ -25,8 +25,8 @@ const DEFAULTS = {
   slowmo: { on: true, start: 0.87, end: 1.04, slow: 0.002, hold: 0.35, dist: 0.45, out: 0.6 }, // a split-second slow-mo at the net, the camera in close on the ball, the CG facing it at the centre
   loopRate: 1.75, // the loop plays at this speed of the wireframe tool; here it is 1×
   view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay just before the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
-  cycle: { toClay: 0, clayLen: 0.35, toFast: 0.25, fastLen: 0.4 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
-  clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 1, grains: 1 }, // Roland Garros: crushed brick
+  cycle: { toClay: 0.105, clayLen: 0.2, toFast: 0.99, fastLen: 0.11 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
+  clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 1.6, grains: 1 }, // Roland Garros: crushed brick
   grass: { base: '#3f7330', light: '#9a9a62', soil: '#806b52', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
   court: { inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
@@ -326,7 +326,7 @@ function rng0(seed) { return () => (seed = (seed * 16807) % 2147483647) / 214748
 const markTex = new THREE.CanvasTexture(markCv); markTex.colorSpace = THREE.SRGBColorSpace;
 const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.07), new THREE.MeshStandardMaterial({ map: markTex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 }));
 mark.rotation.x = -Math.PI / 2; mark.visible = false; mark.renderOrder = 2; scene.add(mark);
-const PUFF = 260, puffPos = new Float32Array(PUFF * 3), puffA = new Float32Array(PUFF), puffS = new Float32Array(PUFF), puffSeed = [];
+const PUFF = 420, puffPos = new Float32Array(PUFF * 3), puffA = new Float32Array(PUFF), puffS = new Float32Array(PUFF), puffSeed = [];
 { const r = rng0(77); for (let i = 0; i < PUFF; i++) { const a = r() * 6.283, fwdish = r() < 0.55; puffSeed.push({ a, fwd: fwdish, sp: 0.3 + r() * 1.1, up: 0.04 + r() ** 1.5 * 0.35, sz: 0.012 + r() * 0.035, life: 0.6 + r() * 1.2, del: r() * 0.05 }); } }
 const puffGeo = new THREE.BufferGeometry(); puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3)); puffGeo.setAttribute('a', new THREE.BufferAttribute(puffA, 1)); puffGeo.setAttribute('s', new THREE.BufferAttribute(puffS, 1));
 const puffMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { col: { value: new THREE.Color('#e3a582') }, vh: { value: 1000 } },
@@ -651,10 +651,10 @@ function showGroup() {
     p.readout(s, 'Slow-mo on screen', () => slowLen().toFixed(2) + ' s');
     const c = P.cycle;
     p.note(s, 'Surfaces (Cycle in the bar): grass dissolves to clay just before the close-up, clay to fast after the bounce.');
-    num(c, 'toClay', 'Grass to clay, ends this long after the zoom starts', 's', { min: -0.5, max: 1, step: 0.05 });
-    num(c, 'clayLen', 'Grass to clay dissolve', 's', { min: 0, max: 1.5, step: 0.05 });
-    num(c, 'toFast', 'Clay to fast, after the bounce', 's', { min: -0.5, max: 1, step: 0.05 });
-    num(c, 'fastLen', 'Clay to fast dissolve', 's', { min: 0, max: 1.5, step: 0.05 });
+    num(c, 'toClay', 'Grass to clay, ends this long after the zoom starts', 's', { min: -0.5, max: 1, step: 0.005 });
+    num(c, 'clayLen', 'Grass to clay dissolve', 's', { min: 0, max: 1.5, step: 0.005 });
+    num(c, 'toFast', 'Clay to fast, after the bounce', 's', { min: -0.5, max: 1.5, step: 0.005 });
+    num(c, 'fastLen', 'Clay to fast dissolve', 's', { min: 0, max: 1.5, step: 0.005 });
   }
   p.refresh();
 }
