@@ -5,21 +5,21 @@ import { Trees, KINDS } from './trees.js';
 
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 const FONT = new FontFace('TennixInter', "url('assets/fonts/Inter-var.woff2')", { weight: '100 900' }).load().then((f) => { document.fonts.add(f); return true; }).catch(() => false); // Inter, as the CXG home link on cxg
-// the name on the windscreens: CESAR (x in a tennis ball) GARCIA, in the CXG home link's style (Inter 700, capitals, tracked .12em)
+// the name on the windscreens: CESAR (x in a tennis ball) GARCIA, in the CXG home link's style (Inter, capitals, tracked .12em), a touch lighter in weight
 function nameLockup(g, cx, cy, cap, fill) {
   const fs = cap / 0.727, tr = 0.12 * fs, D = cap * 1.5, R = D / 2, gap = cap * 0.42; // Inter's capitals are .727 of its size
-  g.font = `700 ${fs}px TennixInter, Inter, sans-serif`; g.textBaseline = 'alphabetic';
+  g.font = `600 ${fs}px TennixInter, Inter, sans-serif`; g.textBaseline = 'alphabetic';
   const word = (t) => [...t].reduce((a, ch, i) => a + g.measureText(ch).width + (i ? tr : 0), 0);
   const wA = word('CESAR'), wB = word('GARCIA'), total = wA + gap + D + gap + wB; let x = cx - total / 2; const base = cy + cap / 2;
   const put = (t) => { for (const ch of t) { g.fillText(ch, x, base); x += g.measureText(ch).width + tr; } x -= tr; };
   g.fillStyle = fill; g.strokeStyle = fill; put('CESAR'); x += gap;
-  const bx = x + R, sw = cap * 0.1; g.lineWidth = sw; // the ball: an outline, its two seams curling in from either side, the x inside
-  g.beginPath(); g.arc(bx, cy, R - sw / 2, 0, 7); g.stroke();
-  g.save(); g.beginPath(); g.arc(bx, cy, R - sw / 2, 0, 7); g.clip();
-  for (const sd of [-1, 1]) { g.beginPath(); g.arc(bx + sd * R * 1.32, cy, R * 0.86, 0, 7); g.stroke(); }
+  const bx = x + R, by = cy, sw = cap * 0.085, tilt = -Math.PI / 2 + 0.25; g.lineWidth = sw; // the ball: an outline dead centre on the x and the line; its two seams, top and bottom, tipped off true, so it looks like it's turning
+  g.beginPath(); g.arc(bx, by, R - sw / 2, 0, 7); g.stroke();
+  g.save(); g.beginPath(); g.arc(bx, by, R - sw / 2, 0, 7); g.clip();
+  for (const sd of [-1, 1]) { const k = sd < 0 ? 1.52 : 1.58; g.beginPath(); g.arc(bx + sd * R * k * Math.cos(tilt), by + sd * R * k * Math.sin(tilt), R * 1.02, 0, 7); g.stroke(); } // top and bottom, the ball's axis tipped, as if it's turning
   g.restore();
-  const xf = fs * 0.62; g.font = `700 ${xf}px TennixInter, Inter, sans-serif`; const xw = g.measureText('X').width; g.fillText('X', bx - xw / 2, cy + xf * 0.727 / 2);
-  g.font = `700 ${fs}px TennixInter, Inter, sans-serif`; x += D + gap; put('GARCIA');
+  const xf = fs * 0.62; g.font = `600 ${xf}px TennixInter, Inter, sans-serif`; const xw = g.measureText('X').width; g.fillText('X', bx - xw / 2, cy + xf * 0.727 / 2);
+  g.font = `600 ${fs}px TennixInter, Inter, sans-serif`; x += D + gap; put('GARCIA');
 }
 const IMG = Promise.all([loadImg('assets/no-excuses-mark.png'), loadImg('assets/no-excuses-words.png')]);
 const texLoad = (src, srgb) => new Promise((res) => new THREE.TextureLoader().load(src, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; res(t); }, undefined, () => res(null)));
@@ -141,9 +141,9 @@ export class Club {
     if (c.liquid > 0) liquid(g, W, h, ppm, c, L * 7.3 + (which === 'far' ? 0 : which === 'near' ? 40 : 90)); // the cxg liquid, in the screen's greens
     for (let k = 0; k < W * h / 60; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},0.04)`; g.fillRect(r() * W, r() * h, 2, 2); } // weave
     g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, W, ppm * 0.05); g.fillRect(0, h - ppm * 0.05, W, ppm * 0.05); // hems
-    if (c.logo) { // the name, big and washed out: a paler green at low strength, so the liquid runs through it as camouflage
-      const hx = c.screenCol.replace('#', ''), pale = [0, 2, 4].map((n) => { const v = parseInt(hx.slice(n, n + 2), 16); return Math.round(v + (255 - v) * 0.6); });
-      g.globalAlpha = c.nameWash; nameLockup(g, W / 2, h / 2, h * c.nameSize, `rgb(${pale.join(',')})`); g.globalAlpha = 1;
+    if (c.logo) { // the name, big and quiet: a darker green at low strength, so it sinks into the screen and the liquid runs through it
+      const hx = c.screenCol.replace('#', ''), deep = [0, 2, 4].map((n) => Math.round(parseInt(hx.slice(n, n + 2), 16) * 0.62));
+      g.globalAlpha = c.nameWash; nameLockup(g, W / 2, h / 2, h * c.nameSize, `rgb(${deep.join(',')})`); g.globalAlpha = 1;
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
   }

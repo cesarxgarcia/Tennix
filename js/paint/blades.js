@@ -45,7 +45,7 @@ export function makeBlades(scene) {
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false; scene.add(mesh);
 
   // cams: [{ pos: Vector3, pv: Matrix4 }] over the grass part of the loop; img: the painted court's pixels; M: canvas mapping
-  function build({ cams, img, M, worn, bare, o, C }) {
+  function build({ cams, img, M, worn, bare, corner, o, C }) {
     let seed = 9091; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const cell = 0.2, nx = Math.ceil(2 * M.RW / cell), nz = Math.ceil(M.RL / cell), f = new Float32Array(nx * nz), dm = new Float32Array(nx * nz);
     const v = new THREE.Vector4(); let sum = 0;
@@ -60,14 +60,14 @@ export function makeBlades(scene) {
       if (!f[k]) continue; const i = k % nx, j = (k / nx) | 0; let m = f[k] / sum * N; m = Math.min(cap, m); m = Math.floor(m) + (r() < m % 1 ? 1 : 0);
       const wide = Math.min(4, Math.max(1, dm[k] / 2.2)); // far off a blade is a few pixels at most: draw it wider so the lawn stays covered
       for (let q = 0; q < m && n < N; q++) {
-        const x = -M.RW + (i + r()) * cell, z = (j + r()) * cell, w = worn(x, z), b = bare(x, z);
+        const x = -M.RW + (i + r()) * cell, z = (j + r()) * cell, w = worn(x, z), b = bare(x, z), cn = corner ? corner(x, z) : 0; // cn: the unkempt corners
         if (r() < b * 0.88) continue; // bare earth, the odd tuft left
         const L = lawnAt(x, z, o);
-        if (r() < (1 - L.clump) * 0.45) continue; // thick in the clumps, thinner between them
-        const swirl = (L.patch - 0.5) * 2.4, yaw = (w > 0.5 ? r() * 6.283 : (L.band ? 0 : Math.PI) + swirl) + (r() - 0.5) * 1.3; // mown one way, then back; each patch lies its own way
-        ip[n * 4] = x; ip[n * 4 + 1] = z; ip[n * 4 + 2] = yaw; ip[n * 4 + 3] = o.bladeH / 1000 * (0.55 + 0.9 * r()) * (0.6 + 0.8 * L.clump) * (0.8 + 0.4 * L.patch) * (1 - 0.55 * w);
-        iq[n * 4] = o.bladeW / 1000 * (0.6 + 0.8 * r()) * wide / 2; iq[n * 4 + 1] = o.lean * (0.4 + 1.2 * r()) * (0.6 + 0.8 * L.patch) * (1 - 0.4 * w); iq[n * 4 + 2] = 0; iq[n * 4 + 3] = yaw + Math.PI / 2 + (r() - 0.5) * 1.2;
-        const pi = ((Math.min(M.Hpx - 1, Math.max(0, M.Z(z) | 0))) * M.Wpx + Math.min(M.Wpx - 1, Math.max(0, M.X(x) | 0))) * 4, s = (0.75 + 0.5 * r()) * (0.88 + 0.24 * L.clump), y = r() < 0.05 ? 1 : 0;
+        if (r() < (1 - L.clump) * 0.45 * (1 - cn)) continue; // thick in the clumps, thinner between them
+        const swirl = (L.patch - 0.5) * 2.4, yaw = (w > 0.5 || r() < cn ? r() * 6.283 : (L.band ? 0 : Math.PI) + swirl) + (r() - 0.5) * 1.3; // mown one way, then back; each patch lies its own way
+        ip[n * 4] = x; ip[n * 4 + 1] = z; ip[n * 4 + 2] = yaw; ip[n * 4 + 3] = o.bladeH / 1000 * (0.55 + 0.9 * r()) * (0.6 + 0.8 * L.clump) * (0.8 + 0.4 * L.patch) * (1 - 0.55 * w) * (1 + 1.6 * cn * (0.5 + r()));
+        iq[n * 4] = o.bladeW / 1000 * (0.6 + 0.8 * r()) * wide / 2; iq[n * 4 + 1] = o.lean * (0.4 + 1.2 * r()) * (0.6 + 0.8 * L.patch) * (1 - 0.4 * w) * (1 + 0.8 * cn); iq[n * 4 + 2] = 0; iq[n * 4 + 3] = yaw + Math.PI / 2 + (r() - 0.5) * 1.2;
+        const pi = ((Math.min(M.Hpx - 1, Math.max(0, M.Z(z) | 0))) * M.Wpx + Math.min(M.Wpx - 1, Math.max(0, M.X(x) | 0))) * 4, s = (0.75 + 0.5 * r()) * (0.88 + 0.24 * L.clump) * (1 - 0.15 * cn * r()), y = r() < 0.05 + 0.15 * cn ? 1 : 0;
         for (let c = 0; c < 3; c++) ic[n * 3 + c] = Math.min(255, img[pi + c] * s * (y ? [1.25, 1.12, 0.8][c] : 1));
         n++;
       }

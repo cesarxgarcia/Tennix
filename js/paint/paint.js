@@ -15,6 +15,7 @@ import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
 import { paintClay, paintGrass, heightToNormal } from './surfaces.js';
+import { cornerFast } from './corners.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -27,16 +28,16 @@ const DEFAULTS = {
   endHold: 1, // seconds the loop sits on its last frame (the fast court from above) before it goes round again
   view: { surface: 'cycle', actors: false }, // which court is down: one of the three, or the cycle (grass, clay just before the close-up, fast before the bird's-eye); ball and players hidden while the courts are worked on
   cycle: { toClay: 0.105, clayLen: 0.2, toFast: 0.99, fastLen: 0.11, atContact: true, contactLen: 0.1 }, // dissolves: grass to clay, done as the camera starts closing on the ball; clay to fast after the bounce (loop seconds after each, and how long)
-  clay: { base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 0, grains: 1 }, // Roland Garros: crushed brick
-  grass: { base: '#3f7330', light: '#9a9a62', soil: '#806b52', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
-  court: { ballMark: 1, inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
+  clay: { corners: 1, base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 0, grains: 1 }, // Roland Garros: crushed brick
+  grass: { corners: 1, base: '#3f7330', light: '#9a9a62', soil: '#a3906f', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
+  court: { ballMark: 1, corners: 1, inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
   opp: { show: true, shirt: '#1f2b45', shorts: '#efefea', shoes: '#ececea', x: 2.5, z: -13.4, split: 0, recover: 0.5, start: 0.15, speed: 1.35, reach: 3.95, frame: '#c4121f', accent: '#141416', grip: '#1a1a1c', strings: '#e8eaec' }, // far-side player: same man, navy and white, a red Wilson; chases the ball and misses
   player: { show: true, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
-  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', liquid: 1, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.22, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
+  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', liquid: 0.3, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.32, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
@@ -206,6 +207,7 @@ function paintCourt() {
   const hx = parseInt(c.inside.slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
   wearMarks(g, M, COURT, c.wear, { cracks: c.cracks, chips: c.chips, coat });
   publicMarks(g, M, COURT, { fade: c.fade, scuffs: c.scuffs, dirt: c.dirt, inside: c.inside });
+  cornerFast(g, M, c.corners); // and what the elements leave in the corners
   courtTex.needsUpdate = true;
   macroMap(macroCv, M, COURT, c); macroTex.needsUpdate = true;
   courtMat.roughness = groundMat.roughness = c.rough;
@@ -282,7 +284,7 @@ function buildBlades() {
   for (let u = a; u <= e + 1e-6; u += 0.04) { camAt(u); cam.updateMatrixWorld(); cams.push({ pos: cam.position.clone(), pv: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) }); }
   camAt(t0);
   const img = S.cv.getContext('2d').getImageData(0, 0, S.cv.width, S.cv.height).data;
-  const n = blades.build({ cams, img, M: S.M, worn: S.fields.worn, bare: S.fields.bare, o: P.grass, C: COURT });
+  const n = blades.build({ cams, img, M: S.M, worn: S.fields.worn, bare: S.fields.bare, corner: S.fields.corner, o: P.grass, C: COURT });
   status(n.toLocaleString() + ' blades of grass');
 }
 // the dissolve: a second court a millimetre above the first, the next surface fading in on it
@@ -445,6 +447,10 @@ function buildNet() {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, COURT.netPost + 0.04, 24), postMat);
     post.position.set(x + Math.sign(x) * 0.04, (COURT.netPost + 0.04) / 2, 0); post.castShadow = true; netGroup.add(post);
   }
+  for (const sd of [-1, 1]) { // the singles sticks: thin square rods under the net, 0.914 m outside the singles lines, up to the top of the tape
+    const x = sd * (COURT.Ws / 2 + 0.914), h = netHeightAt(x) + 0.004, st = new THREE.Mesh(new THREE.BoxGeometry(0.025, h, 0.025), postMat);
+    st.position.set(x, h / 2, 0); st.castShadow = true; netGroup.add(st);
+  }
   netMeshMat.color.set(n.mesh); tapeMat.color.set(n.tape); postMat.color.set(n.posts);
 }
 
@@ -531,6 +537,7 @@ function showGroup() {
     num(c, 'grain', 'Loose grains', '', { min: 0, max: 2, step: 0.05 });
     num(c, 'gaps', 'Bits of clay missing', '', { min: 0, max: 3, step: 0.1 });
     num(c, 'dunes', 'Tiny dunes of loose clay', '', { min: 0, max: 3, step: 0.1 });
+    num(c, 'corners', 'Clay drifted into the corners', '', { min: 0, max: 2, step: 0.05 });
     num(c, 'slides', 'Slide marks', '', { min: 0, max: 3, step: 0.1 });
     num(c, 'scatter', 'Clay over the lines', '', { min: 0, max: 3, step: 0.1 });
     num(c, 'marks', 'Old ball marks', '', { min: 0, max: 3, step: 0.1 });
@@ -552,6 +559,7 @@ function showGroup() {
     num(c, 'stripes', 'Mowing bands', '', { min: 0, max: 3, step: 0.05 });
     num(c, 'stripeW', 'Band width', 'm', { min: 0.4, max: 3, step: 0.05 });
     num(c, 'wear', 'Worn at the baselines', '', { min: 0, max: 2, step: 0.05 });
+    num(c, 'corners', 'Unkempt corners', '', { min: 0, max: 2, step: 0.05 });
     num(c, 'relief', 'Relief', '', { min: 0, max: 3, step: 0.05 });
     num(c, 'rough', 'Roughness', '', { min: 0.5, max: 1, step: 0.01 });
   } else if (UI.sel === 'court') {
@@ -564,6 +572,7 @@ function showGroup() {
     num(c, 'grain', 'Grain bumps', '', { min: 0, max: 3, step: 0.05 });
     num(c, 'detail', 'Grain speckle', '', { min: 0, max: 2, step: 0.05 });
     num(c, 'cracks', 'Hairline cracks', '', { min: 0, max: 4, step: 0.25 });
+    num(c, 'corners', 'Dirt, moss and litter in the corners', '', { min: 0, max: 2, step: 0.05 });
     num(c, 'chips', 'Chipped line paint', '', { min: 0, max: 4, step: 0.25 });
     num(c, 'wear', 'Tone, ball marks, fence dirt', '', { min: 0, max: 1.5, step: 0.05 });
     num(c, 'rough', 'Roughness (lower = more sheen)', '', { min: 0, max: 1, step: 0.02 });

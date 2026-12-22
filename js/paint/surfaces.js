@@ -1,6 +1,7 @@
 // Clay and grass, painted into the court picture (metres in, pixels out) with a height map beside
 // it for the relief. Hard court lives in wear.js.
 import { vnoise, fbm, rng } from './wear.js';
+import { cornerAt, CORNERS } from './corners.js';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rgbOf = (hex) => { const v = parseInt(hex.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
@@ -32,7 +33,7 @@ export function paintClay(cv, hcv, M, C, o, lines) {
   const [br, bg, bb] = rgbOf(o.base), n = vnoise(301), n2 = vnoise(302), r = rng(9090);
   const busy = (x, z) => Math.exp(-((x / 3) ** 2) - (((Math.abs(z) - L - 0.6) / 1.6) ** 2)) + 0.35 * Math.exp(-(((Math.abs(x) - 4.2) / 1.2) ** 2) - (((Math.abs(z) - L + 1) / 3) ** 2));
   const tone = field(M, (x, z) => 1 + 0.035 * (fbm(n, x / 2.5, z / 2.5, 4) - 0.5) * 2 + 0.03 * (fbm(n2, x * 1.4, z * 1.4, 3) - 0.5) * 2 - 0.05 * busy(x, z)
-    - 0.12 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.8)); // compacted and darker where they play; darker by the walls
+    - 0.12 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.8) - 0.45 * (o.corners ?? 1) * cornerAt(x, z, M)); // compacted and darker where they play; darker by the walls, darkest in the corners
   const damp = field(M, (x, z) => sstep(0.58, 0.75, fbm(n2, x / 4 + 9, z / 4, 4))); // watered unevenly: damp patches a touch deeper red
   // brushed: the drag net leaves faint long strokes down the court
   const brush = field(M, (x, z) => 0.007 * Math.sin((x + 0.4 * fbm(n, x * 0.3, z * 0.05, 2)) * Math.PI / 0.55), 512, 512);
@@ -74,6 +75,17 @@ export function paintClay(cv, hcv, M, C, o, lines) {
     const rx = (0.015 + r() ** 2 * 0.07) * sx, ry = rx * (0.4 + r() * 0.5), ang = r() * 3.14, px = X(x), py = Z(z);
     dab(g, px, py, rx, ry, ang, [[0, `rgba(${Math.min(255, br * 1.13)},${Math.min(255, bg * 1.15)},${Math.min(255, bb * 1.16)},0.55)`], [0.6, `rgba(${Math.min(255, br * 1.06)},${Math.min(255, bg * 1.07)},${Math.min(255, bb * 1.07)},0.3)`], [1, `rgba(${br},${bg},${bb},0)`]]); // dry loose clay, paler
     dab(hg, px, py, rx, ry, ang, [[0, hUp(0.1 + r() * 0.08)], [0.6, hUp(0.05)], [1, hUp(0)]]); }
+  // the corners: loose clay swept and blown there, never played off: drifts of it, older and damper so darker, heaped up,
+  // lying along the walls; each corner as much as has gathered in it
+  { const ck = o.corners ?? 1, cf = field(M, (x, z) => cornerAt(x, z, M), 256, 512);
+    const tot = CORNERS.reduce((a, q) => a + q[2], 0);
+    for (let i = 0; i < 3200 * ck; i++) { let p = r() * tot, q = CORNERS[0]; for (const cc of CORNERS) { p -= cc[2]; if (p <= 0) { q = cc; break; } } // into a corner, the fuller ones more often
+      const x = q[0] * (M.RW - q[3] * 2.4 * r() ** 1.4), z = q[1] * (M.RL - q[4] * 2.4 * r() ** 1.4), c = cf(x, z); if (r() > c * 1.6) continue;
+      const ex = M.RW - Math.abs(x), ez = M.RL - Math.abs(z), along = ex < ez ? Math.PI / 2 : 0; // drifts lie along the nearer wall
+      const rx = (0.04 + r() ** 2 * 0.22) * (0.6 + c) * M.sx, ry = rx * (0.25 + r() * 0.35), ang = along + (r() - 0.5) * 0.7, px = X(x), py = Z(z), dk = 0.72 + 0.14 * r();
+      dab(g, px, py, rx, ry, ang, [[0, `rgba(${br * dk | 0},${bg * dk * 0.92 | 0},${bb * dk * 0.9 | 0},${0.35 + 0.3 * c})`], [0.6, `rgba(${br * dk | 0},${bg * dk * 0.92 | 0},${bb * dk * 0.9 | 0},${0.18 + 0.15 * c})`], [1, `rgba(${br},${bg},${bb},0)`]]);
+      dab(hg, px, py, rx, ry, ang, [[0, hUp(0.16 + 0.22 * c)], [0.6, hUp(0.08 + 0.1 * c)], [1, hUp(0)]]); // and with height: the drift stands up off the court
+      if (r() < 0.35) dab(g, px + rx * 0.2, py - ry * 0.3, rx * 0.5, ry * 0.5, ang, [[0, `rgba(${Math.min(255, br * 1.12)},${Math.min(255, bg * 1.12)},${Math.min(255, bb * 1.1)},0.3)`], [1, 'rgba(0,0,0,0)']]); } } // the dry crest, paler
   // old ball marks: faint ovals, pressed flat, a hint of scraped clay at the front
   for (let i = 0; i < 26 * o.marks; i++) { const [x, z] = at([[0, -L + 3, 4, 3, 1], [0, L - 3, 4, 3, 1], [0, -C.svc + 1, 3.5, 1.5, 0.8], [0, C.svc - 1, 3.5, 1.5, 0.8]]);
     const ang = Math.PI / 2 + (r() - 0.5) * 0.6, px = X(x), py = Z(z), a = 0.15 + r() * 0.2;
@@ -116,17 +128,18 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
   const [gr0, gg0, gb0] = rgbOf(o.base), [sr, sg, sb] = rgbOf(o.soil), [yr, yg, yb] = rgbOf(o.light), n = vnoise(401), n2 = vnoise(402);
   // worn: across the middle of each baseline, longest behind it, ragged at the edge
   const wornAt = (x, z) => { const zz = Math.abs(z) - L, warp = (fbm(n, x * 0.6, z * 0.6, 4) - 0.5) * 1.1;
-    return o.wear * Math.max(0, Math.exp(-((x / 3.4) ** 2) - (((zz - 0.4) / 1.8) ** 2)) + 0.18 * Math.exp(-((x / 1.4) ** 2) - (((Math.abs(z) - C.svc) / 0.7) ** 2)) + warp * 0.45); }; // centred just behind the baseline, where they stand
+    return o.wear * Math.max(0, Math.exp(-((x / 3.4) ** 2) - (((zz - 0.4) / 1.8) ** 2)) + 0.18 * Math.exp(-((x / 1.4) ** 2) - (((Math.abs(z) - C.svc) / 0.7) ** 2)) + 0.62 * Math.exp(-((x / 1.25) ** 2) - (((Math.abs(z) - C.svc + 1.3) / 1.5) ** 2)) + warp * 0.45); }; // centred just behind the baseline, where they stand; and a smaller path in the middle, net side of the service line, where they come in
   const worn = field(M, (x, z) => sstep(0.3, 0.7, wornAt(x, z) + (fbm(n2, x * 2, z * 2, 3) - 0.5) * 0.25), 512, 1024), bare = field(M, (x, z) => sstep(0.62, 0.78, wornAt(x, z) + (fbm(n2, x * 3, z * 3, 3) - 0.5) * 0.35), 512, 1024);
   const tuft = field(M, (x, z) => fbm(n, x * 7, z * 7, 3), 1024, 2048), soilT = field(M, (x, z) => 0.8 + 0.3 * fbm(n2, x * 1.5 + 7, z * 1.5, 4) + 0.12 * fbm(n, x * 9, z * 9, 2), 1024, 2048); // tufts left standing; earth paler where dry, darker where packed
   const wob = field(M, bandWob, 512, 1024), lawn = field(M, (x, z) => { const l = lawnAt(x, z, o); return (l.clump - 0.5) * 0.16 + (l.patch - 0.5) * 0.14; }, 1024, 2048), hueF = field(M, (x, z) => lawnAt(x, z, o).hue, 256, 512);
-  const tone = field(M, (x, z) => 1 + 0.06 * (fbm(n2, x / 3, z / 3, 4) - 0.5) * 2 - 0.1 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.9));
+  const ck = o.corners ?? 1, corner = field(M, (x, z) => ck * cornerAt(x, z, M), 512, 1024); // the corners: never mown close, never walked: longer, rougher, darker, weeds and dead bits
+  const tone = field(M, (x, z) => 1 + 0.06 * (fbm(n2, x / 3, z / 3, 4) - 0.5) * 2 - 0.1 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.9) - 0.5 * corner(x, z));
   const img = g.createImageData(W, H), himg = hg.createImageData(W, H);
   for (let j = 0; j < H; j++) { const z = (j + 0.5) / H * 2 * M.RL - M.RL;
     for (let i = 0; i < W; i++) { const x = (i + 0.5) / W * 2 * M.RW - M.RW, q = (j * W + i) * 4;
-      const band = Math.floor((z + wob(x, z) + 0.3) / o.stripeW) & 1, st = 1 + (band ? 0.045 : -0.045) * o.stripes + lawn(x, z), hu = (hueF(x, z) - 0.5) * 2; // band, clumps and patches
+      const cn = corner(x, z), band = Math.floor((z + wob(x, z) + 0.3) / o.stripeW) & 1, st = 1 + (band ? 0.045 : -0.045) * o.stripes * (1 - cn) + lawn(x, z) * (1 + 1.5 * cn), hu = (hueF(x, z) - 0.5) * 2; // band, clumps and patches; in the corners the stripes go and it gets patchy
       const w = worn(x, z), b = bare(x, z), h1 = hash(i, j, 5), h2 = hash(i, j, 6);
-      const blade = 0.93 + h1 * 0.14, yel = h2 < 0.05 ? 1 : 0; // each pixel a few blades: some lighter, the odd yellow one
+      const blade = 0.93 + h1 * (0.14 + 0.4 * cn), yel = h2 < 0.05 + 0.12 * cn ? 1 : 0; // each pixel a few blades: some lighter, the odd yellow one (more of them, and dead ones, in the corners)
       let cr = gr0 * blade * st * (1 + 0.1 * hu), cg = gg0 * blade * st, cb = gb0 * blade * st * (1 - 0.12 * hu); // some patches yellower, some bluer
       if (yel) { cr = cr * 0.6 + yr * 0.4; cg = cg * 0.6 + yg * 0.4; cb = cb * 0.6 + yb * 0.4; }
       const ww = w * (1 - 0.5 * st + 0.5); // worn grass: thin, pale, dry; the stripes fade out
@@ -134,8 +147,10 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
       const bb = b * sstep(0.3, 0.55, tuft(x, z) + 0.25 * b) * (0.7 + 0.6 * h2); // earth, with tufts and blades of grass left in it
       const sk = (0.95 + hash(i, j, 7) * 0.1) * soilT(x, z), tn = tone(x, z);
       cr += (sr * sk - cr) * Math.min(1, bb); cg += (sg * sk - cg) * Math.min(1, bb); cb += (sb * sk - cb) * Math.min(1, bb);
+      if (cn > 0.02) { const m = 0.45 * cn; cr += (66 - cr) * m; cg += (80 - cg) * m; cb += (36 - cb) * m; } // duller, olive, unkempt
+      if (cn > 0.05 && hash(i, j, 9) < 0.06 * cn) { cr = cr * 0.5 + 62; cg = cg * 0.5 + 54; cb = cb * 0.5 + 30; } // dead blades and bits of leaf
       img.data[q] = Math.min(255, cr * tn); img.data[q + 1] = Math.min(255, cg * tn); img.data[q + 2] = Math.min(255, cb * tn); img.data[q + 3] = 255;
-      const hv = 128 + (h1 - 0.5) * 8 * (1 - b) + (hash(i, j, 8) - 0.5) * 4 * b - 6 * b; himg.data[q] = himg.data[q + 1] = himg.data[q + 2] = hv; himg.data[q + 3] = 255;
+      const hv = 128 + (h1 - 0.5) * (8 + 22 * cn) * (1 - b) + (hash(i, j, 8) - 0.5) * 4 * b - 6 * b; himg.data[q] = himg.data[q + 1] = himg.data[q + 2] = hv; himg.data[q + 3] = 255;
     } }
   g.putImageData(img, 0, 0); hg.putImageData(himg, 0, 0);
   // the lines, painted on the grass; where it's worn the paint is patchy and earth-stained
@@ -151,7 +166,7 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
         g.beginPath(); g.arc(X(x + nx * ox), Z(z + nz * ox), (0.003 + r() * 0.006) * sx, 0, 7); g.fill(); } }
     g.restore();
   }
-  return { worn, bare };
+  return { worn, bare, corner };
 }
 
 // height canvas (grey, 128 = flat) to a tangent-space normal map canvas
