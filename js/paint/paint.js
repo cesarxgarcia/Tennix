@@ -776,7 +776,6 @@ function showGroup() {
     num(H, 'snap', 'Snap into place (higher = harder)', '', { min: 3, max: 40, step: 1, digits: 0 });
     num(H, 'letGo', 'Far side starts to sag before the near side by', 's', { min: 0, max: 1.5, step: 0.05 });
     num(H, 'sag', 'Each point loses the field over', 's', { min: 0, max: 2, step: 0.05 });
-    num(H, 'glow', 'Glow in the cuts', '', { min: 0, max: 3, step: 0.05 });
   } else if (UI.sel === 'loop') {
     p.note(s, 'The loop is the wireframe tool\u2019s, at this speed, played here as 1\u00d7. Tune the shot itself in the wireframe tool.');
     num(P, 'loopRate', 'Speed of the wireframe loop', '\u00d7', { min: 0.25, max: 4, step: 0.05 });

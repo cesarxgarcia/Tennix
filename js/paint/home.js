@@ -10,9 +10,10 @@
 // 2. The words are cut into the court one letter at a time: the name heavy (cracks, a jolt), the project lines
 //    lighter, the rest quick, like a typewriter. Each letter throws up dust and grains of the court, which land and
 //    stay where they fall; the glass blows them about as it comes down.
-// 3. Hover on a section is an anti-gravity field over all of it: its glass lifts to its place, square and level, and
-//    its cuts glow. Out of it, the field keeps hold of the points nearest where the cursor left (a hinge) and lets go
-//    of the far ones first, each a little earlier or later, with a small twist: it falls differently every time.
+// 3. Hover on a section is an anti-gravity field over all of it: its glass snaps up to its place, square and level
+//    (Confirmo's two screens stacked as on the cxg home card). Out of it, the field dies away point by point, the side
+//    furthest from where the cursor left first, each a little earlier or later, with a small twist: gravity eases in, then
+//    it falls for real, differently every time.
 import * as THREE from 'three';
 import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { GlassFace } from './glassface.js';
@@ -49,7 +50,6 @@ export const HOME_DEFAULTS = {
   snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
   letGo: 0.2, // s between the far side and the near side starting to sag
   sag: 0.5, // s each point takes to lose the field: gravity eases in, like molasses, then it falls for real
-  glow: 1, // the cuts' inner glow while hovered
 };
 
 // the projects, as on the cxg home: company, role, line (the emphasised part after |), two of its coded screens
@@ -106,14 +106,6 @@ const CUT_FRAG = CUT_HEAD + `
     shade += uFlash * exp(-age * 9.0) * smoothstep(0.0, 0.3, e); // the hit: chalky for a moment
     gl_FragColor = vec4(vec3(0.5 * clamp(shade, 0.0, 2.0)), 1.0);
   }`;
-const GLOW_FRAG = CUT_HEAD + `
-  void main() {
-    vec2 uv = (vW.xz - uBox.xy) / (uBox.zw - uBox.xy);
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
-    float d = dep(uv); if (d < 0.003 || uGlow < 0.001) discard;
-    gl_FragColor = vec4(uGlowCol * uGlow * pow(d, 0.6), 1.0); // brightest at the bottom of the cut
-  }`;
-
 // one section's cut: its own maps over its own room
 class Cut {
   constructor(scene) {
@@ -122,16 +114,15 @@ class Cut {
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
     this.cut = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: CUT_FRAG, transparent: true, depthWrite: false,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2 }));
-    this.glow = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: CUT_VERT, fragmentShader: GLOW_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }));
-    this.cut.position.y = 0.0006; this.glow.position.y = 0.0007; this.cut.renderOrder = 1; this.glow.renderOrder = 2;
-    this.cut.visible = this.glow.visible = false; scene.add(this.cut, this.glow);
+    this.cut.position.y = 0.0006; this.cut.renderOrder = 1;
+    this.cut.visible = false; scene.add(this.cut);
   }
   set(D, Tm, w, h, R, Tmax) {
     const dtx = (arr, filt) => { const x = new THREE.DataTexture(arr, w, h, THREE.RGBAFormat); x.magFilter = x.minFilter = filt; x.needsUpdate = true; return x; };
     this.u.tD.value?.dispose(); this.u.tT.value?.dispose();
     this.u.tD.value = dtx(D, THREE.LinearFilter); this.u.tT.value = dtx(Tm, THREE.NearestFilter);
     this.u.uTex.value.set(1 / w, 1 / h); this.u.uTmax.value = Tmax; this.u.uBox.value.set(R.x0, R.z0, R.x1, R.z1);
-    for (const m of [this.cut, this.glow]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
+    for (const m of [this.cut]) { m.scale.set(R.x1 - R.x0, 1, R.z1 - R.z0); m.position.x = (R.x0 + R.x1) / 2; m.position.z = (R.z0 + R.z1) / 2; }
   }
 }
 
@@ -273,27 +264,29 @@ export class Home {
       L.lines.forEach((ln, li) => { t = letters(glyphs, ln, base(L.fR, L.top + li * L.lh, L.lh), L.bs, 'body', t, H.bodyStep); });
       this.cutMaps(sec, R, W, Hh, glyphs);
     }
-    // the projects: company and role above, the two screens side by side, the line below; fitted to the service box
+    // the projects: the cxg home card at its own proportions (349 px wide: screens 58% of its 305 px stage, stacked with the
+    // front one 14% left and 4.5% down, the back one 14% right and 4.5% up; the role line 13 px, 600; the line 26 px, 800,
+    // line height 1.15, 26 px in from the sides), scaled to the service box; the company and role line above the screens
     this.secs.slice(1).forEach((sec, si) => {
       const B = sec.B, F = sec.fence, R = { x0: F.x0 + H.pad, x1: F.x1 - H.pad, z0: F.z0 + H.pad, z1: F.z1 - H.pad }, W = (R.x1 - R.x0) * 100, Hh = (R.z1 - R.z0) * 100;
-      const gap = 0.05 * W; let pw = (W - gap) / 2, ts = 0.15 * W, fit;
-      const plan = () => { const ws = ts * 0.5, fC = `700 ${ws}px TennixInter`, fRo = `400 ${ws}px TennixInter`, [a, b] = B.title.split('|');
-        const fT = `600 ${ts}px TennixInter`, fE = `800 ${ts}px TennixInter`;
-        const tl = this.wrap(mc, [...a.split(/\s+/).map((w) => [w, fT]), ...b.split(/\s+/).map((w) => [w, fE])], W);
-        const whoH = ws * 1.3, ph = pw * B.h / B.w, need = whoH + gap * 0.7 + ph + gap * 0.8 + tl.length * ts * 1.12;
-        return { ws, fC, fRo, tl, whoH, ph, need }; };
-      for (let i = 0; i < 80; i++) { fit = plan(); if (fit.need <= Hh) break; if (ts > 0.08 * W) ts *= 0.97; else pw *= 0.97; }
-      const y0 = (Hh - fit.need) / 2, gl = [];
-      // the who line: the company bold, the role after it
-      mc.font = fit.fC; const cw = mc.measureText(B.co + '  ').width;
+      const X = 0.14, Y = 0.045, [ta, tb] = B.title.split('|');
+      const plan = (u) => { const ws = 13 * u, ts = 26 * u, fC = `600 ${ws}px TennixInter`, fT = `800 ${ts}px TennixInter`;
+        const tl = this.wrap(mc, [...ta.split(/\s+/), ...tb.split(/\s+/)].map((w) => [w, fT]), 297 * u);
+        const sw = 0.58 * 305 * u, sh = sw * B.h / B.w, whoH = ws * 1.3;
+        return { u, ws, ts, fC, tl, sw, sh, whoH, need: whoH + 22 * u + sh * (1 + 2 * Y) + 48 * u + tl.length * ts * 1.15 }; };
+      let fit = plan(W / 349); if (fit.need > Hh) fit = plan(fit.u * Hh / fit.need);
+      const u = fit.u, cx0 = (W - 349 * u) / 2, y0 = (Hh - fit.need) / 2, gl = [];
+      // the who line: the company, then the role, as on the card (8 px apart)
+      mc.font = fit.fC; const cw = mc.measureText(B.co).width + 8 * u;
       let t = H.stampAt + 0.25 + 0.2 * si;
-      t = letters(gl, [{ w: B.co, f: fit.fC, x: 0 }, { w: B.role, f: fit.fRo, x: cw }].map((q) => q), base(fit.fC, y0, fit.whoH), fit.ws, 'body', t, H.bodyStep * 2.5);
-      // the screens' places
-      const py = y0 + fit.whoH + gap * 0.7;
-      sec.slabs.forEach((sl, i) => { this.size(sl, pw / 100 * B.w / (B.w + 2 * GLASS.bezel)); sl.slot = { x: R.x0 + (i * (pw + gap) + pw / 2) / 100, z: R.z0 + (py + fit.ph / 2) / 100 }; });
-      // the line, heavier, after the screens are down
-      const ty = py + fit.ph + gap * 0.8; t = Math.max(t, 1.4 + 0.2 * si);
-      fit.tl.forEach((ln, li) => { t = letters(gl, ln, base(ln[0].f, ty + li * ts * 1.12, ts * 1.12), ts, 'title', t, H.titleStep); });
+      t = letters(gl, [{ w: B.co, f: fit.fC, x: cx0 + 26 * u }, { w: B.role, f: fit.fC, x: cx0 + 26 * u + cw }], base(fit.fC, y0, fit.whoH), fit.ws, 'body', t, H.bodyStep * 2.5);
+      // the screens' places: the stack, centred
+      const py = y0 + fit.whoH + 22 * u;
+      sec.slabs.forEach((sl, i) => { const dx = (i ? X : -X) * fit.sw, dy = (i ? -Y : Y) * fit.sh; this.size(sl, fit.sw / 100);
+        sl.slot = { x: R.x0 + (W / 2 + dx) / 100, z: R.z0 + (py + fit.sh * (0.5 + Y) + dy) / 100, up: i ? 0 : sl.th + 0.03 }; }); // the front one floats just above the back one
+      // the line, after the screens are down
+      const ty = py + fit.sh * (1 + 2 * Y) + 48 * u; t = Math.max(t, 1.4 + 0.2 * si);
+      fit.tl.forEach((ln, li) => { t = letters(gl, ln.map((q) => ({ ...q, x: q.x + cx0 + 26 * u })), base(ln[0].f, ty + li * fit.ts * 1.15, fit.ts * 1.15), fit.ts, 'title', t, H.titleStep); });
       this.cutMaps(sec, R, W, Hh, gl);
     });
     this.events.sort((a, b2) => a.t - b2.t);
@@ -343,7 +336,7 @@ export class Home {
     this.T = 0; this.active = false; this.ev = 0; this.over = null;
     this.dA.fill(0); this.dL.fill(0); this.gA.fill(0); this.gM.fill(0);
     for (const s of this.secs) { s.hover = false; s.field = 0; }
-    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false;
+    for (const sl of this.slabs) { sl.dropped = false; sl.release = -1; sl.face.group.visible = false; if (sl.body) sl.body.collisionResponse = true;
       if (sl.body) { sl.body.type = CANNON.Body.KINEMATIC; sl.body.position.set(0, 60, 0); sl.body.velocity.setZero(); sl.body.angularVelocity.setZero(); } }
   }
   land() { // boom: each slab falls in turn, the photo first, then Confirmo's
@@ -370,11 +363,11 @@ export class Home {
     if (on === this.over) { if (on) this.last = { x: p.x, z: p.z }; return; }
     if (this.over) this.letGo(this.over, this.last);
     this.over = on && this.active ? on : null;
-    if (this.over) { this.last = { x: p.x, z: p.z }; this.over.hover = true; for (const sl of this.over.slabs) { sl.release = -1; sl.body?.wakeUp(); } }
+    if (this.over) { this.last = { x: p.x, z: p.z }; this.over.hover = true; for (const sl of this.over.slabs) { sl.release = -1; if (sl.body) { sl.body.wakeUp(); sl.body.collisionResponse = false; } } } // in the field they pass through each other to their places
   }
   letGo(sec, E) { // the field dies away: each point round the edge loses it over 'sag' seconds, the far ones (from the exit) first
     const H = this.P.home; sec.hover = false; if (!E) return;
-    for (const sl of sec.slabs) { if (!sl.dropped) continue; const b = sl.body; b.wakeUp();
+    for (const sl of sec.slabs) { if (!sl.dropped) continue; const b = sl.body; b.wakeUp(); b.collisionResponse = true;
       const pts = sl.rim.map((lp) => { const wp = b.quaternion.vmult(lp).vadd(b.position); return { lp, d: Math.hypot(wp.x - E.x, wp.z - E.z) }; });
       const dmin = Math.min(...pts.map((q) => q.d)), dmax = Math.max(...pts.map((q) => q.d)) + 1e-6;
       for (const q of pts) q.from = H.letGo * (dmax - q.d) / (dmax - dmin) * rnd(0.6, 1.4); // far: 0, near: letGo, each a little earlier or later
@@ -390,7 +383,7 @@ export class Home {
       const b = sl.body; if (!b || !sl.dropped) continue;
       const m = b.mass, N = sl.rim.length;
       if (sl.sec.hover) { // the field: lift to its place, square and level, bobbing a little
-        const w = H.snap, K = w * w, Cd = 2 * 0.6 * w, tgt = new CANNON.Vec3(sl.slot.x, H.lift + sl.th / 2 + 0.02 * Math.sin(performance.now() / 600 + sl.order), sl.slot.z);
+        const w = H.snap, K = w * w, Cd = 2 * 0.6 * w, tgt = new CANNON.Vec3(sl.slot.x, H.lift + sl.th / 2 + (sl.slot.up || 0) + 0.02 * Math.sin(performance.now() / 600 + sl.order), sl.slot.z);
         const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
         const qc = b.quaternion, qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
         if (qe.w < 0) { qe.x = -qe.x; qe.y = -qe.y; qe.z = -qe.z; qe.w = -qe.w; }
@@ -424,13 +417,13 @@ export class Home {
     if (!this.ready) return;
     const H = this.P.home, on = H.on;
     this.dust.visible = this.grains.visible = on;
-    for (const s of this.secs) { s.cut.cut.visible = s.cut.glow.visible = on; }
+    for (const s of this.secs) s.cut.cut.visible = on;
     for (const sl of this.slabs) sl.face.group.visible = on && sl.dropped;
     if (!on) return;
     if (this.active) this.T += dt;
     for (const s of this.secs) { const u = s.cut.u;
       u.uDepth.value = H.depth / 100; u.uDark.value = H.dark; u.uSun.value.copy(sunDir); u.uT.value = this.active ? this.T : -1;
-      s.field += ((s.hover ? 1 : 0) - s.field) * Math.min(1, dt * (s.hover ? 5 : 3)); u.uGlow.value = s.field * 0.35 * H.glow; }
+    }
     for (const sl of this.slabs) if (this.active && !sl.dropped && this.T >= sl.dropAt) this.drop(sl);
     // hits: dust and grains, and a jolt for the name's letters
     while (this.active && this.ev < this.events.length && this.events[this.ev].t <= this.T) this.hit(this.events[this.ev++]);
