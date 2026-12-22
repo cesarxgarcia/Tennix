@@ -52,6 +52,7 @@ export const HOME_DEFAULTS = {
   photoTilt: null, // degrees the photo, pulled, leans its face toward the camera (null: square to the camera)
   crackAt: 2, // the knocks a slab takes before it cracks (each hard landing counts about (speed/10 m/s)²); chips fly from the second hard knock on
   snap: 18, // how hard the field snaps it into place (its natural speed, 1/s): high = a hard snap
+  hold: 0.85, // how little the field gives (damping, 1 = none): 0.85 = one small overshoot, then still
   letGo: 0.2, // s between the far side and the near side starting to sag
   sag: 0.5, // s each point takes to lose the field: gravity eases in, like molasses, then it falls for real
 };
@@ -392,7 +393,7 @@ export class Home {
         // its place: on the camera's line through where it is framed on the court, as high as it takes to look that size
         // (seen from the camera a slab at height y looks cy / (cy - y) times bigger: at its shrink, it fills its frame)
         const c = this.cam.position, y = c.y * (1 - H.shrink) + (sl.slot.up ? H.sep : 0) + 0.02 * Math.sin(performance.now() / 600 + sl.order), fr = y / c.y;
-        const w = H.snap, K = w * w, Cd = 2 * 0.6 * w, tgt = new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
+        const w = H.snap, K = w * w, Cd = 2 * H.hold * w, tgt = new CANNON.Vec3(sl.slot.x + (c.x - sl.slot.x) * fr, y, sl.slot.z + (c.z - sl.slot.z) * fr);
         const f = tgt.vsub(b.position).scale(K * m).vsub(b.velocity.scale(Cd * m)); f.y += m * G; b.applyForce(f);
         const qc = b.quaternion; let qe = new CANNON.Quaternion(-qc.x, -qc.y, -qc.z, qc.w);
         if (sl.kind === 'disc') { const tq = this.photoLean(sl); qe = new CANNON.Quaternion(tq.x, tq.y, tq.z, tq.w).mult(qe); } // the photo leans toward you

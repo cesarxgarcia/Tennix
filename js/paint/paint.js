@@ -792,6 +792,7 @@ function showGroup() {
     num(H, 'glassBounce', 'Bounce, glass on glass', '', { min: 0, max: 0.9, step: 0.01 });
     num(H, 'crackAt', 'Knocks before a crack', '', { min: 0.2, max: 5, step: 0.1 });
     num(H, 'snap', 'Snap into place (higher = harder)', '', { min: 3, max: 40, step: 1, digits: 0 });
+    num(H, 'hold', 'Field give (1 = no overshoot)', '', { min: 0.3, max: 1.2, step: 0.05 });
     num(H, 'letGo', 'Far side starts to sag before the near side by', 's', { min: 0, max: 1.5, step: 0.05 });
     num(H, 'sag', 'Each point loses the field over', 's', { min: 0, max: 2, step: 0.05 });
   } else if (UI.sel === 'loop') {
