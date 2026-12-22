@@ -84,6 +84,22 @@ function blobGeo(seed) {
   g.computeVertexNormals(); return g;
 }
 
+// v2: a windscreen is cloth tied to the fence through eyelets along its hems (every 45 cm here): the hem hangs a little
+// between two ties, and the cloth bellies toward the court between two fence posts, each bay by its own amount
+function screenGeo(L, H, sag, bays, seed, sgn) {
+  if (!(sag > 0)) return new THREE.PlaneGeometry(L, H);
+  const nx = Math.max(8, Math.round(L / 0.15)), ny = 8, g = new THREE.PlaneGeometry(L, H, nx, ny), p = g.attributes.position, tie = 0.45, r = rng(seed | 0), amp = [];
+  for (let i = 0; i <= bays; i++) amp.push(0.012 + 0.03 * r());
+  const ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  for (let i = 0; i < p.count; i++) {
+    const x = Math.min(L, Math.max(0, p.getX(i) + L / 2)), v = Math.min(1, Math.max(0, p.getY(i) / H + 0.5)), f = x / tie % 1, mid = 4 * f * (1 - f); // mid: 0 at a tie, 1 halfway to the next
+    const bay = Math.min(bays - 1, Math.floor(x / L * bays)), u = x / L * bays - bay;
+    const d = amp[bay] * Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.8) * Math.pow(Math.max(0, Math.sin(Math.PI * v)), 0.7) + 0.006 * mid * Math.pow(Math.abs(2 * v - 1), 3) + 0.003 * Math.sin(x * 9.1 + seed) * Math.sin(v * 7);
+    p.setZ(i, sgn * sag * d);
+    p.setY(i, p.getY(i) + sag * mid * (0.012 * (1 - ss(0, 0.25, v)) - 0.02 * ss(0.75, 1, v)));
+  }
+  g.computeVertexNormals(); return g;
+}
 export class Club {
   constructor(scene, ground) {
     this.scene = scene; this.ground = ground; this.group = new THREE.Group(); scene.add(this.group);
@@ -125,8 +141,8 @@ export class Club {
       // windscreen, just inside the fence, facing the court
       if (c.screenH > 0) {
         const sh = Math.min(c.screenH, H), tex = this.screenTex(c, L, sh, which, mark, words);
-        const s = new THREE.Mesh(new THREE.PlaneGeometry(L, sh), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
         const inward = new THREE.Vector3(-cx, 0, -cz).normalize().multiplyScalar(0.04);
+        const s = new THREE.Mesh(screenGeo(L, sh, c.sag ?? 0, n, L * 3.7, Math.sign(-Math.sin(ang) * inward.x + Math.cos(ang) * inward.z) || 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
         s.position.set(cx + inward.x, sh / 2 + 0.02, cz + inward.z); s.rotation.y = -ang; s.castShadow = true; s.receiveShadow = true; this.group.add(s);
       }
     }

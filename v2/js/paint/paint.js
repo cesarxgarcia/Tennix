@@ -18,6 +18,7 @@ import { paintClay, paintGrass, heightToNormal } from './surfaces.js';
 import { cornerFast } from './corners.js';
 import { Home, HOME_DEFAULTS } from './home.js';
 import { makeLens } from './lens.js';
+import { Props } from './props.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -33,13 +34,18 @@ const DEFAULTS = {
   clay: { corners: 1, base: '#bd5d36', lines: '#efebe2', grain: 1, gaps: 1, dunes: 1, slides: 1, scatter: 1, marks: 1, relief: 1, rough: 0.92, mark: 1, puff: 0, grains: 1 }, // Roland Garros: crushed brick
   grass: { corners: 1, base: '#3f7330', light: '#9a9a62', soil: '#a3906f', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9 }, // Wimbledon: rye grass, mown in bands
   court: { ballMark: 1, corners: 0, inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1 }, // AO: lighter blue in play, darker around
-  net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
+  net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7, droop: 1 }, // droop (v2): how much the net hangs like cord, not a board
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
   opp: { show: true, shirt: '#1f2b45', shorts: '#efefea', shoes: '#ececea', x: 2.5, z: -13.4, split: 0, recover: 0.5, start: 0.15, speed: 1.35, reach: 3.95, frame: '#c4121f', accent: '#141416', grip: '#1a1a1c', strings: '#e8eaec' }, // far-side player: same man, navy and white, a red Wilson; chases the ball and misses
   player: { show: true, model: 'makehuman', shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
-  light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
-  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', liquid: 0.3, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.16, nameWashBack: 0.26, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
+  light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004, bounce: 1 }, // bounce (v2): the light the sunlit court throws back up; 1 = what the sun and sky on it give, 0 = none
+  club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, sag: 1, screenCol: '#1c4a33', liquid: 0.3, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.16, nameWashBack: 0.26, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
+  // v2: what stands around the court. side: which side the chair and benches are on (1 = the right of the bird's-eye)
+  props: { on: true, side: 1, chair: true, benches: true, benchZ: 3.4, kit: true, bagA: '#1d2a44', trimA: '#e9ebee', bagB: '#2b2d31', trimB: '#b8c43a', people: true, walkers: [
+    { side: 1, out: 0.8, dir: 1, at: -10, speed: 1.35, track: 70, h: 1.80, stride: 1.5, skin: '#c99a76', top: '#f2f2ee', bottom: '#27314a', shorts: true, sleeve: false, shoes: '#f4f4f4', hair: '#3a2a1c', bag: '#1d2a44' },
+    { side: -1, out: 0.8, dir: -1, at: 1.95, speed: 1.25, track: 90, h: 1.66, stride: 1.38, skin: '#8d5a3b', top: '#7d8791', bottom: '#23252a', shorts: false, sleeve: true, shoes: '#d9d9d9', hair: '#17120e', long: true },
+    { side: 1, out: 0.8, dir: -1, at: -14.2, speed: 1.4, track: 80, h: 1.74, stride: 1.46, skin: '#e0b592', top: '#3f6f5a', bottom: '#d8d4c8', shorts: true, sleeve: false, shoes: '#2a2c31', hair: '#6b4a2c', cap: '#f0f0ec' }] },
   home: HOME_DEFAULTS, // Home: the loop lands on the bird's-eye and the court becomes the page (see home.js)
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -331,6 +337,14 @@ function placeSurface(t) {
   court2.visible = !!b && w > 0;
   if (court2.visible) { court2.material = surfMat(b); see(court2.material, true); court2.material.opacity = w; court2.material.depthWrite = false; }
 }
+// v2: the court is a big sunlit sheet, and it lights whatever stands on it from below: the shaded side of a windscreen,
+// under a chin, the legs. Its colour is the colour of the court that is down; its strength is what falls on the court.
+const upLight = new THREE.HemisphereLight(0x000000, 0x000000, 0), upC = new THREE.Color(); scene.add(upLight);
+function upLightNow() {
+  const col = (k, out) => k === 'grass' ? out.set(P.grass.base) : k === 'clay' ? out.set(P.clay.base) : out.set(P.court.inside).lerp(upC.set(P.court.outside), 0.5);
+  const [a, b, w] = surfNow, L = P.light; col(a, upLight.groundColor); if (b && w > 0) { const c2 = col(b, new THREE.Color()); upLight.groundColor.lerp(c2, w); }
+  upLight.intensity = (L.bounce ?? 0) * (L.sun * Math.sin(rad(L.elev)) + L.sky);
+}
 const grassShare = () => (surfNow[0] === 'grass' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'grass' ? surfNow[2] : 0);
 const clayShare = () => (surfNow[0] === 'clay' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'clay' ? surfNow[2] : 0);
 const clayShareAt = (t) => { const [a, b, w] = surfaceAt(t); return a === 'clay' ? 1 - (b ? w : 0) : b === 'clay' ? w : 0; }; // the clay thrown at the bounce stays clay, whatever the court turns into
@@ -448,6 +462,7 @@ function clayBounce(t) {
 }
 
 const club = new Club(scene, ground);
+const props = new Props(scene);
 const home = new Home(renderer, scene, cam, COURT, P, { blowClay }); window.__home = home; // for checks from the console
 P.home.on = HOMEONLY; // the home content lives on ?paint&home only; ?paint is the camera loop alone
 homeBtn.classList.toggle('on', P.home.on);
@@ -481,7 +496,31 @@ function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
 }
 const netGroup = new THREE.Group(); scene.add(netGroup);
 const netMeshMat = new THREE.MeshStandardMaterial({ alphaMap: cellTex(64, P.net.strand), transparent: false, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.9 });
-const tapeMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide });
+const tapeMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide, map: tapeTex() });
+// v2: the headband is a strip of vinyl folded over the cable and stitched along its hems: a weave, and two rows of stitches
+function tapeTex() { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 128);
+  for (let y = 0; y < 128; y += 2) for (let x = 0; x < 256; x += 2) { g.fillStyle = `rgba(0,0,0,${((x + y) % 4 ? 0.02 : 0.05) + Math.random() * 0.03})`; g.fillRect(x, y, 2, 2); }
+  for (const y of [9, 15, 113, 119]) for (let x = 0; x < 256; x += 8) { g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(x, y, 5, 1.5); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 16; return t; }
+// the net as cord: a sheet of rows that can hang out of the flat, and the headband as a fold with some body
+function sheet(x0, x1, yLo, yHi, nx, ny, uvScale, zAt) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= nx; i++) { const x = x0 + (x1 - x0) * i / nx, top = netTop(x), a = yLo(x, top), b = yHi(x, top);
+    for (let j = 0; j <= ny; j++) { const v = j / ny, y = a + (b - a) * v; pos.push(x, y, zAt(x, v)); uv.push((x - x0) / uvScale, y / uvScale); } }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const k = i * (ny + 1) + j, m = k + ny + 1; idx.push(k, k + 1, m, k + 1, m + 1, m); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function band(x0, x1, nx) { // [z, y under the top]: down one face, over the cable, down the other
+  const prof = [[-0.0065, -0.065], [-0.0075, -0.02], [-0.0052, 0.001], [0, 0.005], [0.0052, 0.001], [0.0075, -0.02], [0.0065, -0.065]], pos = [], uv = [], idx = [], n = prof.length;
+  for (let i = 0; i <= nx; i++) { const x = x0 + (x1 - x0) * i / nx, top = netTop(x); prof.forEach(([z, y], j) => { pos.push(x, top + y, z); uv.push(x / 0.4, j / (n - 1)); }); }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < n - 1; j++) { const k = i * n + j, m = k + n; idx.push(k, k + 1, m, k + 1, m + 1, m); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 const postMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.3 });
 function strip(x0, x1, yLo, yHi, n, uvScale) { // a sheet that hangs from the sagging top
   const pos = [], uv = [], idx = [];
@@ -502,8 +541,11 @@ function buildNet() {
   if (netMeshMat.userData.strand !== P.net.strand) { netMeshMat.alphaMap?.dispose(); netMeshMat.alphaMap = cellTex(64, P.net.strand); netMeshMat.userData.strand = P.net.strand; netMeshMat.needsUpdate = true; }
   netGroup.clear();
   const Pp = COURT.post, n = P.net;
-  const mesh = new THREE.Mesh(strip(-Pp, Pp, () => 0.03, (x, top) => top - 0.05, 128, n.cell), netMeshMat); mesh.castShadow = true;
-  const tape = new THREE.Mesh(strip(-Pp, Pp, (x, top) => top - 0.065, (x, top) => top + 0.004, 128), tapeMat); tape.castShadow = true;
+  const dr = n.droop ?? 0, pin = (x) => Math.min(1, Math.abs(x) / 0.5) * (1 - Math.pow(Math.abs(x) / Pp, 8)); // held flat at the strap and at the posts
+  // the cord bellies a couple of centimetres between the cable and the ground, and its foot is loose: it lifts and dips along the court
+  const belly = (x, v) => dr * pin(x) * (0.022 * Math.sin(Math.PI * v) * (0.55 + 0.45 * Math.sin(x * 0.9 + 0.7)) + 0.014 * (1 - v) * (1 - v) * Math.sin(x * 1.7 + 2) + 0.004 * Math.sin(x * 3.1 + v * 4));
+  const mesh = new THREE.Mesh(sheet(-Pp, Pp, (x) => 0.03 - dr * 0.022 * (0.5 + 0.5 * Math.sin(x * 2.3)), (x, top) => top - 0.05, 160, 10, n.cell, belly), netMeshMat); mesh.castShadow = true;
+  const tape = new THREE.Mesh(dr > 0 ? band(-Pp, Pp, 160) : strip(-Pp, Pp, (x, top) => top - 0.065, (x, top) => top + 0.004, 128), tapeMat); tape.castShadow = true;
   const strap = new THREE.Mesh(new THREE.PlaneGeometry(0.05, COURT.netCenter), tapeMat); strap.position.set(0, COURT.netCenter / 2, 0.002); strap.castShadow = true;
   netGroup.add(mesh, tape, strap);
   for (const x of [-Pp, Pp]) {
@@ -834,6 +876,7 @@ function applyAll() {
   showSurface();
   if (k(P.ball) !== lastBall) { lastBall = k(P.ball); paintBall(); }
   if (k(P.club) !== lastClub) { lastClub = k(P.club); club.build(P.club, RW, RL); }
+  props.build(P.props, P.club, { RW, post: COURT.post, L: T.racket.L || 0.5, ballTex: skinTex });
   tintRacket();
   player.colours(P.player); opp.colours(P.opp); tintOpp();
 }
@@ -958,6 +1001,7 @@ window.__paintTick = (dt) => {
   homeLayout();
   t = Math.min(b, Math.max(a, t));
   camAt(t);
+  props.update(homeLanded ? C.L + homeClock : s, cam); // the passers-by: where they are is set by the video's own time
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
   racketGroup.visible = show;
   if (show) { if (Math.abs(rk.L - racketL) > 1e-4) buildRacket(rk.L); racketGroup.position.copy(rk.group.position); racketGroup.quaternion.copy(rk.group.quaternion); }
@@ -968,7 +1012,7 @@ window.__paintTick = (dt) => {
   if (home.shake > 0) { cam.rotateX((Math.random() - 0.5) * home.shake); cam.rotateY((Math.random() - 0.5) * home.shake); } // the name's hits jolt the camera
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
   const tx = homeLanded ? b + homeClock * P.loopRate : HOMEONLY ? t : clockAt(s).tx; // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
-  stepClay(dt); placeSurface(tx); clayBounce(tx);
+  stepClay(dt); placeSurface(tx); upLightNow(); clayBounce(tx);
   { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
   const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
   tRead.textContent = s.toFixed(2) + ' s';
@@ -980,6 +1024,7 @@ window.__paintTick = (dt) => {
 };
 
 applyAll();
+window.__paint.apply = applyAll; // after changing a value in __paint.P by hand
 showGroup();
 setPlaying(UI.playing);
 layout();
