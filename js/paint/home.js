@@ -573,11 +573,10 @@ export class Home {
     if (sl.kind === 'rect' && !sl.dead) { // the display behind it, in stages
       const fr = ['#7a2cff', '#18ff9a', '#ff2bd6', '#2be6ff', '#ffe14a'], pick = () => fr[Math.floor(Math.random() * fr.length)];
       const blot = (x, y, rmax, delay) => sl.blots.push({ x, y, r: 0, rmax, t: -delay, fringe: pick(), h: Array.from({ length: 5 }, (_, i) => [rnd(0, 0.35) / (i + 1), rnd(0, 6.283)]) });
-      const line = (pos, len) => { const col = Math.random() < 0.2 ? '#ffffff' : pick(), col2 = Math.random() < 0.4 ? pick() : null, segs = [];
-        if (col2) for (let t = 0; t < len; t += rnd(2, 14)) segs.push([t, rnd(1, 8)]);
-        return { pos, w: rnd(0.6, 2.4), col, col2, segs, flick: rnd(0, 1) }; };
-      if (n >= 5 && Math.random() < 0.3 + 0.6 * s) { const nb = 1 + Math.floor(rnd(0, 1 + 5 * s)), x0 = px + rnd(-40, 40); for (let i = 0; i < nb; i++) sl.cols.push(line(x0 + i * rnd(1.5, 5), sl.h)); }
-      if (n >= 8 && Math.random() < 0.2 + 0.5 * s) { const nb = 1 + Math.floor(rnd(0, 1 + 2 * s)), y0 = py + rnd(-60, 60); for (let i = 0; i < nb; i++) sl.rows.push(line(y0 + i * rnd(1.5, 5), sl.w)); }
+      // a dead line of the panel: one crisp, saturated line, pixel thin, the whole height (or width), apart from the others
+      const line = (pos) => ({ pos, w: rnd(1.2, 2.2), col: pick(), flick: rnd(0, 1) });
+      if (n >= 5 && Math.random() < 0.3 + 0.6 * s) { const nb = 1 + Math.floor(rnd(0, 1 + 2 * s)); let x = px + rnd(-40, 40); for (let i = 0; i < nb; i++) { sl.cols.push(line(Math.min(sl.w - 3, Math.max(3, x)))); x += rnd(10, 40) * (Math.random() < 0.5 ? 1 : -1); } }
+      if (n >= 8 && Math.random() < 0.2 + 0.5 * s) { const nb = 1 + Math.floor(rnd(0, 1 + s)); let y = py + rnd(-60, 60); for (let i = 0; i < nb; i++) { sl.rows.push(line(Math.min(sl.h - 3, Math.max(3, y)))); y += rnd(14, 60) * (Math.random() < 0.5 ? 1 : -1); } }
       if (n >= 6 && Math.random() < 0.25 + 0.5 * s) { blot(px, py, rnd(15, 45) * (0.4 + 1.4 * s), 0); if (n >= 14) for (let i = 0; i < Math.floor(rnd(0, 3)); i++) { const a = rnd(0, 6.283), d = rnd(20, 70); blot(px + Math.cos(a) * d, py + Math.sin(a) * d, rnd(10, 35) * (0.4 + s), rnd(0.4, 2.5)); } }
       if (n >= 10 && Math.random() < 0.5) sl.smears.push({ y: py + rnd(-20, 20), h: rnd(6, 30), dir: Math.random() < 0.5 ? 1 : -1 });
       if (n >= H.life) sl.dead = { t: 0 }; // the phone dies: a last flicker, then black under the broken glass
@@ -592,9 +591,8 @@ export class Home {
     for (const s2 of sl.smears) { const y = Math.max(0, Math.min(sl.h - 1, s2.y)); d.drawImage(sl.base, 0, y * k, cv.width, 1.5 * k, 0, y + (s2.dir > 0 ? 0 : -s2.h), sl.w, s2.h); }
     const now = performance.now();
     for (const [list, vert] of [[sl.cols, true], [sl.rows, false]]) for (const c of list) {
-      d.globalAlpha = 0.75 + 0.25 * Math.sin(now / 90 + c.flick * 9); d.fillStyle = c.col;
-      if (vert) d.fillRect(c.pos, 0, c.w, sl.h); else d.fillRect(0, c.pos, sl.w, c.w);
-      if (c.col2) { d.fillStyle = c.col2; for (const [t, l] of c.segs) vert ? d.fillRect(c.pos, t, c.w, l) : d.fillRect(t, c.pos, l, c.w); } }
+      d.globalAlpha = 0.85 + 0.15 * Math.sin(now / 90 + c.flick * 9); d.fillStyle = c.col;
+      if (vert) d.fillRect(c.pos, 0, c.w, sl.h); else d.fillRect(0, c.pos, sl.w, c.w); }
     d.globalAlpha = 1;
     for (const b of sl.blots) { if (b.r < 0.5) continue;
       const shape = (sc) => { d.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; let r = b.r * sc; for (let j = 0; j < b.h.length; j++) r *= 1 + b.h[j][0] * Math.sin((j + 2) * a + b.h[j][1]); const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r; i ? d.lineTo(x, y) : d.moveTo(x, y); } d.closePath(); };
