@@ -338,9 +338,9 @@ const puffMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
     }` });
 const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; puff.renderOrder = 3; scene.add(puff);
 // and the loose clay it throws: grains flung out in low arcs, mostly ahead of the ball, that land and stay
-const GR = 320, grPos = new Float32Array(GR * 3), grA = new Float32Array(GR), grS = new Float32Array(GR), grC = new Float32Array(GR * 3), grSeed = [];
-{ const r = rng0(91); for (let i = 0; i < GR; i++) { const fw = r() < 0.75, a = fw ? (r() - 0.5) * 1.6 : r() * 6.283, sp = fw ? 0.5 + r() * 2.2 : 0.2 + r() * 0.8;
-    grSeed.push({ a, fw, sp, up: 0.3 + r() ** 1.5 * 1.8, sz: 0.0025 + r() ** 2 * 0.006, del: r() * 0.02, lum: 0.8 + r() * 0.5 }); } }
+const GR = 700, grPos = new Float32Array(GR * 3), grA = new Float32Array(GR), grS = new Float32Array(GR), grC = new Float32Array(GR * 3), grSeed = [];
+{ const r = rng0(91); for (let i = 0; i < GR; i++) { const fw = r() < 0.75, a = fw ? (r() - 0.5) * 1.8 : r() * 6.283, sp = fw ? 1.2 + r() * 3.8 : 0.4 + r() * 1.6;
+    grSeed.push({ a, fw, sp, up: 0.6 + r() ** 1.5 * 2.6, sz: 0.008 + r() ** 2 * 0.02, del: r() * 0.02, lum: 0.8 + r() * 0.5 }); } }
 const grGeo = new THREE.BufferGeometry(); grGeo.setAttribute('position', new THREE.BufferAttribute(grPos, 3)); grGeo.setAttribute('a', new THREE.BufferAttribute(grA, 1)); grGeo.setAttribute('s', new THREE.BufferAttribute(grS, 1)); grGeo.setAttribute('c', new THREE.BufferAttribute(grC, 3));
 const grMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { vh: { value: 1000 } },
   vertexShader: 'attribute float a; attribute float s; attribute vec3 c; varying float vA; varying vec3 vC; uniform float vh; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = a; vC = c; gl_PointSize = max(1.5, s * projectionMatrix[1][1] * vh * 0.5 / -mv.z); gl_Position = projectionMatrix * mv; }',
