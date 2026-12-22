@@ -18,28 +18,42 @@ export function wearSurface(g, M, C, w) {
   }
 }
 
-// a hairline crack: a jagged walk with the odd branch, dark in the middle, pale lips
+// a crack: the ground pushed up from below and split. A jagged walk, widest near the middle,
+// tapering to nothing at both ends, its width uneven along the way; dark, the earth underneath.
 function crack(g, r, x, y, len, ang, px, depth = 0) {
+  // mostly one line; now and then one branch, rarely two (branches never branch)
+  const nb = depth ? 0 : (r() < 0.45 ? 0 : r() < 0.75 ? 1 : 2), at = Array.from({ length: nb }, () => (0.25 + r() * 0.5) * len), br = [];
   const pts = [[x, y]]; let a = ang, d = 0;
-  while (d < len) { const st = px * (1.5 + r() * 3); a += (r() - 0.5) * 0.9; x += Math.cos(a) * st; y += Math.sin(a) * st; d += st; pts.push([x, y]);
-    if (depth < 2 && r() < 0.06) crack(g, r, x, y, len * (0.2 + r() * 0.35), a + (r() < 0.5 ? 1 : -1) * (0.5 + r() * 0.8), px, depth + 1); }
-  const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); };
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  // a real break: a thin dark line of the earth underneath, nothing of the coat inside it
-  path(); g.strokeStyle = `rgba(38,30,22,${0.85 - depth * 0.2})`; g.lineWidth = px * (depth ? 0.45 : 0.7); g.stroke();
+  while (d < len) { const st = px * (2 + r() * 3); a += (r() - 0.5) * 0.28 + (ang - a) * 0.08; x += Math.cos(a) * st; y += Math.sin(a) * st;
+    for (const b of at) if (d < b && d + st >= b) br.push([x, y, a]);
+    d += st; pts.push([x, y]); }
+  for (const [bx, by, ba] of br) crack(g, r, bx, by, len * (0.25 + r() * 0.3), ba + (r() < 0.5 ? 1 : -1) * (0.45 + r() * 0.5), px, 1);
+  const n = pts.length; if (n < 3) return;
+  const peak = 0.35 + r() * 0.3, wMax = px * (depth ? 0.9 : 1.6) * (0.7 + r() * 0.5); // where it opened most, and how far
+  const L = [], R = []; let k = 1;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), p = pts[i], q = pts[Math.min(n - 1, i + 1)], o = pts[Math.max(0, i - 1)];
+    let tx = q[0] - o[0], ty = q[1] - o[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    k = k * 0.6 + (0.45 + r() * 1.1) * 0.4; // width wanders along the way
+    const prof = t < peak ? Math.pow(t / peak, 0.8) : Math.pow((1 - t) / (1 - peak), 0.8); // 0 at the ends, 1 at the peak
+    const h = 0.5 * Math.max(0.15 * px, wMax * prof * k) * (i === 0 || i === n - 1 ? 0 : 1);
+    L.push([p[0] - ty * h, p[1] + tx * h]); R.push([p[0] + ty * h, p[1] - tx * h]);
+  }
+  g.beginPath(); g.moveTo(L[0][0], L[0][1]); for (const p of L) g.lineTo(p[0], p[1]); for (let i = n - 1; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.closePath();
+  g.fillStyle = `rgba(38,30,22,${0.85 - depth * 0.2})`; g.fill();
 }
 
 // after the lines: what sits on top. o: { cracks, chips, coat: 'r,g,b' }
 export function wearMarks(g, M, C, w, o) {
   const r = rng(98), { X, Z, sx } = M, px = 1;
   // 1. hairline cracks, lightly scattered; some run across a line
-  const nc = Math.round(22 * o.cracks);
+  const nc = Math.round(11 * o.cracks);
   for (let i = 0; i < nc; i++) {
     const x = (r() * 2 - 1) * (M.RW - 0.5), z = (r() * 2 - 1) * (M.RL - 0.5);
     crack(g, r, X(x), Z(z), (0.12 + r() ** 2 * 0.7) * sx, r() * Math.PI * 2, px);
   }
   // now and then a crack runs straight across a line (lines are laid over the coat and crack with it)
-  for (let i = 0; i < Math.round(6 * o.cracks); i++) {
+  for (let i = 0; i < Math.round(3 * o.cracks); i++) {
     const Ln = M.lines[Math.floor(r() * M.lines.length)], t = 0.1 + r() * 0.8, len = Math.hypot(Ln[2] - Ln[0], Ln[3] - Ln[1]);
     const nx = (Ln[3] - Ln[1]) / len, nz = -(Ln[2] - Ln[0]) / len, x = Ln[0] + (Ln[2] - Ln[0]) * t + nx * 0.12, z = Ln[1] + (Ln[3] - Ln[1]) * t + nz * 0.12;
     crack(g, r, X(x), Z(z), (0.25 + r() * 0.35) * sx, Math.atan2(-nz * sx, -nx * sx) + (r() - 0.5) * 0.6, px);
