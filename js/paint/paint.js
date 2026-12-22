@@ -35,7 +35,7 @@ const DEFAULTS = {
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7 },
   ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
   opp: { show: true, shirt: '#1f2b45', shorts: '#efefea', shoes: '#ececea', x: 2.5, z: -13.4, split: 0, recover: 0.5, start: 0.15, speed: 1.35, reach: 3.95, frame: '#c4121f', accent: '#141416', grip: '#1a1a1c', strings: '#e8eaec' }, // far-side player: same man, navy and white, a red Wilson; chases the ball and misses
-  player: { show: true, humanoit: false, shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
+  player: { show: true, model: 'makehuman', shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004 },
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, screenCol: '#1c4a33', liquid: 0.3, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.16, nameWashBack: 0.26, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
@@ -499,14 +499,27 @@ function buildRacket(L) {
   racketGroup.add(buildRacketModel(L, RM));
 }
 // ---------- the near-side player ----------
-const HUM = new URLSearchParams(location.search).has('hum') || P.player.humanoit; // the Humanoit test model in place of MakeHuman
-const PLAYER_GLB = HUM ? 'assets/player/humanoit/p1.glb' : 'assets/player/player.glb';
-const player = new Player(scene);
-player.load(PLAYER_GLB).then(() => { player.colours(P.player); status('player loaded'); }).catch((e) => status('player: ' + e.message, true));
-
-// ---------- the far-side player: the same man, chasing the ball and missing it ----------
-const opp = new Player(scene);
-opp.load(PLAYER_GLB).then(() => { opp.colours(P.opp); }).catch((e) => status('opponent: ' + e.message, true));
+// two casts of the same two men, switched live in the Player panel: MakeHuman (the locked version) and
+// Humanoit (a MetaHuman body); each is loaded the first time it's picked, then kept
+const MODELS = { makehuman: 'assets/player/player.glb', humanoit: 'assets/player/humanoit/p1.glb' };
+if (new URLSearchParams(location.search).has('hum')) P.player.model = 'humanoit';
+if (!MODELS[P.player.model]) P.player.model = 'makehuman';
+const cast = {};
+let player, opp; // the near-side player, and the far-side one: the same man, chasing the ball and missing it
+function castFor(k) {
+  if (!cast[k]) {
+    const pl = new Player(scene), op = new Player(scene);
+    const both = Promise.all([pl.load(MODELS[k]).then(() => pl.colours(P.player)), op.load(MODELS[k]).then(() => op.colours(P.opp))]);
+    cast[k] = { pl, op, ready: false };
+    both.then(() => { cast[k].ready = true; status('player loaded'); useModel(); }).catch((e) => status('player: ' + e.message, true));
+  }
+  return cast[k];
+}
+function useModel() { // the cast picked, once it's loaded; until then the one on screen stays
+  const c = castFor(P.player.model); if (!c.ready && player) return;
+  player = c.pl; opp = c.op; for (const x of Object.values(cast)) if (x !== c) { x.pl.root.visible = false; x.op.root.visible = false; }
+}
+useModel();
 const oppRacket = new THREE.Group(); scene.add(oppRacket);
 const RM2 = makeMaterials(); let oppL = -1;
 // his run on the ground: still until he pushes off, up to speed in 0.9 s, easing off after the reach;
@@ -660,8 +673,8 @@ function showGroup() {
   } else if (UI.sel === 'player') {
     const o = P.player;
     p.check(s, 'Show the player', { get: () => o.show, set: (v) => (o.show = v) });
-    p.note(s, 'A generic man from MakeHuman (free, CC0 and CC-BY).');
-    p.check(s, 'Try the new Humanoit player (reloads the page)', { get: () => o.humanoit, set: (v) => { o.humanoit = v; save(); location.reload(); } });
+    p.seg(s, 'Character', [['makehuman', 'MakeHuman (locked)'], ['humanoit', 'Humanoit (new)']], { get: () => o.model, set: (v) => { o.model = v; useModel(); } });
+    p.note(s, 'MakeHuman: a generic man (free, CC0 and CC-BY). Humanoit: a MetaHuman body under Epic’s licence; loads the first time you pick it.');
     col(o, 'shirt', 'T-shirt'); col(o, 'shorts', 'Shorts'); col(o, 'shoes', 'Shoes');
     p.note(s, 'A professional forehand from motion capture (3DTennisDS), placed so the racket head meets the ball at contact.');
     num(o, 'x', 'Move across', 'm', { min: -1, max: 1, step: 0.01 });
