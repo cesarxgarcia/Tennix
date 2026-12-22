@@ -320,11 +320,11 @@ function arrowScale(c) {
 }
 // The tilt ring stands along the heading; in Side view it faces you, so it reads as a full circle.
 const viewDir = () => dirCam.getWorldDirection(new V3());
-// Where a stop aims. While the camera tracks the ball, every stop but End aims at the ball (base),
+// Where a stop aims. While the camera tracks the ball, every stop but Start and End aims at the ball (base),
 // and its ring turn (ao) goes on top; otherwise it's the stop's own pan and tilt.
 function stopAim(i) {
   const sh = S.shots[i];
-  if (S.camera.track === 'off' || S.camera.track === false || i === S.shots.length - 1 || !keys[i]) return { yaw: sh.yaw, pitch: sh.pitch, base: null };
+  if (S.camera.track === 'off' || S.camera.track === false || i === 0 || i === S.shots.length - 1 || !keys[i]) return { yaw: sh.yaw, pitch: sh.pitch, base: null };
   const o = { pos: new V3(...sh.p), yaw: sh.yaw, pitch: sh.pitch, roll: 0, fov: sh.fov || 50 };
   aimTracked(keys[i].t, o);
   const ao = sh.ao || [0, 0];
@@ -1131,11 +1131,11 @@ function aimTracked(t, o) {
   o.pitch = pitch; o.fov = fov;
 }
 // While tracking, a stop's ring turn (ao: [pan, tilt] in degrees) rides on top of the tracked aim.
-// Between stops it eases from one turn to the next; End lands as set, so its turn counts as 0.
+// Between stops it eases from one turn to the next; Start and End aim as set, so their turns count as 0.
 function aimOffsetAt(t, out) {
   out[0] = out[1] = 0;
   if (S.camera.track === 'off' || S.camera.track === false || keys.length < 2) return out;
-  const n = keys.length, of = (k) => (k < n - 1 && keys[k].ao) || [0, 0];
+  const n = keys.length, of = (k) => (k > 0 && k < n - 1 && keys[k].ao) || [0, 0];
   if (t <= keys[0].t) { const a = of(0); out[0] = a[0]; out[1] = a[1]; return out; }
   if (t >= keys[n - 1].t) return out;
   let k = 0; while (k < n - 2 && t > keys[k + 1].t) k++;
@@ -1149,6 +1149,14 @@ function aimAtBall(t, o) {
   aimTracked(t, o);
   const a = aimOffsetAt(t, aoTmp);
   if (a[0] || a[1]) { o.yaw += a[0]; o.pitch = clamp(o.pitch + a[1], -89, 90); }
+  // Start aims where you set it, like End, and eases into the tracking by the next stop.
+  if (S.camera.track === 'off' || S.camera.track === false || keys.length < 3 || t >= keys[1].t) return;
+  const s0 = S.shots[0], u = clamp01((t - keys[0].t) / Math.max(1e-6, keys[1].t - keys[0].t)), b = u * u * u * (u * (6 * u - 15) + 10);
+  let y0 = s0.yaw;
+  while (o.yaw - y0 > 180) y0 += 360;
+  while (o.yaw - y0 < -180) y0 -= 360;
+  o.yaw = y0 + (o.yaw - y0) * b;
+  o.pitch = s0.pitch + (o.pitch - s0.pitch) * b;
 }
 // ---------- follow ----------
 const fTmp = new V3(), fTmp2 = new V3(), rigTmp = { pos: new V3() };
