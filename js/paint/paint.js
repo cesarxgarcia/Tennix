@@ -300,9 +300,9 @@ const blades = makeBlades(scene); let bladeKey = '';
 function grassEnd() { return P.view.surface === 'cycle' ? slowWin().ts + P.cycle.toClay : T.range()[1]; }
 function buildBlades() {
   const S = SURF.grass; if (!S.fields) return;
-  const key = JSON.stringify([P.grass, P.view.surface, P.cycle, P.slowmo, P.loopRate, T.S.camera, T.S.ball, T.S.timing, cam.aspect.toFixed(2)]); if (key === bladeKey) return; bladeKey = key;
+  const key = JSON.stringify([P.grass, P.view.surface, P.cycle, P.slowmo, P.loopRate, T.S.camera, T.S.ball, T.S.timing, cam.aspect.toFixed(2)]); if (key === bladeKey && blades.built) return; bladeKey = key;
   const cams = [], [a] = T.range(), e = grassEnd(), t0 = t;
-  for (let u = a; u <= e + 1e-6; u += 0.04) { camAt(u); cam.updateMatrixWorld(); cams.push({ pos: cam.position.clone(), pv: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) }); }
+  for (let u = a; u <= e + 1e-6; u += 0.04) { camAt(u); cam.updateMatrixWorld(); cams.push({ t: u, pos: cam.position.clone(), pv: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) }); }
   camAt(t0);
   const img = S.cv.getContext('2d').getImageData(0, 0, S.cv.width, S.cv.height).data;
   const n = blades.build({ cams, img, M: S.M, worn: S.fields.worn, bare: S.fields.bare, corner: S.fields.corner, o: P.grass, C: COURT });
@@ -931,7 +931,7 @@ window.__paintTick = (dt) => {
   const tx = homeLanded ? b + homeClock * P.loopRate : t + (holdLeft > 0 ? (holdLen - holdLeft) * P.loopRate : 0); // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   stepClay(dt); placeSurface(tx); clayBounce(tx);
   { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
-  const gs = grassShare(); if (gs > 0) buildBlades(); blades.fade(gs);
+  const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && P.home.on && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
   tRead.textContent = ((t - a) / P.loopRate).toFixed(2) + ' s';
   if (UI.playing) scrub.value = Math.round((t - a) / (b - a) * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());

@@ -48,14 +48,15 @@ export function makeBlades(scene) {
   function build({ cams, img, M, worn, bare, corner, o, C }) {
     let seed = 9091; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const cell = 0.2, nx = Math.ceil(2 * M.RW / cell), nz = Math.ceil(M.RL / cell), f = new Float32Array(nx * nz), dm = new Float32Array(nx * nz);
-    const v = new THREE.Vector4(); let sum = 0;
+    const v = new THREE.Vector4(), last = new Int32Array(nx * nz).fill(-1); let sum = 0; // last: the last camera moment that sees the cell
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = -M.RW + (i + 0.5) * cell, z = (j + 0.5) * cell; let d = 1e9;
-      for (const c of cams) { v.set(x, 0, z, 1).applyMatrix4(c.pv); if (v.w <= 0) continue; const px = v.x / v.w, py = v.y / v.w; if (Math.abs(px) > 1.25 || Math.abs(py) > 1.25) continue; d = Math.min(d, c.pos.distanceTo({ x, y: 0, z })); }
-      const k = j * nx + i; dm[k] = d; if (d < 1e8) { f[k] = 1 / Math.max(0.4, d) ** 2; sum += f[k]; }
+      const k = j * nx + i;
+      cams.forEach((c, ci) => { v.set(x, 0, z, 1).applyMatrix4(c.pv); if (v.w <= 0) return; const px = v.x / v.w, py = v.y / v.w; if (Math.abs(px) > 1.25 || Math.abs(py) > 1.25) return; d = Math.min(d, c.pos.distanceTo({ x, y: 0, z })); last[k] = ci; });
+      dm[k] = d; if (d < 1e8) { f[k] = 1 / Math.max(0.4, d) ** 2; sum += f[k]; }
     }
     const N = Math.round(o.blades), cap = 40000 * cell * cell; // at most a blade every 5 mm
-    const ip = new Float32Array(N * 4), iq = new Float32Array(N * 4), ic = new Uint8Array(N * 3); let n = 0;
+    const ip = new Float32Array(N * 4), iq = new Float32Array(N * 4), ic = new Uint8Array(N * 3), il = new Int32Array(N); let n = 0;
     for (let k = 0; k < f.length && n < N; k++) {
       if (!f[k]) continue; const i = k % nx, j = (k / nx) | 0; let m = f[k] / sum * N; m = Math.min(cap, m); m = Math.floor(m) + (r() < m % 1 ? 1 : 0);
       const wide = Math.min(4, Math.max(1, dm[k] / 2.2)); // far off a blade is a few pixels at most: draw it wider so the lawn stays covered
@@ -69,14 +70,27 @@ export function makeBlades(scene) {
         iq[n * 4] = o.bladeW / 1000 * (0.6 + 0.8 * r()) * wide / 2; iq[n * 4 + 1] = o.lean * (0.4 + 1.2 * r()) * (0.6 + 0.8 * L.patch) * (1 - 0.4 * w) * (1 + 0.8 * cn); iq[n * 4 + 2] = 0; iq[n * 4 + 3] = yaw + Math.PI / 2 + (r() - 0.5) * 1.2;
         const pi = ((Math.min(M.Hpx - 1, Math.max(0, M.Z(z) | 0))) * M.Wpx + Math.min(M.Wpx - 1, Math.max(0, M.X(x) | 0))) * 4, s = (0.75 + 0.5 * r()) * (0.88 + 0.24 * L.clump) * (1 - 0.15 * cn * r()), y = r() < 0.05 + 0.15 * cn ? 1 : 0;
         for (let c = 0; c < 3; c++) ic[n * 3 + c] = Math.min(255, img[pi + c] * s * (y ? [1.25, 1.12, 0.8][c] : 1));
-        n++;
+        il[n] = last[k]; n++;
       }
     }
-    geo.setAttribute('ip', new THREE.InstancedBufferAttribute(ip.subarray(0, n * 4), 4));
-    geo.setAttribute('iq', new THREE.InstancedBufferAttribute(iq.subarray(0, n * 4), 4));
-    geo.setAttribute('ic', new THREE.InstancedBufferAttribute(ic.subarray(0, n * 3), 3, true));
-    geo.instanceCount = n;
+    // in the order the camera leaves them behind: the blades seen longest first, so at any moment the ones still to be
+    // seen are the first few and the rest are never drawn again
+    const ord = Array.from({ length: n }, (_, i) => i).sort((a, b) => il[b] - il[a]);
+    const ip2 = new Float32Array(n * 4), iq2 = new Float32Array(n * 4), ic2 = new Uint8Array(n * 3);
+    ord.forEach((o, i) => { ip2.set(ip.subarray(o * 4, o * 4 + 4), i * 4); iq2.set(iq.subarray(o * 4, o * 4 + 4), i * 4); ic2.set(ic.subarray(o * 3, o * 3 + 3), i * 3); });
+    keep = new Int32Array(cams.length); { let m = n; for (let ci = 0; ci < cams.length; ci++) { while (m > 0 && il[ord[m - 1]] < ci) m--; keep[ci] = m; } } // keep[ci]: blades the camera still sees from moment ci on
+    t0 = cams[0].t; step = cams.length > 1 ? cams[1].t - cams[0].t : 1;
+    free();
+    geo.setAttribute('ip', new THREE.InstancedBufferAttribute(ip2, 4));
+    geo.setAttribute('iq', new THREE.InstancedBufferAttribute(iq2, 4));
+    geo.setAttribute('ic', new THREE.InstancedBufferAttribute(ic2, 3, true));
+    geo.instanceCount = n; built = true;
     return n;
   }
-  return { mesh, build, fade: (w) => { U.uFade.value = w; mesh.visible = w > 0; } };
+  let keep = null, t0 = 0, step = 1, built = false;
+  // gone for good: the blades' data off the graphics card and out of memory
+  function free() { for (const k of ['ip', 'iq', 'ic']) if (geo.attributes[k]) geo.deleteAttribute(k); geo.dispose(); geo.instanceCount = 0; built = false; }
+  // at loop time t, draw only the blades the camera still sees now or later
+  function at(t) { if (!built || !keep) return; const ci = Math.max(0, Math.min(keep.length - 1, Math.floor((t - t0) / step))); geo.instanceCount = keep[ci]; }
+  return { mesh, build, free, at, get built() { return built; }, fade: (w) => { U.uFade.value = w; mesh.visible = w > 0 && built; } };
 }
