@@ -97,6 +97,13 @@ export class Player {
       else if (/tennis_shoes/.test(n)) { m.roughness = 0.62; m.metalness = 0; this.mats.shoes = m; shoe = o; } // v2: tennis shoes and socks, their own picture kept under the shoe colour
       else if (/trunks/.test(n)) { m.map = null; m.roughness = 0.88; this.mats.shorts = m; this.cloth(o, 'shorts'); trunks = o; }
       else if (/sneakers/.test(n)) { m.map = null; m.roughness = 0.6; this.mats.shoes = m; }
+      // v2, 12-23: the figure is one mesh; shirt, shorts and socks are shells cut from the body's own skin (same points, same weights), so cloth cannot cross the body
+      else if (/fused_shirt/.test(n)) { m.roughness = 0.92; m.metalness = 0; m.side = THREE.DoubleSide; this.mats.shirt = m; this.v2 = true; }
+      else if (/fused_shorts/.test(n)) { m.roughness = 0.88; m.metalness = 0; m.side = THREE.DoubleSide; this.mats.shorts = m; }
+      else if (/fused_sock/.test(n)) { m.roughness = 0.95; m.metalness = 0; m.side = THREE.DoubleSide; }
+      else if (/shoe_upper/.test(n)) { m.metalness = 0; this.mats.shoes = m; }
+      else if (/shoe_out/.test(n)) { m.metalness = 0; shoe = o; } // the soles are below the bare feet: the lowest part sets how high he stands
+      else if (/shoe_/.test(n)) m.metalness = 0;
       else if (/short0\d/.test(n)) { m.roughness = 0.6; this.mats.hair = m; if (/short04/.test(n)) { m.alphaTest = 0.3; m.alphaToCoverage = true; } } // v2: the hairline soft, by coverage
       m.needsUpdate = true;
     });

@@ -1,15 +1,17 @@
 # v2 player model credits
 
-`player.glb` is the same MakeHuman character as `assets/player/player.glb` (built in Blender with MPFB 2, game-engine skeleton), dressed again.
+`player.glb` is a MakeHuman character built in Blender with MPFB 2 (game-engine skeleton), rebuilt 2026-12-23 as one mesh.
 
-Under CC BY (credit required):
-1. Tennis shoes and socks (`punkduck_tennis_shoes`), by punkduck, CC BY 3.0, from the MakeHuman asset pack shoes02. Changed here: the maker's blue marks on the upper and sole painted out.
-2. Swimming trunks (`mindfront_male_swimming_trunks_01`), by Mindfront (Sweden), CC BY 4.0, from the MakeHuman asset pack pants03.
+Made here, no outside asset:
+1. Shirt and shorts: cut from the body's own skin, eased out, then draped on the body with Blender's cloth simulation; the folds are kept in the model.
+2. Socks: cut from the body's own skin.
+3. Shoes: a low white court shoe modelled round each foot, after On's THE ROGER Pro 3 (a first pass, to be replaced).
 
 Under CC0 (no credit required, listed for the record):
-1. Polo shirt (`namuhekam_male_polo_shirt`), by Namuhekam, with its normal and roughness maps.
-2. Body, skin (`young_caucasian_male`), eyes, eyelashes (`eyelashes02`), hair (`short04`): MakeHuman system assets.
-3. Eyebrows (`mindfront_eyebrows_03`), by Mindfront (Sweden).
+1. Body, skin (`young_caucasian_male`), eyes, eyelashes (`eyelashes02`), hair (`short04`): MakeHuman system assets.
+2. Eyebrows (`mindfront_eyebrows_03`), by Mindfront (Sweden).
+
+No longer in the file: the polo shirt, the swimming trunks and punkduck's tennis shoes of the 12-22 build.
 
 # Run motion credits
 
