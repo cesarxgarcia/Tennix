@@ -16,7 +16,7 @@ html.paint #paint { display: grid; grid-template-columns: minmax(0, 1fr); grid-t
 #paint .pbody .sec > h3 { column-span: all; }
 #paint .ptabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 #paint .pbar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel); }
-#paint .pt { font-family: var(--mono); min-width: 52px; }
+#paint .pt { font-family: var(--mono); min-width: 118px; white-space: pre; font-variant-numeric: tabular-nums; user-select: all; }
 #paint .pscrub { flex: 0 1 320px; }
 #paint .pdim { color: var(--dim); }
 #paint .plink { color: var(--cam); margin-left: auto; text-decoration: none; }

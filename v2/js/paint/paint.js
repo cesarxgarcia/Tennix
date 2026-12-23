@@ -73,8 +73,11 @@ const stage = el('div', 'stage', root), frame = el('div', 'pframe', stage), canv
 const bar = el('div', 'pbar', root);
 // the bar holds only play, the scrubber and Loop; every other control is built off the page (its saved value still applies)
 const off = document.createElement('div'), side = el('aside', 'pside', off);
-const playBtn = el('button', null, bar, 'Pause'), tRead = el('span', 'pt', off), scrub = el('input', 'pscrub', bar);
+const playBtn = el('button', null, bar, 'Pause'), scrub = el('input', 'pscrub', bar), tRead = el('span', 'pt', bar), copyBtn = el('button', 'pcopy', bar, 'Copy time');
 scrub.type = 'range'; scrub.min = 0; scrub.max = 1000; scrub.step = 1;
+// the exact moment on screen, to point at: the video's own seconds and its frame at 60 a second; Copy puts both on the clipboard
+const FPS = 60, stamp = (v) => v.toFixed(3) + ' s  f' + String(Math.round(v * FPS)).padStart(3, '0');
+copyBtn.addEventListener('click', () => { const txt = stamp(s); const done = () => { copyBtn.textContent = 'Copied'; setTimeout(() => { copyBtn.textContent = 'Copy time'; }, 900); }; const old = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); done(); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, old); else old(); });
 const loopLab = el('label', 'ploop', bar), loopBox = el('input', null, loopLab); loopBox.type = 'checkbox'; el('span', null, loopLab, 'Loop');
 // Loop on: round and round. Off: it plays once and stops on its last frame (the loop only; the home is its own thing)
 loopBox.checked = UI.loop !== false;
@@ -1057,7 +1060,7 @@ window.__paintTick = (dt) => {
   CU.uScan.value = detailTex.value && scanNor.value ? (P.clay.scan ?? 0) : 0;
   { const k = P.grass.sheen ?? 0; GU.uStripe.value = 0.22 * k * P.grass.stripes; GU.uSheen.value = 0.35 * k; GU.uThatch.value = 0.35 * k * grassShare(); }
   const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
-  tRead.textContent = s.toFixed(2) + ' s';
+  tRead.textContent = stamp(s);
   if (UI.playing) scrub.value = Math.round(s / C.L * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
   home.backdrop();
