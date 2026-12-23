@@ -338,6 +338,17 @@ export class Player {
     const Sr = wp(B.upperarm_r), Wc = Sr.clone().add(this.dir(m.wri_r[0].clone().sub(m.sho_r[0])).multiplyScalar(this.sc * k));
     const buttEnd = Wc.clone().add(this.dir(m.rk[0].clone().sub(m.wri_r[0])).multiplyScalar(this.sc));
     const Hp = buttEnd.clone().addScaledVector(X, -(0.012 - o.cap)), Wr = Hp.clone().sub(F.Cp.clone().applyQuaternion(handQ));
+    // his own grip puts the wrist a little further from the shoulder than the worked-out fist did. Where the arm, dead straight,
+    // would come up short of the handle, the shoulder goes with the reach: the collarbone turns toward the hand, by 25° at most
+    if (this.grip && B.clavicle_r) {
+      const C = wp(B.clavicle_r), L = this.armLen * 0.998, arm = Sr.clone().sub(C);
+      if (Sr.distanceTo(Wr) > L) {
+        const ax = new V().crossVectors(arm, Wr.clone().sub(C));
+        if (ax.lengthSq() > 1e-10) { ax.normalize(); let lo = 0, hi = rad(25);
+          for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (arm.clone().applyAxisAngle(ax, mid).add(C).distanceTo(Wr) > L) lo = mid; else hi = mid; }
+          turnWorld(B.clavicle_r, ax, hi); this.give = hi; }
+      } else this.give = 0;
+    }
     for (const s of ['r', 'l']) {
       const S = wp(B['upperarm_' + s]), W = s === 'r' ? Wr.clone() : S.clone().add(this.dir(m['wri_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
       const E = S.clone().add(this.dir(m['elb_' + s][0].clone().sub(m['sho_' + s][0])).multiplyScalar(this.sc * k));
