@@ -32,17 +32,17 @@ function net() { // the net from above: its mesh down to the court, the white ta
 // civ: cream marble, warm beige veins, polished gold inlay. doom: white marble inside the court on a flat pale pink-cream,
 // rough gold filling cracks. mix: cream marble everywhere, polished gold, a few gold-filled cracks.
 // Gold, measured off his two pictures: Doomsday's letters (champagne) and Civ VII's ring (warmer, coppery).
-const GOLD = [[0, '#775a3a'], [.16, '#b4926f'], [.3, '#f0dcb4'], [.44, '#9b785a'], [.6, '#d6b88e'], [.76, '#866444'], [.9, '#ccac83'], [1, '#8f6f4c']];
-const COPPER = [[0, '#5a3a10'], [.16, '#b98a4a'], [.28, '#ffe0a4'], [.42, '#896213'], [.6, '#d59a6e'], [.78, '#7a5418'], [1, '#c49a5a']];
+const GOLD = [[0, '#5e4428'], [.16, '#9b785a'], [.3, '#d9bf92'], [.44, '#7a5c3c'], [.6, '#b4926f'], [.76, '#6b4f32'], [.9, '#a8865f'], [1, '#6f5336']];
+const COPPER = [[0, '#4a2e0c'], [.16, '#9a7038'], [.28, '#e8c58a'], [.42, '#755210'], [.6, '#b9825a'], [.78, '#664612'], [1, '#a5804a']];
 const CRYSTAL = ['#5e3a0c', '#834e0a', '#ac7220', '#c58c3b', '#dab95a', '#ecdbad']; // the gold in the sphere's crack
 const PINK = '#f0e5e3'; // Doomsday's flat background
 const LOOKS = {
   // doom: white crackled marble inside the court, the flat pale pink-cream out to the edges, rough gold in two fissures
-  doom: { base: '#f8f3f0', vein: '#c2afa2', out: PINK, gold: GOLD, rough: true, crackle: 1, fissures: [[[4.75, -11.95], [3.9, -8.5], [3.3, -5.2], [2.1, 0.2]], [[-4.9, -10.6], [-4.5, -7.5], [-4.75, -3.2]]], veins: 3, cracks: 0 },
+  doom: { base: '#f8f3f0', vein: '#c2afa2', out: PINK, gold: GOLD, rough: true, crackle: 1, fissures: [[[3.7, -5.6], [2.8, -3.6], [1.6, -1.2], [0.9, 0.2]], [[-4.75, -10.4], [-4.6, -8.6], [-4.75, -6.9]]], veins: 0, cracks: 0 },
   // civ: Civ VII's whiter marble everywhere (soft pink-grey clouds, faint warm veins), polished coppery gold, no cracks
   civ: { base: '#f6f2ef', vein: '#c9b6a8', cloud: '#d8cac2', out: null, gold: COPPER, crackle: 0, fissures: [], veins: 6, cracks: 0 },
   // mix: Civ's marble everywhere, Doomsday's crackle (lighter) and one fissure, champagne gold
-  mix: { base: '#f7f2ef', vein: '#c9b6a8', cloud: '#d8cac2', out: null, gold: GOLD, crackle: 0.55, fissures: [[[4.75, -11.95], [3.9, -8.5], [3.3, -5.2], [2.1, 0.2]]], veins: 4, cracks: 0 },
+  mix: { base: '#f7f2ef', vein: '#c9b6a8', cloud: '#d8cac2', out: null, gold: GOLD, crackle: 0.55, fissures: [[[3.7, -5.6], [2.8, -3.6], [1.6, -1.2], [0.9, 0.2]]], veins: 4, cracks: 0 },
 };
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 function defs(lk) {
@@ -57,9 +57,9 @@ function ground(lk) { // the marble on a canvas under the lines: clouds, faint v
   const cv = document.getElementById('marble'), dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
   if (!lk) return;
-  const r = rng(7), L = COURT.half, w = COURT.W / 2 + 0.25;
+  const r = rng(7), L = COURT.half, w = COURT.W / 2; // the marble is the court itself: its edge is the outside of the lines
   const rgb = (h, a) => { const v = hex(h).map((x) => Math.round(x * 255)); return `rgba(${v[0]},${v[1]},${v[2]},${a})`; };
-  if (lk.out) { c.fillStyle = lk.out; c.fillRect(0, 0, W, H); c.save(); c.beginPath(); [proj(-w, 0, -L - 0.25), proj(w, 0, -L - 0.25), proj(w, 0, 3), proj(-w, 0, 3)].forEach((q, k) => k ? c.lineTo(...q) : c.moveTo(...q)); c.clip(); }
+  if (lk.out) { c.fillStyle = lk.out; c.fillRect(0, 0, W, H); c.save(); c.beginPath(); [proj(-w, 0, -L), proj(w, 0, -L), proj(w, 0, 3), proj(-w, 0, 3)].forEach((q, k) => k ? c.lineTo(...q) : c.moveTo(...q)); c.clip(); }
   c.fillStyle = lk.base; c.fillRect(0, 0, W, H);
   const layer = () => { const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const x = o.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round'; return x; };
   const paste = (x, f) => { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.filter = f; c.drawImage(x.canvas, 0, 0); c.restore(); }; // one filter for the whole layer, never per stroke
@@ -85,7 +85,7 @@ function ground(lk) { // the marble on a canvas under the lines: clouds, faint v
     const wob = (a, b) => { const P = [a], n = 5, dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
       for (let k = 1; k < n; k++) { const t = k / n, o = (r() - .5) * 0.16 * m; P.push([a[0] + dx * t - dy / m * o, a[1] + dy * t + dx / m * o]); } P.push(b); return P; };
     c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const [a, b] of edges) { const P = wob(a, b), al = (0.1 + r() * 0.32) * lk.crackle, lw = 0.4 + r() * 0.7;
+    for (const [a, b] of edges) { const P = wob(a, b), al = (0.06 + r() * 0.2) * lk.crackle, lw = 0.4 + r() * 0.6;
       for (const [dy, col, aa, ww] of [[0.9, '#ffffff', al * 1.4, lw + 0.4], [0, '#8d745d', al, lw]]) { c.strokeStyle = rgb(col, Math.min(1, aa)); c.lineWidth = ww; c.beginPath();
         P.forEach((q, k) => k ? c.lineTo(q[0], q[1] + dy) : c.moveTo(q[0], q[1] + dy)); c.stroke(); } }
   }
@@ -98,7 +98,7 @@ function fissure(c, gl, F, r) { // a split in the marble: a dark chasm, rough go
   P.push(F[F.length - 1]);
   const S = P.map(([x, z]) => proj(x, 0, z)), n = S.length, Lft = [], Rgt = [], Wd = [];
   for (let i = 0; i < n; i++) { const a = S[Math.max(0, i - 1)], b = S[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, t = i / (n - 1);
-    const h = (2 + 11 * Math.sin(Math.PI * t) ** 0.7) * (0.7 + 0.6 * r()); Wd.push(h);
+    const h = (1.2 + 5.5 * Math.sin(Math.PI * t) ** 0.7) * (0.7 + 0.6 * r()); Wd.push(h);
     Lft.push([S[i][0] - dy / m * h, S[i][1] + dx / m * h, -dy / m, dx / m]); Rgt.push([S[i][0] + dy / m * h * (0.6 + 0.5 * r()), S[i][1] - dx / m * h * (0.6 + 0.5 * r()), dy / m, -dx / m]); }
   const g = c.createLinearGradient(S[0][0], S[0][1], S[n - 1][0], S[n - 1][1]); g.addColorStop(0, '#7a6a60'); g.addColorStop(.5, '#9a887c'); g.addColorStop(1, '#6d5e55');
   c.fillStyle = g; c.beginPath(); [...Lft, ...Rgt.slice().reverse()].forEach((q, k) => k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fill(); // the chasm
@@ -114,7 +114,7 @@ function fissure(c, gl, F, r) { // a split in the marble: a dark chasm, rough go
     const a = side[i], b = side[i + 1], cnt = Math.round((10 + Wd[i] * 7) * dens * patch);
     gl.strokeStyle = CRYSTAL[2]; gl.lineWidth = Wd[i] * 0.9 * patch * dens; gl.beginPath(); gl.moveTo(a[0] - a[2] * Wd[i] * 0.2, a[1] - a[3] * Wd[i] * 0.2); gl.lineTo(b[0] - b[2] * Wd[i] * 0.2, b[1] - b[3] * Wd[i] * 0.2); gl.stroke(); // the crust under the crystals
     for (let k = 0; k < cnt; k++) { const u = r(), x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, o = (r() ** 1.5) * Wd[i] * 0.8 * (r() < 0.7 ? 1 : -0.4);
-      crystal(x - a[2] * o, y - a[3] * o, 1.4 + r() * 3.6 * Math.min(1, Wd[i] / 6)); } }
+      crystal(x - a[2] * o, y - a[3] * o, 1 + r() * 2.4 * Math.min(1, Wd[i] / 4)); } }
 }
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function cracks(lk) { // gold-filled cracks (kintsugi) running out from the lines into the marble; each a tapering strip on the court

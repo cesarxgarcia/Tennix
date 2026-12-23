@@ -44,7 +44,7 @@ body { overflow: hidden; }
 :root:not([data-look="bw"]) { --ink: #3a302b; --body: #6b5d55; --mut: #a2938a; }
 :root[data-look="civ"] { --ink: #241513; --body: #5e504a; }
 :root:not([data-look="bw"]) #court .ln, :root:not([data-look="bw"]) #court .tape, :root:not([data-look="bw"]) #court .post, :root:not([data-look="bw"]) #court .ck { fill: url(#gold); }
-:root:not([data-look="bw"]) #court .ln { filter: drop-shadow(0 .6px .5px rgba(80, 55, 30, .35)); }
+:root:not([data-look="bw"]) #court .ln { stroke: rgba(60, 40, 18, .55); stroke-width: .8px; paint-order: stroke; filter: drop-shadow(0 .6px .5px rgba(60, 40, 18, .4)); }
 :root:not([data-look="bw"]) #court .mesh { fill: rgba(150, 120, 90, .10); }
 /* the name in Doomsday's letters: thin, spaced capitals; gold on doom and mix, Civ VII's near-black on civ */
 :root:not([data-look="bw"]) .bio h1 { font-weight: 250; font-size: 5.4cqw; letter-spacing: .24em; text-transform: uppercase; }
