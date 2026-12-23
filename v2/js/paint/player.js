@@ -61,7 +61,7 @@ export class Player {
     const hum = (g.parser.json.materials || []).some((m) => m.name === 'Character surface');
     if (hum) { this.mats = { shirt: [], shorts: [], shoes: [] }; this.hum = true; }
     const SHIRT = /^(front|back|sleeves|collar|trim|Human\.elvs_crude_t-shirt_male)$/, SHORTS = /^(jersey|waistband|binding|snaps|seams|Human\.mindfront_male_swimming_trunks_01)$/, SHOES = /^(cap|canvas|tongue|bumper)$/;
-    let body = null, tee = null, shoe = null;
+    let body = null, tee = null, shoe = null, polo = null, trunks = null;
     g.scene.traverse((o) => {
       if (o.isBone) return;
       if (!o.isMesh) return;
@@ -88,18 +88,20 @@ export class Player {
       else if (/polo/.test(n)) { // v2: a polo, its folds and weave from its own normal and roughness maps; plain, in the shirt colour
         m.map = null; m.metalness = 0; m.side = THREE.DoubleSide; this.mats.shirt = m; this.v2 = true;
         this.cloth(o, 'polo');
-        // its hem was bound partly to the thighs, so a wide stance pulled it into teeth: the hem follows the hips only
+        // its hem was bound partly to the thighs, which pulled it about in a wide stance: the hem follows the hips only
         const bones = o.skeleton.bones, pel = bones.findIndex((b) => b.name === 'pelvis'), si = o.geometry.attributes.skinIndex;
         for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) if (/thigh|calf/.test(bones[si.getComponent(i, k)].name)) si.setComponent(i, k, pel);
+        polo = o;
         si.needsUpdate = true;
       }
       else if (/tennis_shoes/.test(n)) { m.roughness = 0.62; m.metalness = 0; this.mats.shoes = m; shoe = o; } // v2: tennis shoes and socks, their own picture kept under the shoe colour
-      else if (/trunks/.test(n)) { m.map = null; m.roughness = 0.88; this.mats.shorts = m; this.cloth(o, 'shorts'); }
+      else if (/trunks/.test(n)) { m.map = null; m.roughness = 0.88; this.mats.shorts = m; this.cloth(o, 'shorts'); trunks = o; }
       else if (/sneakers/.test(n)) { m.map = null; m.roughness = 0.6; this.mats.shoes = m; }
       else if (/short0\d/.test(n)) { m.roughness = 0.6; this.mats.hair = m; if (/short04/.test(n)) { m.alphaTest = 0.3; m.alphaToCoverage = true; } } // v2: the hairline soft, by coverage
       m.needsUpdate = true;
     });
     if (body) this.dress(body, tee);
+    if (polo && trunks) { polo.geometry.computeBoundingBox(); const hem = polo.geometry.boundingBox.min.y + 0.035; hide(trunks.geometry, (x, y) => y > hem); } // v2: the shorts under the polo go (all but 3.5 cm behind the hem), so they can never show through it
     this.B = {}; g.scene.traverse((o) => { if (o.isBone) this.B[o.name] = o; });
     if (!this.B.spine_02 && this.B.spine_05) { this.B.spine_02 = this.B.spine_03; this.B.spine_03 = this.B.spine_05; } // UE5 names: spine 01, 03, 05
     this.rest = new Map(); for (const b of Object.values(this.B)) this.rest.set(b, [b.position.clone(), b.quaternion.clone()]);
@@ -135,6 +137,12 @@ export class Player {
     this.armLen = wp(B.upperarm_r).distanceTo(wp(B.lowerarm_r)) + wp(B.lowerarm_r).distanceTo(wp(B.hand_r));
     this.restQ = {}; for (const [n, b] of Object.entries(B)) this.restQ[n] = wq(b);
     this.restL = {}; for (const [n, b] of Object.entries(B)) this.restL[n] = b.quaternion.clone(); // local rest, where every grip starts from
+    this.legLen = wp(B.thigh_r).distanceTo(wp(B.calf_r)) + this.calfLen;
+    if (this.v2) try { // v2: a captured jog for the far player's run (see player2/CREDITS.md)
+      const R = await (await fetch('player2/run.json')).json(), lo = Math.min(...R.ank_r.map((a) => a[1])); let sum = 0, n = 0;
+      R.ank_r.forEach((a, i) => { if (a[1] < lo + 0.012) { const d = R.toe_r[i].map((v, k) => v - a[k]); sum += Math.asin(d[1] / Math.hypot(...d)); n++; } }); // the foot's own slope while it is flat on the ground
+      R.flat = sum / n; this.run = R;
+    } catch (e) { console.warn('run capture not loaded', e); }
     this.mo = await (await fetch('assets/player/forehand.json')).json();
     this.prepMo();
     this.ready = true;
@@ -367,13 +375,21 @@ export class Player {
     const kReach = sm(o.reach - 0.35, o.reach, t) * (1 - sm(o.reach + 0.25, o.reach + 0.6, t));
     // the stride: cadence and step length grow with speed; the phase follows the distance run
     const step = 0.5 + 0.8 * kRun, ph = dist / step * Math.PI; // one step per half turn; a sprinter's step is about 1.3 m
+    // v2: the run is a captured one (this.run: one cycle of a jog, from the right foot's strike, in his own frame: forward, up,
+    // right). Where he is in the cycle follows the distance run, so a planted foot stays where it landed at any speed.
+    const R = this.run, sc = R ? this.legLen / R.leg : 1, as = R ? this.armLen / R.arm : 1, cu = R ? dist / (R.stride * sc) : 0, kG = sm(0.02, 0.4, kRun);
+    const smp = (key) => { const a = R[key], x = ((cu % 1) + 1) % 1 * R.n, i = Math.floor(x) % R.n, j = (i + 1) % R.n, w = x - Math.floor(x);
+      return typeof a[i] === 'number' ? a[i] + (a[j] - a[i]) * w : new V(a[i][0] + (a[j][0] - a[i][0]) * w, a[i][1] + (a[j][1] - a[i][1]) * w, a[i][2] + (a[j][2] - a[i][2]) * w); };
+    const W = (v, k = 1) => fwd.clone().multiplyScalar(v.x * k).addScaledVector(UP, v.y * k).addScaledVector(right, v.z * k);
     const split = Math.exp(-Math.pow((t - o.split) / 0.12, 2)); // the split step as the far player hits
     // trunk: crouched ready, leaning into the run, turned toward the ball as he reaches
     const crouch = 0.1 * (1 - kRun) + 0.27 * kRun + 0.05 * kReach, bob = 0.04 * kRun * Math.abs(Math.cos(ph)) + 0.06 * split; // low, driving, like the near player through his swing
-    const lean = rad(8 + 26 * kRun + 4 * kReach), face = fwd.clone().lerp(toBall, 0.6 * kReach).normalize();
+    const lean = rad(8 + (R ? 0 : 26) * kRun + 4 * kReach), face = fwd.clone().lerp(toBall, 0.6 * kReach).normalize();
     const tilt = (f) => { const ff = f.clone().multiplyScalar(Math.cos(lean)).addScaledVector(UP, -Math.sin(lean)); return this.frameQ(ff, UP.clone().multiplyScalar(Math.cos(lean)).addScaledVector(f, Math.sin(lean))); };
     const qp = this.frameQ(fwd, UP), qt = tilt(face.clone().lerp(fwd, 0.3).normalize());
-    const hip = new V(G.x, this.hipC.y - crouch + bob, G.z);
+    if (R) { const pu = W(smp('pel_u')), pr = W(smp('pel_r')), cu2 = W(smp('chest_u')), cr = W(smp('chest_r')); // the hips and the chest as the runner carried them
+      qp.slerp(this.frameQ(new V().crossVectors(pu, pr), pu), kRun); qt.slerp(this.frameQ(new V().crossVectors(cu2, cr), cu2), kRun * (1 - 0.6 * kReach)); }
+    const hip = new V(G.x, R ? (this.hipC.y - 0.1) * (1 - kRun) + (this.footH + smp('hip') * sc) * kRun - 0.05 * kReach + 0.06 * split : this.hipC.y - crouch + bob, G.z);
     B.pelvis.position.copy(B.pelvis.parent.worldToLocal(hip.clone().add(this.pelRest.clone().sub(this.hipC).applyQuaternion(qp))));
     B.pelvis.updateMatrixWorld(true);
     set('pelvis', qp); set('spine_01', qp.clone().slerp(qt, 0.34)); set('spine_02', qp.clone().slerp(qt, 0.67)); set('spine_03', qt);
@@ -398,6 +414,7 @@ export class Player {
       }
       A.y += 0.06 * split;
       const K = hip.clone().lerp(A, 0.5).addScaledVector(fwd, 0.4).addScaledVector(right, sg * 0.05);
+      if (R) { const g0 = G.clone().setY(this.footH); A.lerp(g0.clone().add(W(smp('ank_' + s), sc)), kG); A.y = Math.max(A.y, this.footH); K.lerp(g0.add(W(smp('kne_' + s), sc)).addScaledVector(fwd, 0.3), kG); }
       twoBone(B['thigh_' + s], B['calf_' + s], B['foot_' + s], A, K);
       // the foot: flat on the court while it's down; in the air it hangs off the shin as an ankle
       // lets it, square to the shin and pointed a little, never twisted out
@@ -408,12 +425,15 @@ export class Player {
       const toe = front.lengthSq() > 1e-4 ? front.normalize() : fwd.clone(); toe.lerp(fwd, front.length() > 0.03 ? 0 : 1);
       toe.addScaledVector(shinUp, -toe.dot(shinUp)).normalize();
       const hang = this.frameQ(toe.clone().multiplyScalar(Math.cos(rad(18))).addScaledVector(shinUp, -Math.sin(rad(18))).normalize(), shinUp);
-      set('foot_' + s, flat.clone().slerp(hang, inAir));
+      if (R) { // the foot as the runner's: heel down first, rolling onto the toe, trailing as it leaves
+        const d = smp('toe_' + s).sub(smp('ank_' + s)), pt = Math.asin(d.y / d.length()) - R.flat, dH = fwd.clone().multiplyScalar(d.x).addScaledVector(right, d.z).normalize();
+        set('foot_' + s, flat.clone().slerp(this.frameQ(dH.clone().multiplyScalar(Math.cos(pt)).addScaledVector(UP, Math.sin(pt)), UP.clone().multiplyScalar(Math.cos(pt)).addScaledVector(dH, -Math.sin(pt))), kG)); }
+      else set('foot_' + s, flat.clone().slerp(hang, inAir));
     }
     // the racket in his right hand: up in front, ready; pumping as he runs; out toward the ball as he reaches
-    const Sr = wp(B.upperarm_r), Sl = wp(B.upperarm_l), down = new V(0, -1, 0), sw = Math.sin(ph) * kRun;
+    const Sr = wp(B.upperarm_r), Sl = wp(B.upperarm_l), down = new V(0, -1, 0), sw = (R ? Math.max(-1, Math.min(1, -(smp('wri_r').x - 0.05) / 0.2)) : Math.sin(ph)) * kRun;
     let Wr = hip.clone().addScaledVector(fwd, 0.38).addScaledVector(right, 0.12).setY(hip.y + 0.08);
-    Wr.lerp(Sr.clone().addScaledVector(down, 0.42).addScaledVector(fwd, 0.15 - 0.32 * sw).addScaledVector(right, 0.12), kRun);
+    Wr.lerp(R ? Sr.clone().add(W(smp('wri_r'), as)) : Sr.clone().addScaledVector(down, 0.42).addScaledVector(fwd, 0.15 - 0.32 * sw).addScaledVector(right, 0.12), kRun);
     const toB = ball.clone().sub(Sr).normalize();
     Wr.lerp(Sr.clone().addScaledVector(toB, this.armLen * 0.97), kReach);
     let X = fwd.clone().multiplyScalar(0.85).addScaledVector(UP, 0.45).addScaledVector(right, -0.15).normalize(); // head toward the net, up a touch
@@ -423,7 +443,9 @@ export class Player {
     const F = this.fist(g), Nw = N.clone().applyAxisAngle(X, rad(g.gripTurn));
     const handQ = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Nw, new V().crossVectors(X, Nw)).multiply(new THREE.Matrix4().makeBasis(F.A, F.U, new V().crossVectors(F.A, F.U)).transpose()));
     const Hp = Wr.clone().add(F.Cp.clone().applyQuaternion(handQ)), buttEnd = Hp.clone().addScaledVector(X, 0.012 - g.cap);
-    twoBone(B.upperarm_r, B.lowerarm_r, B.hand_r, Wr, Sr.clone().lerp(Wr, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, 0.25).add(new V(0, -0.2, 0)));
+    const pR = Sr.clone().lerp(Wr, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, 0.25).add(new V(0, -0.2, 0));
+    if (R) pR.lerp(Sr.clone().add(W(smp('elb_r'), as)).addScaledVector(fwd, -0.15), kRun * (1 - kReach));
+    twoBone(B.upperarm_r, B.lowerarm_r, B.hand_r, Wr, pR);
     { const Ax = wp(B.hand_r).sub(wp(B.lowerarm_r)).normalize(), want = this.hand.palm.clone().applyQuaternion(handQ), now = this.hand.palm.clone().applyQuaternion(wq(B.hand_r));
       const fl = (v) => v.addScaledVector(Ax, -v.dot(Ax)).normalize(), a1 = fl(now), a2 = fl(want);
       turnWorld(B.lowerarm_r, Ax, Math.atan2(Ax.dot(new V().crossVectors(a1, a2)), a1.dot(a2)) * g.roll); setWorldQ(B.hand_r, handQ); }
@@ -437,9 +459,11 @@ export class Player {
     // left hand: on the throat in the ready position, pumping as he runs, out for balance as he reaches
     const throat = buttEnd.clone().addScaledVector(X, 0.36);
     let Wl = throat.clone();
-    Wl.lerp(Sl.clone().addScaledVector(down, 0.4).addScaledVector(fwd, 0.15 + 0.36 * sw).addScaledVector(right, -0.1), kRun);
+    Wl.lerp(R ? Sl.clone().add(W(smp('wri_l'), as)) : Sl.clone().addScaledVector(down, 0.4).addScaledVector(fwd, 0.15 + 0.36 * sw).addScaledVector(right, -0.1), kRun);
     Wl.lerp(Sl.clone().addScaledVector(toB, -0.35).addScaledVector(down, 0.35), kReach);
-    twoBone(B.upperarm_l, B.lowerarm_l, B.hand_l, Wl, Sl.clone().lerp(Wl, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, -0.25).add(new V(0, -0.2, 0)));
+    const pL = Sl.clone().lerp(Wl, 0.5).addScaledVector(fwd, -0.3).addScaledVector(right, -0.25).add(new V(0, -0.2, 0));
+    if (R) pL.lerp(Sl.clone().add(W(smp('elb_l'), as)).addScaledVector(fwd, -0.15), kRun * (1 - kReach));
+    twoBone(B.upperarm_l, B.lowerarm_l, B.hand_l, Wl, pL);
     this.curl('l', 0.45 + 0.3 * (1 - kRun));
     this.swing(t, g.sway ?? 1);
   }

@@ -10,3 +10,7 @@ Under CC0 (no credit required, listed for the record):
 1. Polo shirt (`namuhekam_male_polo_shirt`), by Namuhekam, with its normal and roughness maps.
 2. Body, skin (`young_caucasian_male`), eyes, eyelashes (`eyelashes02`), hair (`short04`): MakeHuman system assets.
 3. Eyebrows (`mindfront_eyebrows_03`), by Mindfront (Sweden).
+
+# Run motion credits
+
+`run.json` is one cycle of a jog (take 16_57, "run/jog, sudden stop"): half a stride and its mirror image, as joint positions in the runner's own frame. The data was obtained from mocap.cs.cmu.edu, the CMU Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217; BVH conversion by B. Hahne (cgspeed.com). Free for any use.
