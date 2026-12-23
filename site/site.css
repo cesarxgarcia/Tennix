@@ -7,6 +7,7 @@
   --sh: 0 4px 14px rgba(0,0,0,.30), 0 1px 3px rgba(0,0,0,.22); }
 html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 body { overflow: hidden; }
+#marble { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #court { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #court .ln { fill: var(--line); }
 #court .mesh { fill: var(--mesh); }
@@ -34,6 +35,22 @@ body { overflow: hidden; }
 .pj .cs-clip { position: absolute; inset: 0; overflow: hidden; }
 .pj h2 { margin: 7cqw 0 0; font-size: 8.6cqw; line-height: 1.15; font-weight: 800; letter-spacing: -.028em; text-wrap: balance; }
 .pj h2 em { font-style: normal; color: var(--mut); }
-.theme { position: fixed; top: 14px; right: 16px; z-index: 5; font: 600 11px/1 'Geist', sans-serif; letter-spacing: .12em; text-transform: uppercase;
-  background: none; border: 0; color: var(--mut); cursor: pointer; padding: 6px; }
-.theme:hover { color: var(--ink); }
+.looks { position: fixed; top: 12px; right: 14px; z-index: 5; display: flex; gap: 2px; }
+.looks button { font: 600 11px/1 'Geist', sans-serif; letter-spacing: .12em; text-transform: uppercase; background: none; border: 0; color: var(--mut); cursor: pointer; padding: 6px; }
+.looks button:hover, .looks button.on { color: var(--ink); }
+.looks .theme { margin-left: 10px; }
+:root:not([data-look="bw"]) .looks .theme { display: none; } /* light and dark are BW's; the marble looks have one each */
+/* the marble looks (JOB-41): ink, gold and letters as in his two pictures; Geist kept (his call) */
+:root:not([data-look="bw"]) { --ink: #3a302b; --body: #6b5d55; --mut: #a2938a; }
+:root[data-look="civ"] { --ink: #241513; --body: #5e504a; }
+:root:not([data-look="bw"]) #court .ln, :root:not([data-look="bw"]) #court .tape, :root:not([data-look="bw"]) #court .post, :root:not([data-look="bw"]) #court .ck { fill: url(#gold); }
+:root:not([data-look="bw"]) #court .ln { filter: drop-shadow(0 .6px .5px rgba(80, 55, 30, .35)); }
+:root:not([data-look="bw"]) #court .mesh { fill: rgba(150, 120, 90, .10); }
+/* the name in Doomsday's letters: thin, spaced capitals; gold on doom and mix, Civ VII's near-black on civ */
+:root:not([data-look="bw"]) .bio h1 { font-weight: 250; font-size: 5.4cqw; letter-spacing: .24em; text-transform: uppercase; }
+:root[data-look="doom"] .bio h1, :root[data-look="mix"] .bio h1, :root:not([data-look="bw"]) .pj h2 em {
+  background: linear-gradient(180deg, #f0dcb4 0%, #ccac83 40%, #9b785a 55%, #d6b88e 72%, #b4926f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 .5px .5px rgba(80, 55, 30, .35)); }
+:root[data-look="doom"] .bio h1, :root[data-look="mix"] .bio h1 { font-weight: 300; }
+:root:not([data-look="bw"]) .bio .ph { padding: .5cqw; background: linear-gradient(135deg, #775a3a, #f0dcb4 35%, #9b785a 60%, #d6b88e 85%, #775a3a); }
+:root:not([data-look="bw"]) .bio p b { font-weight: 600; }
