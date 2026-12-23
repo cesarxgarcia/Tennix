@@ -53,13 +53,13 @@ export function paintFelt(out, o) {
   const ul = (u + 0.5) % 1; // the far-side patch: the logo that shows in the close-up
   for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); if (o.flip) lg.rotate(Math.PI); lg.fillText('CG', 0, 0); lg.restore(); } // one logo; turned over (flip) when the spin would bring it to the camera upside down
   const logo = lg.getImageData(0, 0, W, H).data;
-  const f = rgb(o.felt), k = rgb(o.ink); FELT = f; const rub = [238, 236, 226];
+  const f = rgb(o.felt), k = rgb(o.ink); FELT = f; const rub = [222, 217, 198]; // v2: cream rubber, not white: in the sun the white one burnt out to a plastic stripe
   const half = o.seamW / 2 / R, edge = 0.5 / R; // seam half-width and its soft edge, radians
   const C = new ImageData(W, H), Bm = new ImageData(W, H), Ro = new ImageData(W, H), Sh = new ImageData(W, H), Dp = new ImageData(W, H), Fu = new ImageData(W, H);
   for (let i = 0; i < N; i++) {
     const fi = fib[i], fuzz = (fi - 0.5) * 2; // -1..1
     // the felt laps a little over the seam's edge, unevenly
-    const sd = seam[i] - half + fuzz * 0.25 / R, sm = 1 - Math.min(1, Math.max(0, sd / edge + 0.5)); // 1 on rubber
+    const sd = seam[i] - half + fuzz * (o.lap ?? 0.25) / R, sm = 1 - Math.min(1, Math.max(0, sd / edge + 0.5)); // 1 on rubber
     const groove = 1 - Math.min(1, Math.max(0, (seam[i] - half) / (half * 0.9 + 1e-6))); // deeper toward the seam's middle
     const lum = 1 + fuzz * 0.07 + (mot[i] - 0.5) * 0.08, warm = (mot[i] - 0.5) * 0.04;
     let r = f[0] * lum * (1 + warm), g = f[1] * lum, b = f[2] * lum * (1 - warm * 2);
@@ -78,7 +78,7 @@ export function paintFelt(out, o) {
     C.data[j] = Math.min(255, r); C.data[j + 1] = Math.min(255, g); C.data[j + 2] = Math.min(255, b); C.data[j + 3] = 255;
     const bump = (1 - sm) * (0.62 + fuzz * 0.3 + (mot[i] - 0.5) * 0.1) + sm * (0.3 - groove * 0.08);
     Bm.data[j] = Bm.data[j + 1] = Bm.data[j + 2] = Math.max(0, Math.min(255, bump * 255)); Bm.data[j + 3] = 255;
-    const rough = (1 - sm) * (1 - ia * 0.12) + sm * 0.42;
+    const rough = (1 - sm) * (1 - ia * 0.12) + sm * 0.78; // v2: the rubber is matte
     Ro.data[j] = Ro.data[j + 1] = Ro.data[j + 2] = rough * 255; Ro.data[j + 3] = 255;
     // the surface: felt puffed up, the seam pressed in as a round-bottomed groove
     const gd = Math.max(0, 1 - seam[i] / (half + 1.2 / R)), gv = Math.sin(gd * Math.PI / 2);
@@ -86,7 +86,8 @@ export function paintFelt(out, o) {
     Dp.data[j] = Dp.data[j + 1] = Dp.data[j + 2] = dp * 255; Dp.data[j + 3] = 255;
     // fibres: how tall the nap stands here (none on the rubber, thinning toward the groove)
     const fu = (1 - sm) * Math.min(1, Math.max(0, (seam[i] - half) / (1.2 / R))) * (0.35 + 0.65 * hair[i]);
-    Fu.data[j] = Fu.data[j + 1] = Fu.data[j + 2] = fu * 255; Fu.data[j + 3] = 255;
+    Fu.data[j] = Fu.data[j + 2] = fu * 255; Fu.data[j + 3] = 255;
+    Fu.data[j + 1] = Math.min(1, Math.max(0, (mot[i] - 0.3) * 2.4)) * (0.55 + 0.45 * fi) * (1 - 0.35 * sm) * 255; // v2: where court dust sits in the nap: in patches about 1 cm across, thinner on the rubber
     const shn = (1 - sm) * (1 - ia * 0.7) * (0.75 + fuzz * 0.25);
     Sh.data[j] = Math.min(255, f[0] * shn * 1.05); Sh.data[j + 1] = Math.min(255, f[1] * shn * 1.05); Sh.data[j + 2] = Math.min(255, f[2] * shn); Sh.data[j + 3] = 255;
   }

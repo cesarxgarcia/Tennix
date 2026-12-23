@@ -35,7 +35,8 @@ const DEFAULTS = {
   grass: { corners: 1, base: '#3f7330', light: '#9a9a62', soil: '#a3906f', lines: '#f3f3ee', stripes: 1, stripeW: 1.0, wear: 1, relief: 1, rough: 0.85, blades: 1000000, bladeH: 9, bladeW: 4, lean: 0.9, sheen: 1 }, // sheen (v2): the lawn seen as leaning blades: stripes that depend on where you stand, a pale sheen far off, dark thatch near; 0 = the lock's flat lawn // Wimbledon: rye grass, mown in bands
   court: { ballMark: 1, corners: 0, inside: '#3d86c6', outside: '#1d4e8f', lines: '#f3f5f7', lineW: 0.05, baseW: 0.05, grain: 1, detail: 1, rough: 0.62, wear: 0.6, cracks: 1, chips: 1, patches: 1, polish: 1, walls: 1, fade: 1, dirt: 1, stains: 1, scuffs: 1, streaks: 1, gloss: 1 }, // gloss (v2): the top coat's shine, seen at low angles; 0 = the lock's court // AO: lighter blue in play, darker around
   net: { mesh: '#15171b', tape: '#f3f5f7', posts: '#1d2733', cell: 0.05, strand: 7, droop: 1 }, // droop (v2): how much the net hangs like cord, not a board
-  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15 },
+  ball: { felt: '#d9ef3b', ink: '#16181d', fuzz: 0.7, nap: 1.5, worn: 0.35, seamW: 5, groove: 1.2, hair: 0.7, bleed: 0.35, fibres: 220000, lean: 72, curl: 15,
+    napLen: 0.9, stray: 0.012, seam: 4, lap: 0.7, soil: 0.45, shade: 0.22, squash: 0.45 }, // v2: the nap's length (mm) and the share of stray fibres standing clear of it; the seam's width and how far the felt laps over it (mm); court dust in the felt; how dark the ball's shadow is (the sun's share of the court's light: 0.22 measured 12-23 against the shadow a 54 cm test sphere threw on the clay, so the ball's shadow is as dark as every other shadow on the court); how far it flattens on the strings (of its width)
   opp: { show: true, shirt: '#1f2b45', shorts: '#efefea', shoes: '#ececea', x: 2.5, z: -13.4, split: 0, recover: 0.5, start: 0.15, speed: 1.35, reach: 3.95, frame: '#c4121f', accent: '#141416', grip: '#1a1a1c', strings: '#e8eaec' }, // far-side player: same man, navy and white, a red Wilson; chases the ball and misses
   player: { show: true, model: 'makehuman', shirt: '#f2f2ef', shorts: '#1b2433', shoes: '#ecece8', x: 0, z: 0, yaw: 0, speed: 1, shift: 0, cap: 0, gripTurn: 180, tilt: 20, tight: 0, roll: 0.5 }, // near-side player: a captured pro forehand
   racket: { show: true, frame: '#0b0c0e', accent: '#121315', strings: '#e8eaec', grip: '#f4f4f2', tape: '#0d0e10', gloss: 0.06 }, // Head Speed MP Legend 2025: gloss black, white overgrip
@@ -609,6 +610,51 @@ const [skinCv, skinTex] = mk(true), [bumpCv, bumpTex] = mk(false), [roughCv, rou
 // the core: felt surface with the seam pressed in (displaced, so the groove shows on the outline too)
 const ballMat = new THREE.MeshPhysicalMaterial({ map: skinTex, bumpMap: bumpTex, roughnessMap: roughTex, roughness: 1, sheen: 1, sheenColorMap: sheenTex, sheenRoughness: 0.55, displacementMap: dispTex });
 const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 256, 192), ballMat); ball.castShadow = true; scene.add(ball);
+// v2: court dust in the felt (the fur map's green says where it sits), as much as the court under it is clay
+const soilU = { uSoilMap: { value: furTex }, uSoilCol: { value: new THREE.Color('#d08a63') }, uSoil: { value: 0 } };
+ballMat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, soilU);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSoilMap; uniform vec3 uSoilCol; uniform float uSoil;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uSoilCol, texture2D(uSoilMap, vMapUv).g * uSoil);'); };
+// v2: the ball flattens against what it hits. It is placed by hand: where it is, its spin, and a squeeze along one line
+ball.matrixAutoUpdate = false;
+const sqA = new THREE.Matrix4(), sqB = new THREE.Matrix4(), sqOne = new THREE.Vector3(1, 1, 1), sqC = new THREE.Vector3();
+function setBall(k = 0, n = null) { // k: how far it is flattened (0..1 of its width) along n; the flat side stays where it touched
+  sqC.copy(ball.position); if (k > 0) sqC.addScaledVector(n, -R * k);
+  ball.matrix.compose(sqC, ball.quaternion, sqOne);
+  if (k > 0) { const a = 1 - k, p = 1 + 0.35 * k, e = sqB.elements; // narrower along n, a little wider across it
+    sqB.set(p + (a - p) * n.x * n.x, (a - p) * n.x * n.y, (a - p) * n.x * n.z, 0, (a - p) * n.y * n.x, p + (a - p) * n.y * n.y, (a - p) * n.y * n.z, 0, (a - p) * n.z * n.x, (a - p) * n.z * n.y, p + (a - p) * n.z * n.z, 0, 0, 0, 0, 1);
+    sqA.makeRotationFromQuaternion(ball.quaternion); sqB.multiply(sqA); sqB.setPosition(sqC); ball.matrix.copy(sqB); }
+  ball.matrixWorldNeedsUpdate = true;
+}
+const sqN = new THREE.Vector3(), sqP = new THREE.Vector3(), sqQ = new THREE.Vector3(), sqUp = new THREE.Vector3(0, 1, 0);
+function squashBall(t, s) { // on the strings and on the court the ball is flat for about 5 ms: less than a frame, so the frame nearest shows it (12 ms of screen time either side)
+  const rate = Math.max(1e-4, (clockAt(s + 0.002).t - clockAt(s).t) / 0.002), win = 0.012 * rate, K = P.ball.squash ?? 0;
+  const wh = 1 - Math.abs(t) / win, b = bounceInfo(), wb = 1 - Math.abs(t - b.t) / win;
+  if (K > 0 && wh > 0) { T.ballAt(0.02, sqP); T.ballAt(0, sqQ); sqN.copy(sqP).sub(sqQ).normalize(); setBall(K * wh, sqN); } // off the strings, along the way it leaves
+  else if (K > 0 && wb > 0) { T.ballAt(b.t - 0.01, sqP); T.ballAt(b.t, sqQ); setBall(K * Math.min(1, Math.max(0, (sqP.y - sqQ.y) / 0.01) / 30) * wb, sqUp); } // on the court: by how hard it comes down (the strings' 30 m/s gives the full amount)
+  else setBall();
+}
+// v2: the ball's own shadow on the court. The court's shadow map has 1.2 cm texels, and a 6.7 cm ball never showed in it:
+// it hung over the court. Worked out per pixel instead: how much of the sun's disc the ball hides from that point (sharp
+// under a low ball, wide and faint under a high one: the disc is 0.53 degrees across), and how much of the sky above it.
+const shadeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  uniforms: { uC: { value: new THREE.Vector3() }, uL: { value: new THREE.Vector3(0, 1, 0) }, uR: { value: R }, uSun: { value: 0.22 } },
+  vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform vec3 uC; uniform vec3 uL; uniform float uR; uniform float uSun; varying vec3 vW;
+    void main() {
+      vec3 d = uC - vW; float along = dot(d, uL), rho = length(d - uL * along), w = max(along, 0.0) * 0.00465 + 0.0012;
+      float cov = min(1.0, uR * uR / (w * w)) * (1.0 - smoothstep(abs(uR - w), uR + w, rho)) * step(0.0, along);
+      float D = length(d), sky = clamp(uR * uR * max(d.y, 0.0) / (D * D * D), 0.0, 1.0);
+      gl_FragColor = vec4(0.0, 0.0, 0.0, uSun * cov + (1.0 - uSun) * sky);
+    }` });
+const ballShade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadeMat); ballShade.rotation.x = -Math.PI / 2; ballShade.renderOrder = 2; ballShade.frustumCulled = false; ballShade.visible = false; scene.add(ballShade);
+function shadeBall() {
+  const L = shadeMat.uniforms.uL.value.copy(sun.position).sub(sun.target.position).normalize(), c = ball.getWorldPosition(shadeMat.uniforms.uC.value);
+  ballShade.visible = ball.visible && L.y > 0.05 && c.y < 12; if (!ballShade.visible) return;
+  const along = c.y / L.y, size = 2 * (R / L.y + along * 0.00465 + 6 * R);
+  ballShade.position.set(c.x - L.x * along, 0.004, c.z - L.z * along); ballShade.scale.set(size, size, 1);
+  shadeMat.uniforms.uSun.value = P.ball.shade ?? 0.22;
+}
 // the nap: real fibres standing off the core (see fibres.js)
 const fibreMat = fibreMaterial(), fibres = new THREE.LineSegments(new THREE.BufferGeometry(), fibreMat); fibres.frustumCulled = false; ball.add(fibres);
 const fibreAt = new THREE.Vector3();
@@ -621,11 +667,11 @@ fibres.onBeforeRender = () => {
 let logoFlip = false; // set by phaseSpin so the CG reads upright in the close-up
 function paintBall() {
   const b = P.ball;
-  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, { ...b, flip: logoFlip });
+  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, { ...b, seamW: b.seam ?? b.seamW, flip: logoFlip });
   for (const t of [skinTex, bumpTex, roughTex, sheenTex, dispTex, furTex]) t.needsUpdate = true;
   ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
   ballMat.displacementScale = b.groove / 1000; ballMat.displacementBias = -b.groove / 1000; // felt top at the ball's radius
-  fibres.geometry.dispose(); fibres.geometry = buildFibres({ count: b.fibres, len: b.hair, lean: b.lean, curl: b.curl, seamW: b.seamW, bleed: b.bleed }, R); fibres.geometry.computeBoundingSphere(); fibres.geometry.boundingSphere.radius *= 1.5; fibres.frustumCulled = true; fibres.visible = b.hair > 0; // skipped when the ball is out of frame
+  fibres.geometry.dispose(); fibres.geometry = buildFibres({ count: b.fibres, len: b.napLen ?? b.hair, stray: b.stray ?? 0, lean: b.lean, curl: b.curl, seamW: b.seam ?? b.seamW, bleed: b.bleed }, R); fibres.geometry.computeBoundingSphere(); fibres.geometry.boundingSphere.radius *= 1.5; fibres.frustumCulled = true; fibres.visible = b.hair > 0; // skipped when the ball is out of frame
 }
 
 // ---------- racket ----------
@@ -1021,7 +1067,7 @@ function camAt(t) { // the scene at loop time t, and the camera on it
   const sc = T.shotCam;
   cam.position.copy(sc.position); cam.quaternion.copy(sc.quaternion);
   if (cam.fov !== sc.fov) { cam.fov = sc.fov; cam.updateProjectionMatrix(); }
-  ball.position.copy(T.ball.position); ball.quaternion.copy(T.ball.quaternion).premultiply(spinFix);
+  ball.position.copy(T.ball.position); ball.quaternion.copy(T.ball.quaternion).premultiply(spinFix); setBall();
   const sw = closeW(t);
   if (sw > 0) { // in close on the ball, looking straight at it
     toBall.copy(ball.position).sub(sc.position).normalize(); closeP.copy(ball.position).addScaledVector(toBall, -P.slowmo.dist);
@@ -1059,6 +1105,7 @@ window.__paintTick = (dt) => {
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
   const tx = homeLanded ? b + homeClock * P.loopRate : HOMEONLY ? t : clockAt(s).tx; // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   stepClay(dt); placeSurface(tx); upLightNow(); clayBounce(tx);
+  if (!HOMEONLY) squashBall(t, s); shadeBall(); soilU.uSoil.value = fibreMat.uniforms.soil.value = (P.ball.soil ?? 0) * clayShare(); fibreMat.uniforms.soilCol.value.copy(soilU.uSoilCol.value); // v2
   { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
   CU.uScan.value = detailTex.value && scanNor.value ? (P.clay.scan ?? 0) : 0;
   { const k = P.grass.sheen ?? 0; GU.uStripe.value = 0.22 * k * P.grass.stripes; GU.uSheen.value = 0.35 * k; GU.uThatch.value = 0.35 * k * grassShare(); }
