@@ -1121,6 +1121,8 @@ window.__paintTick = (dt) => {
 
 applyAll();
 window.__paint.apply = applyAll; // after changing a value in __paint.P by hand
+window.__paint.runOn = (pl, rk, t) => pl.runPose({ ...P.opp, show: true }, P.player, rk, t, oppPath, T.ballAt); // the far player's run, at loop time t, on any player (the catalog shows it on the near one)
+window.__paint.oppPath = oppPath;
 showGroup();
 setPlaying(UI.playing);
 layout();

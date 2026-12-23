@@ -16,3 +16,15 @@ No longer in the file: the polo shirt, the swimming trunks and punkduck's tennis
 # Run motion credits
 
 `run.json` is one cycle of a jog (take 16_57, "run/jog, sudden stop"): half a stride and its mirror image, as joint positions in the runner's own frame. The data was obtained from mocap.cs.cmu.edu, the CMU Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217; BVH conversion by B. Hahne (cgspeed.com). Free for any use.
+
+## Fit and the three poses (2026-12-23)
+
+- The shirt's width and depth by height, the shorts' length and the socks' height are set to measures taken off a reference
+  player seen from the front and the side in a 3D viewer (a white T-shirt, T-pose tennis player on Tripo's gallery). Only the
+  measures are used: none of that model is in this folder.
+- `poses.glb`: the shirt and shorts settled on the body in three poses of the loop (swing prep 0.124 s, contact 0.288 s, the far
+  player's run at 0.74 s), made in Blender by script: each garment starts as it bends with the skin, its edges are drawn back
+  toward their rest lengths, and every point is kept off the posed body. No point moves more than 12 mm from where the skin
+  carries it. `poses.json` holds the hips' place in each pose, which is how the page sets the clothes on him.
+- The catalog's Hand view: finger joint ranges are the normal ranges of motion attributed to the AAOS (fingers: knuckle 90 closed
+  and 45 back, 25 to either side, middle joint 100, tip joint 90; thumb: knuckle 50, tip joint 80, 70 away from the palm).
