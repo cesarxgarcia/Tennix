@@ -67,7 +67,7 @@ function makeBall() { // painted the first time the ball is shown
   for (const t of [skinTex, bumpTex, roughTex, sheenTex, dispTex, furTex]) t.needsUpdate = true;
   ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
   ballMat.displacementScale = (b.depth ?? b.groove) / 1000; ballMat.displacementBias = -(b.depth ?? b.groove) / 1000;
-  fibres.geometry = buildFibres({ count: b.fibres, len: b.napLen ?? b.hair, stray: b.stray ?? 0, ink: b.ink, flat: b.flat, curl2: b.curl2, tangle: b.tangle, lean: b.lean, curl: b.curl, seamW: b.seam ?? b.seamW, bleed: b.bleed }, R);
+  fibres.geometry = buildFibres({ count: b.fibres, len: b.napLen ?? b.hair, stray: b.stray ?? 0, ink: b.ink, flat: b.flat, curl2: b.curl2, tangle: b.tangle, lean: b.lean, curl: b.curl, seamW: b.seam ?? b.seamW, bleed: b.bleed, depth: b.depth ?? b.groove }, R);
   fibres.visible = (b.hair ?? 1) > 0;
 }
 
