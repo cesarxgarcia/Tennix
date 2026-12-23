@@ -1,0 +1,39 @@
+/* Tennix site: the bird's-eye court as a plain page. The court is the page: its lines and the net, the outer court out to
+   the edges, the content inside the boxes. Black and white for now (the marble and gold look comes later). */
+@font-face { font-family: 'Geist'; src: url('../assets/fonts/Geist-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+:root { --ground: #f4f4f2; --line: #111; --ink: #111; --body: #3c3c3c; --mut: #8a8a8a; --mesh: rgba(17,17,17,.07);
+  --sh: 0 4px 14px rgba(10,8,30,.09), 0 1px 3px rgba(10,8,30,.08); }
+:root[data-theme="dark"] { --ground: #0e0e0e; --line: #f3f3f1; --ink: #f3f3f1; --body: #c4c4c4; --mut: #7d7d7d; --mesh: rgba(243,243,241,.08);
+  --sh: 0 4px 14px rgba(0,0,0,.30), 0 1px 3px rgba(0,0,0,.22); }
+html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font-family: 'Geist', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+#court { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#court .ln { fill: var(--line); }
+#court .mesh { fill: var(--mesh); }
+#court .tape { fill: var(--line); }
+#court .post { fill: var(--line); }
+.box { position: absolute; container-type: size; }
+/* the bio: the cxg header, fitted to the back court */
+.bio { display: flex; flex-direction: column; justify-content: center; }
+.bio .row { display: flex; align-items: center; gap: 3.2cqw; }
+.bio .ph { width: 13cqw; aspect-ratio: 1; border-radius: 50%; object-fit: cover; flex: none; box-shadow: var(--sh); }
+.bio h1 { margin: 0; font-size: 7.4cqw; line-height: 1; font-weight: 800; letter-spacing: -.03em; }
+.bio p { margin: 3cqw 0 0; font-size: 3.05cqw; line-height: 1.6; color: var(--body); text-wrap: pretty; }
+.bio p b { color: var(--ink); font-weight: 700; }
+/* a project: the cxg home card, as it is there: the role line, two phones stacked a little apart, the title */
+.pj { display: flex; flex-direction: column; text-decoration: none; color: inherit; }
+.pj .who { margin: 0 0 6cqw; display: flex; gap: 2.6cqw; align-items: baseline; font-size: 4.3cqw; font-weight: 600; color: var(--body); white-space: nowrap; }
+.pj .who .co { color: var(--ink); font-weight: 800; }
+.pj .set { --x: 14%; --rf: 0deg; --rb: 0deg; position: relative; width: 58%; aspect-ratio: 222/481; margin: 0 auto; flex: none; }
+.pj:hover .set, .pj:focus-visible .set { --x: 20%; --rf: -.64deg; --rb: .8deg; }
+.pj .cph { position: absolute; inset: 0; overflow: hidden; background: #fff; border-radius: 6.6% / 3.07%; box-shadow: var(--sh);
+  transform-origin: 50% 130%; transition: transform .45s cubic-bezier(.04,0,.59,1); }
+.pj .cph:nth-child(1) { z-index: 2; transform: rotate(var(--rf)) translate(calc(var(--x) * -1), 4.5%); }
+.pj .cph:nth-child(2) { z-index: 1; transform: rotate(var(--rb)) translate(var(--x), -4.5%); }
+.pj .cs-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; text-align: left; line-height: 1.5; overflow: hidden; }
+.pj .cs-clip { position: absolute; inset: 0; overflow: hidden; }
+.pj h2 { margin: 7cqw 0 0; font-size: 8.6cqw; line-height: 1.15; font-weight: 800; letter-spacing: -.028em; text-wrap: balance; }
+.pj h2 em { font-style: normal; color: var(--mut); }
+.theme { position: fixed; top: 14px; right: 16px; z-index: 5; font: 600 11px/1 'Geist', sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  background: none; border: 0; color: var(--mut); cursor: pointer; padding: 6px; }
+.theme:hover { color: var(--ink); }
