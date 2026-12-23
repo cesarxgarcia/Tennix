@@ -11,7 +11,7 @@ import { buildFibres, fibreMaterial } from './fibres.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
 import { makeBlades } from './blades.js';
-import { courtBlue, coatStrokes, soleScratches } from './hard.js'; // v2: the fast court after AO photos
+import { courtBlue, coatStrokes, soleScratches, agedCoat, longCracks, pitsAndRubber } from './hard.js'; // v2: the fast court after AO photos
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
@@ -239,12 +239,12 @@ function paintCourt() {
   const W = COURT.W / 2, L = COURT.half, Ws = COURT.Ws / 2, S = COURT.svc;
   g.fillStyle = courtBlue(c.inside); g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
   const M = { X, Z, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
-  coatStrokes(g, M, c.streaks); wearSurface(g, M, COURT, c.wear);
+  coatStrokes(g, M, c.streaks); wearSurface(g, M, COURT, c.wear); agedCoat(g, M, COURT, c.wear / 0.6);
   courtLines(g, M, c.lines, c.lineW, c.baseW);
   const hx = parseInt(courtBlue(c.inside).slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
   wearMarks(g, M, COURT, c.wear, { cracks: c.cracks, chips: c.chips, coat });
   publicMarks(g, M, COURT, { fade: c.fade, scuffs: c.scuffs, dirt: c.dirt, inside: courtBlue(c.inside) });
-  soleScratches(g, M, COURT, c.scuffs);
+  longCracks(g, M, c.cracks); pitsAndRubber(g, M, COURT, c.chips, c.scuffs); soleScratches(g, M, COURT, c.scuffs);
   cornerFast(g, M, c.corners); // and what the elements leave in the corners
   courtTex.needsUpdate = true;
   macroMap(macroCv, M, COURT, c); macroTex.needsUpdate = true;
