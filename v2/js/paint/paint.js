@@ -530,7 +530,7 @@ function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
-window.__paint = { scene, cam, renderer, sun, courtCv, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; }, get racketL() { return racketL; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -1127,5 +1127,4 @@ showGroup();
 setPlaying(UI.playing);
 layout();
 status('ready');
-// v2 viewer: ?paint&view swaps the loop's camera for one you drive round the ball, the player or the racket (viewer.js)
-if (new URLSearchParams(location.search).has('view') || window.__catalog) import('./viewer.js');
+// The viewer has its own page, /viewer/ (viewer.js): it loads the ball, the player and the racket alone, and none of this file.

@@ -1,0 +1,8 @@
+/* the bar across the top of every named page: wireframe, loop, latestloop, full, viewer, homepage */
+html, body { margin: 0; height: 100%; background: #15171a; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+#tnxnav { flex: 0 0 28px; display: flex; gap: 2px; align-items: center; padding: 0 8px; background: #15171a; font: 12px/1 system-ui, sans-serif; }
+#tnxnav a { color: #aeb4bd; text-decoration: none; padding: 5px 9px; border-radius: 4px; }
+#tnxnav a:hover { color: #fff; }
+#tnxnav a.on { background: #fff; color: #15171a; }
+#tnxpage { flex: 1; border: 0; width: 100%; min-height: 0; }

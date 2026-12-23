@@ -25,6 +25,6 @@ No longer in the file: the polo shirt, the swimming trunks and punkduck's tennis
 - `poses.glb`: the shirt and shorts settled on the body in three poses of the loop (swing prep 0.124 s, contact 0.288 s, the far
   player's run at 0.74 s), made in Blender by script: each garment starts as it bends with the skin, its edges are drawn back
   toward their rest lengths, and every point is kept off the posed body. No point moves more than 12 mm from where the skin
-  carries it. `poses.json` holds the hips' place in each pose, which is how the page sets the clothes on him.
+  carries it. `poses.json` holds, for each pose, where the loop has every bone and the racket (written out from the loop page, the hips moved over the origin), with the colours and the light: the viewer at `/viewer/` reads it, so it never loads the loop.
 - The catalog's Hand view: finger joint ranges are the normal ranges of motion attributed to the AAOS (fingers: knuckle 90 closed
   and 45 back, 25 to either side, middle joint 100, tip joint 90; thumb: knuckle 50, tip joint 80, 70 away from the palm).
