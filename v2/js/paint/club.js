@@ -143,6 +143,11 @@ export class Club {
         const sh = Math.min(c.screenH, H), tex = this.screenTex(c, L, sh, which, mark, words);
         const inward = new THREE.Vector3(-cx, 0, -cz).normalize().multiplyScalar(0.04);
         const s = new THREE.Mesh(screenGeo(L, sh, c.sag ?? 0, n, L * 3.7, Math.sign(-Math.sin(ang) * inward.x + Math.cos(ang) * inward.z) || 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
+        // v2: nothing stands between a windscreen and the court, so it gets all the light the court throws back, not the share the players get
+        s.material.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+          #if NUM_HEMI_LIGHTS > 0
+            irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal) * ${(1 / 0.35 - 1).toFixed(3)};
+          #endif`); };
         s.position.set(cx + inward.x, sh / 2 + 0.02, cz + inward.z); s.rotation.y = -ang; s.castShadow = true; s.receiveShadow = true; this.group.add(s);
       }
     }

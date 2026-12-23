@@ -157,12 +157,23 @@ function loadSky(name) {
     for (let i = 0; i < w * h; i++) { const v = data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]; if (v > best) { best = v; bi = i; } }
     const u = (bi % w + 0.5) / w, ph = 2 * Math.PI * (u - 0.5);
     o.sunAz = Math.atan2(Math.cos(ph), Math.sin(ph)); // angle from +z toward +x
-    o.tex = t; o.env = pmrem.fromEquirectangular(t).texture;
+    // v2: the photo's own sun is taken out of the light the sky gives: that light has no shadows, so it lit the shade too.
+    // What it gave the ground (sunE) goes to our sun, which does cast them; the sky you see keeps its sun
+    const sky = data.slice(), el = (y) => Math.PI / 2 - (y + 0.5) / h * Math.PI, sy = Math.floor(bi / w), se = el(sy), R1 = rad(1), R2 = rad(1.5);
+    const near = [], ring = [0, 0, 0]; let rn = 0; o.sunE = 0;
+    for (let y = Math.max(0, sy - 8); y <= Math.min(h - 1, sy + 8); y++) for (let k = 0; k < w; k++) {
+      const e = el(y), a = Math.acos(Math.min(1, Math.sin(e) * Math.sin(se) + Math.cos(e) * Math.cos(se) * Math.cos((k - bi % w) / w * 2 * Math.PI))), i = (y * w + k) * 4;
+      if (a < R1) near.push([i, e]); else if (a < R2) { rn++; for (let c = 0; c < 3; c++) ring[c] += data[i + c]; }
+    }
+    for (const [i, e] of near) for (let c = 0; c < 3; c++) { const v = ring[c] / rn; o.sunE += Math.max(0, data[i + c] - v) / 3 * Math.max(0, Math.sin(e)) * Math.cos(e) * (Math.PI / h) * (2 * Math.PI / w); sky[i + c] = Math.min(sky[i + c], v); }
+    o.skyE = 0; for (let y = 0; y < h / 2; y++) { let v = 0; for (let k = 0; k < w; k++) { const i = (y * w + k) * 4; v += sky[i] + sky[i + 1] + sky[i + 2]; } o.skyE += v / 3 * Math.sin(el(y)) * Math.cos(el(y)) * (Math.PI / h) * (2 * Math.PI / w); }
+    const soft = new THREE.DataTexture(sky, w, h, t.format, t.type); soft.mapping = t.mapping; soft.colorSpace = t.colorSpace; soft.flipY = t.flipY; soft.minFilter = soft.magFilter = THREE.LinearFilter; soft.needsUpdate = true;
+    o.tex = t; o.env = pmrem.fromEquirectangular(soft).texture; soft.dispose();
     return o;
   });
   return o.p;
 }
-let skyToken = 0;
+let skyToken = 0, skyFall = 0; // skyFall (v2): what the sky, without its sun, puts on the ground
 async function applySky(L, dir) {
   const tok = ++skyToken;
   if (L.skyMap === 'drawn' || !SKIES[L.skyMap]) {
@@ -174,6 +185,7 @@ async function applySky(L, dir) {
   }
   const o = await loadSky(L.skyMap); if (tok !== skyToken) return;
   sky.visible = false; cloudMat.visible = false;
+  sun.intensity = L.sun + o.sunE * scene.environmentIntensity / Math.max(0.2, Math.sin(rad(L.elev))); skyFall = o.skyE * scene.environmentIntensity;
   scene.background = o.tex; scene.environment = o.env;
   const turn = -(rad(L.azim) - o.sunAz); // turns the photo so its sun sits at our sun's bearing
   scene.backgroundRotation.set(0, turn, 0); scene.environmentRotation.set(0, turn, 0);
@@ -185,13 +197,13 @@ function applyLight() {
     u.turbidity.value = L.haze; u.rayleigh.value = 1.2; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
     u.sunPosition.value.copy(dir);
   }
-  sun.position.copy(dir).multiplyScalar(60); sun.intensity = L.sun;
+  sun.position.copy(dir).multiplyScalar(60); sun.intensity = L.sun; skyFall = L.sky;
   scene.environmentIntensity = L.sky * LOOK.sky; scene.backgroundIntensity = LOOK.bg;
   renderer.toneMapping = CURVES[LOOK.curve]; renderer.toneMappingExposure = L.exposure * LOOK.exp;
   if (L.clouds !== cloudCover) { cloudCover = L.clouds; if (cloudMat.map) cloudMat.map.dispose(); cloudMat.map = L.clouds > 0 ? cloudTex(L.clouds * 0.5) : null; cloudMat.visible = L.clouds > 0; cloudMat.needsUpdate = true; }
   scene.fog = L.fog > 0 ? new THREE.FogExp2(new THREE.Color('#c8d5e0'), L.fog) : null;
   applySky(L, dir);
-  if (typeof club !== 'undefined') club.light(sun, new THREE.Color('#9fb6cf'), L.sky * 2.6);
+  if (typeof club !== 'undefined') club.light({ position: sun.position, target: sun.target, color: sun.color, intensity: L.sun }, new THREE.Color('#9fb6cf'), L.sky * 2.6);
 }
 
 // ---------- court ----------
@@ -419,9 +431,9 @@ function placeSurface(t) {
 // under a chin, the legs. Its colour is the colour of the court that is down; its strength is what falls on the court.
 const upLight = new THREE.HemisphereLight(0x000000, 0x000000, 0), upC = new THREE.Color(); scene.add(upLight);
 function upLightNow() {
-  const col = (k, out) => k === 'grass' ? out.set(P.grass.base) : k === 'clay' ? out.set(P.clay.base) : out.set(P.court.inside).lerp(upC.set(P.court.outside), 0.5);
+  const col = (k, out) => k === 'grass' ? out.set(P.grass.base) : k === 'clay' ? out.set(P.clay.base) : out.set(courtBlue(P.court.inside)).lerp(upC.set(courtBlue(P.court.outside)), 0.5);
   const [a, b, w] = surfNow, L = P.light; col(a, upLight.groundColor); if (b && w > 0) { const c2 = col(b, new THREE.Color()); upLight.groundColor.lerp(c2, w); }
-  upLight.intensity = (L.bounce ?? 0) * (L.sun * Math.sin(rad(L.elev)) + L.sky);
+  upLight.intensity = (L.bounce ?? 0) * (sun.intensity * Math.sin(rad(L.elev)) + skyFall);
 }
 const grassShare = () => (surfNow[0] === 'grass' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'grass' ? surfNow[2] : 0);
 const clayShare = () => (surfNow[0] === 'clay' ? 1 - (surfNow[1] ? surfNow[2] : 0) : surfNow[1] === 'clay' ? surfNow[2] : 0);
