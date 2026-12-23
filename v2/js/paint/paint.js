@@ -17,7 +17,7 @@ import { Player } from './player.js';
 import { paintClay, paintGrass, heightToNormal, lawnAt } from './surfaces.js';
 import { cornerFast } from './corners.js';
 import { Home, HOME_DEFAULTS } from './home.js';
-import { makeLens } from './lens.js';
+import { makeLens, LOOKS } from './lens.js';
 import { Props } from './props.js';
 
 const T = window.__tennix;
@@ -101,6 +101,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const CURVES = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping };
+let LOOK = LOOKS[new URLSearchParams(location.search).get('look')] || LOOKS.now; // v2: the look, ?look=<name>
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -177,8 +179,8 @@ function applyLight() {
     u.sunPosition.value.copy(dir);
   }
   sun.position.copy(dir).multiplyScalar(60); sun.intensity = L.sun;
-  scene.environmentIntensity = L.sky; scene.backgroundIntensity = 1;
-  renderer.toneMappingExposure = L.exposure;
+  scene.environmentIntensity = L.sky * LOOK.sky; scene.backgroundIntensity = LOOK.bg;
+  renderer.toneMapping = CURVES[LOOK.curve]; renderer.toneMappingExposure = L.exposure * LOOK.exp;
   if (L.clouds !== cloudCover) { cloudCover = L.clouds; if (cloudMat.map) cloudMat.map.dispose(); cloudMat.map = L.clouds > 0 ? cloudTex(L.clouds * 0.5) : null; cloudMat.visible = L.clouds > 0; cloudMat.needsUpdate = true; }
   scene.fog = L.fog > 0 ? new THREE.FogExp2(new THREE.Color('#c8d5e0'), L.fog) : null;
   applySky(L, dir);
@@ -941,7 +943,8 @@ function layout() {
 // the lens and contact shading on the loop; ?lens=0 all of it, 1 the cheap half, 2 off; none given: the page picks by its own speed
 const lensQ = new URLSearchParams(location.search).get('lens');
 const lens = HOMEONLY ? null : makeLens(renderer, scene, cam, lensQ == null ? {} : { level: +lensQ });
-let lensS = null; window.__paint.lens = lens;
+let lensS = null; window.__paint.lens = lens; if (lens) lens.setGrade(LOOK.grade);
+window.__paint.setLook = (o) => { LOOK = { ...LOOK, ...o, grade: { ...LOOK.grade, ...(o.grade || {}) } }; applyLight(); if (lens) lens.setGrade(LOOK.grade); return LOOK; }; // to try a look by hand
 new ResizeObserver(layout).observe(stage);
 
 // ---------- the video's clock ----------

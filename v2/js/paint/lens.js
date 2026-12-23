@@ -45,11 +45,12 @@ const AIR = { uniforms: { tScene: { value: null }, tDepth: { value: null }, tAO:
     }` };
 
 // the grade, in the picture's own tones: contrast, colour, warm lights and cool shades, darker corners, grain
-const GRADE = { uniforms: { tDiffuse: { value: null }, tGlow: { value: null }, uGlow: { value: 0 }, uT: { value: 0 }, uContrast: { value: 1 }, uSat: { value: 1 }, uSplit: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 } },
+const GRADE = { uniforms: { tDiffuse: { value: null }, tGlow: { value: null }, uGlow: { value: 0 }, uT: { value: 0 }, uContrast: { value: 1 }, uSat: { value: 1 }, uSplit: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: 0 } },
   vertexShader: VS, fragmentShader: `
-    uniform sampler2D tDiffuse; uniform sampler2D tGlow; uniform float uGlow; uniform float uT; uniform float uContrast; uniform float uSat; uniform float uSplit; uniform float uVig; uniform float uGrain; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform sampler2D tGlow; uniform float uGlow; uniform float uT; uniform float uContrast; uniform float uSat; uniform float uSplit; uniform float uVig; uniform float uGrain; uniform vec3 uTint; uniform float uLift; varying vec2 vUv;
     void main() { vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb;
         if (uGlow > 0.0) c += texture2D(tGlow, vUv).rgb * uGlow;
+        c *= uTint; // the film's white balance
         c = (c - 0.5) * uContrast + 0.5;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, uSat);
@@ -57,6 +58,7 @@ const GRADE = { uniforms: { tDiffuse: { value: null }, tGlow: { value: null }, u
         vec2 q = vUv - 0.5; c *= 1.0 - uVig * smoothstep(0.35, 0.95, length(q * vec2(1.0, 0.8)) * 1.4);
         float g = fract(sin(dot(gl_FragCoord.xy + fract(uT) * vec2(37.0, 91.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
         c += g * uGrain * (1.0 - 0.6 * l);
+        c = uLift + c * (1.0 - uLift); // faded blacks: the darkest tone is never ink
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a); }` };
 // the glow: only what is nearly white (the lines, the clouds, a shirt in the sun), at a quarter size, then spread sideways and up-down
 const BRIGHT = { uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2() }, uCut: { value: 0.88 } }, vertexShader: VS, fragmentShader: `
@@ -74,6 +76,17 @@ export const GRADES = { // each a whole look; none is the default until he picks
   soft: { uContrast: 1.06, uSat: 1.08, uSplit: 0.012, uVig: 0.22, uGrain: 0.02 },
 };
 
+// A look is the whole picture's treatment: the film curve, how the picture is exposed, how much the sky fills the
+// shade, how bright the sky itself is drawn, and the grade. 'now' is the picture as it was; the page takes ?look=<name>.
+export const LOOKS = {
+  now: { curve: 'aces', exp: 1, sky: 1, bg: 1, grade: { ...GRADES.soft, uTint: [1, 1, 1], uLift: 0, glow: 0.2 } },
+  // true: each court drawn at its own set colour in the sun (measured: grass 59 104 43, clay 192 87 41, fast court 61 138 211 against 63 115 48, 189 93 54, 61 134 198), the shade lifted from black to dark green
+  true: { curve: 'neutral', exp: 0.44, sky: 2.5, bg: 3.3, grade: { uContrast: 1.06, uSat: 1, uSplit: 0.006, uVig: 0.2, uGrain: 0.015, uTint: [1, 1, 1], uLift: 0, glow: 0.2 } },
+  // film: a cinema negative's curve, then more contrast and colour, cool shades against warm lights, darker corners, more grain
+  film: { curve: 'agx', exp: 0.27, sky: 3.4, bg: 3.6, grade: { uContrast: 1.15, uSat: 1.3, uSplit: 0.045, uVig: 0.32, uGrain: 0.035, uTint: [1, 1, 1], uLift: 0.02, glow: 0.3 } },
+  // cali: warm late-morning sun on faded stock: a golden white balance, the blacks lifted a little
+  cali: { curve: 'aces', exp: 0.3, sky: 3, bg: 3.4, grade: { uContrast: 1, uSat: 1.1, uSplit: 0.02, uVig: 0.24, uGrain: 0.02, uTint: [1.04, 1, 0.94], uLift: 0.03, glow: 0.25 } },
+};
 export function makeLens(renderer, scene, cam, o = {}) {
   const depth = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); depth.format = THREE.DepthFormat;
   const shot = new THREE.WebGLRenderTarget(4, 4, { samples: 4, depthTexture: depth }); // the scene, its edges smoothed as on screen
@@ -90,7 +103,7 @@ export function makeLens(renderer, scene, cam, o = {}) {
   const U = air.uniforms, G = grade.uniforms; U.tScene.value = shot.texture; U.tDepth.value = depth; U.tAO.value = ao.pdRenderTarget.texture; U.uMax.value = o.blurMax ?? 0.012; // the longest smear: 1.2% of the picture
   G.tDiffuse.value = mid.texture; G.tGlow.value = g1.texture; for (const k in GRADES.soft) G[k].value = GRADES.soft[k];
   const shutter = o.shutter ?? 0.3; // of the move in one frame
-  const aoAmt = o.aoAmount ?? 0.5, glow = o.glow ?? 0.2;
+  const aoAmt = o.aoAmount ?? 0.5; let glow = o.glow ?? 0.2;
   const vp = new THREE.Matrix4(), prev = new THREE.Matrix4(), inv = new THREE.Matrix4(); let have = false, level = o.level ?? 0, W = 4, H = 4, clock = 0;
   const times = []; let auto = o.level == null;
   function setSize(w, h, pr) {
@@ -99,7 +112,7 @@ export function makeLens(renderer, scene, cam, o = {}) {
     U.uAspect.value = W / H; U.uPx.value.set(1 / W, 1 / H); bright.uniforms.uPx.value.set(1 / W, 1 / H);
   }
   function setLevel(n) { level = n; }
-  function setGrade(g) { for (const k in g) if (G[k]) G[k].value = g[k]; }
+  function setGrade(g) { for (const k in g) { if (k === 'glow') glow = g[k]; else if (k === 'uTint') G.uTint.value.fromArray(g[k]); else if (G[k]) G[k].value = g[k]; } }
   // i: { dt, cut (the picture jumped: no smear this frame), close (0..1, how far into the close-up), focus (metres to the ball) }
   function render(i) {
     if (auto && i.dt > 0) { // the page's own speed, over 2 seconds once it has settled: a slow machine drops a level, it never stutters
