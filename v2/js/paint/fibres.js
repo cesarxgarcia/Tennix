@@ -68,13 +68,18 @@ export function buildFibres(o, R) {
         t.addScaledVector(up, -t.dot(up)).normalize();
         const ts = t.dot(gr); if (ts > 0) t.addScaledVector(gr, -2 * ts).normalize(); } // one that would lie toward the seam lies away from it instead: the mat stays as tangled, and as closed, as everywhere else
     }
-    const stray0 = rnd() < (o.stray ?? 0), stray = stray0 && !zone; // none works loose by the seam
+    const stray0 = rnd() < (o.stray ?? 0), stray = stray0 && !zone && !(v2 && s.ink > 0.3); // none works loose by the seam, nor out of the print: the ink holds the nap down
     const len = o.len / 1000 * (stray0 ? 0.8 + rnd() * 0.8 : 0.6 + rnd() * 0.8) * (v2 && o.depth != null ? (1 - 0.5 * worn) : Math.min(1, 0.5 + eMm / 2)) * (1 - s.ink * (v2 ? 0.5 : 0.65 - o.bleed * 0.4)); // inked fibres lie flatter
     // v2: felt is a mat. Its fibres lie against the ball, each a little curl, pointing every which way; the few that work loose are curled wisps, not spikes
     let lean = THREE.MathUtils.degToRad(v2 ? (stray0 ? 55 + rnd() * 30 : o.flat * (0.92 + rnd() * 0.12)) : o.lean * (0.6 + rnd() * 0.8));
     const curl = THREE.MathUtils.degToRad(v2 ? (rnd() < 0.5 ? -1 : 1) * (stray0 ? 120 + rnd() * 160 : o.curl2 * (0.4 + rnd() * 0.6)) : o.curl * (rnd() * 2 - 1)) * (stray0 && !stray ? 0.3 : 1 - 0.7 * Math.max(near, worn * 0.6)), hk = stray0 ? rnd() : 0, hook = stray ? THREE.MathUtils.degToRad(90 + hk * 150) : 0;
     f.copy(up).multiplyScalar(Math.cos(lean)).addScaledVector(t, Math.sin(lean)).normalize();
     b.crossVectors(up, t).normalize();
+    // the print: stamped on the combed felt, then the felt is played with. Each fibre has since shifted a little from where it was
+    // stamped (up to 0.3 mm; 3% of them 0.3 to 0.9 mm), so the mark's edge is ragged fibre by fibre, a few dark fibres lie just outside
+    // it and a few yellow ones across it; and each took the ink a little differently (80 to 100%), so the felt still shows in the mark
+    const jh = h3(d.x * 211, d.y * 211, d.z * 211), ja = h3(d.x * 131, d.y * 131, d.z * 131) * 6.2832, jm = (jh < 0.03 ? 0.3 + 0.6 * jh / 0.03 : 0.3 * (jh - 0.03) / 0.97) / mm;
+    const jx = (t.x * Math.cos(ja) + b.x * Math.sin(ja)) * jm, jy = (t.y * Math.cos(ja) + b.y * Math.sin(ja)) * jm, jz = (t.z * Math.cos(ja) + b.z * Math.sin(ja)) * jm, tk = 0.8 + 0.2 * h3(d.x * 47, d.y * 47, d.z * 47);
     p.copy(d).multiplyScalar(rootR); // rooted just under the surface
     const c = s.rgb.map(lin), cf = s.felt.map(lin), dark = 0.95 + rnd() * 0.1, seep = s.ink * o.bleed * 0.8; // toward its tip an inked fibre shows its own felt through the ink
     // v2: the mark is stamped onto the felt after it is combed, so a fibre is inked wherever it lies under the stamp, not by where it is rooted
@@ -86,7 +91,7 @@ export function buildFibres(o, R) {
       if (zone && !cut) { const ql = q.length(); if (feltAt([q.x / ql, q.y / ql, q.z / ql]).seam < half + 0.15 / mm) { cut = true; q.copy(p); } } // it would reach over the rubber: it ends here
       for (const [P, h] of [[p, j / SEG], [q, (j + 1) / SEG]]) {
         pos[k * 3] = P.x; pos[k * 3 + 1] = P.y; pos[k * 3 + 2] = P.z;
-        if (inkC) { const pl = Math.hypot(P.x, P.y, P.z), iv = Math.min(1, feltAt([P.x / pl, P.y / pl, P.z / pl]).ink * 1.15);
+        if (inkC) { const pl = Math.hypot(P.x, P.y, P.z), iv = Math.min(1, feltAt([P.x / pl + jx, P.y / pl + jy, P.z / pl + jz]).ink * 1.15) * tk;
           for (let a = 0; a < 3; a++) col[k * 3 + a] = lin(base[a] * (1 - iv * (1 - inkC[a]))) * dark; }
         else { const m = seep * h; col[k * 3] = (c[0] + (cf[0] - c[0]) * m) * dark; col[k * 3 + 1] = (c[1] + (cf[1] - c[1]) * m) * dark; col[k * 3 + 2] = (c[2] + (cf[2] - c[2]) * m) * dark; }
         nrm[k * 3] = d.x; nrm[k * 3 + 1] = d.y; nrm[k * 3 + 2] = d.z; // lit as the felt around it is, not as the slope it lies on: no shaded band beside the seam

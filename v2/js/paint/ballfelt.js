@@ -64,7 +64,8 @@ export function paintFelt(out, o) {
     const lum = 1 + fuzz * 0.07 + (mot[i] - 0.5) * 0.08, warm = (mot[i] - 0.5) * 0.04;
     let r = f[0] * lum * (1 + warm), g = f[1] * lum, b = f[2] * lum * (1 - warm * 2);
     // ink: printed on, a touch worn: thinner where fibres stand up, and a few rubbed patches
-    const lo = logo[i * 4 + 3] / 255, rub2 = Math.min(1, Math.max(0, (wear[i] - (0.78 - o.worn * 0.2)) * 6));
+    // the stamp's edge is sharp but follows the fibres: ragged at their scale (about 0.2 mm), not a soft fade
+    const lo0 = logo[i * 4 + 3] / 255, lo = Math.min(1, Math.max(0, (lo0 + (fi - 0.5) * 4.8 * lo0 * (1 - lo0) - 0.5) / 0.2 + 0.5)) * (0.88 + 0.12 * Math.min(1, mot[i] * 1.6)), rub2 = Math.min(1, Math.max(0, (wear[i] - (0.78 - o.worn * 0.2)) * 6));
     // ink soaked into the felt: multiplied over the felt's colour, thinner where fibres stand up
     const ia = lo * (0.93 - o.bleed * 0.2) * (1 - o.worn * (0.55 * Math.max(0, fuzz) + 0.6 * rub2)) * (1 - o.bleed * 0.45 * Math.max(0, fuzz + 0.3));
     INK[i] = ia;
