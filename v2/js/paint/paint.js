@@ -11,6 +11,7 @@ import { buildFibres, fibreMaterial } from './fibres.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
 import { makeBlades } from './blades.js';
+import { courtBlue, coatStrokes, soleScratches } from './hard.js'; // v2: the fast court after AO photos
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
@@ -234,20 +235,21 @@ function courtLines(g, M, colour, lw, bw) {
 function paintCourt() {
   const c = P.court, g = courtCv.getContext('2d'), sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
   const X = (x) => (x + RW) * sx, Z = (z) => (z + RL) * sz;
-  g.fillStyle = c.outside; g.fillRect(0, 0, courtCv.width, courtCv.height);
+  g.fillStyle = courtBlue(c.outside); g.fillRect(0, 0, courtCv.width, courtCv.height);
   const W = COURT.W / 2, L = COURT.half, Ws = COURT.Ws / 2, S = COURT.svc;
-  g.fillStyle = c.inside; g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
+  g.fillStyle = courtBlue(c.inside); g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
   const M = { X, Z, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
-  wearSurface(g, M, COURT, c.wear);
+  coatStrokes(g, M, c.streaks); wearSurface(g, M, COURT, c.wear);
   courtLines(g, M, c.lines, c.lineW, c.baseW);
-  const hx = parseInt(c.inside.slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
+  const hx = parseInt(courtBlue(c.inside).slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
   wearMarks(g, M, COURT, c.wear, { cracks: c.cracks, chips: c.chips, coat });
-  publicMarks(g, M, COURT, { fade: c.fade, scuffs: c.scuffs, dirt: c.dirt, inside: c.inside });
+  publicMarks(g, M, COURT, { fade: c.fade, scuffs: c.scuffs, dirt: c.dirt, inside: courtBlue(c.inside) });
+  soleScratches(g, M, COURT, c.scuffs);
   cornerFast(g, M, c.corners); // and what the elements leave in the corners
   courtTex.needsUpdate = true;
   macroMap(macroCv, M, COURT, c); macroTex.needsUpdate = true;
   courtMat.roughness = groundMat.roughness = c.rough; courtMat.clearcoat = 0.35 * (c.gloss ?? 0);
-  courtMat.normalScale.setScalar(c.grain); courtDetail.value = c.detail;
+  courtMat.normalScale.setScalar(c.grain * 0.55); /* v2: acrylic is sand under paint, finer than the scan's rubber */ courtDetail.value = c.detail;
 }
 const groundGrain = grain.clone(); groundGrain.repeat.set(600, 600); groundGrain.needsUpdate = true;
 const groundMat = new THREE.MeshStandardMaterial({ normalMap: groundGrain });
