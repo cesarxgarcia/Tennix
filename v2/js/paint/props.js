@@ -1,5 +1,5 @@
 // Tennix · v2 · what stands around the court: the umpire's chair at the net, a bench each side of it with a bag,
-// a racket leaning on it and a tube of balls, and people walking past outside the fence.
+// its player's racket leaning on it (head on the ground, grip on the seat) and a tube of balls, and people walking past outside the fence.
 // All of it is built here from tubes, slats and rounded boxes, joined into a few meshes, so it costs a handful of draws.
 // Sizes are real ones: a 1.85 m umpire's seat, a 1.8 m bench with its seat at 0.45 m, a 76 cm racket bag, a 4-ball tube.
 import * as THREE from 'three';
@@ -161,15 +161,18 @@ export class Props {
     if (o.chair) put(chair(M), sd * (ctx.post + 0.04 + 0.9 + 0.52), 0, face); // its front feet 0.9 m outside the net post, as the rules set it
     if (o.benches) for (const far of [1, 0]) {
       const z = (far ? -1 : 1) * o.benchZ, bx = sd * (ctx.RW - 0.55), B = put(bench(M, 1.8, far ? 3 : 9), bx, z, face);
-      if (o.kit) { // on each bench a bag at the end away from the chair, and a racket leaning on the seat's edge beside it
-        const e = far ? 1 : -1; // bench-local z of that end (the bench is turned to face the court)
-        const b = bag(M, far ? o.bagA : o.bagB, far ? o.trimA : o.trimB); b.position.set(-0.02, 0.455, e * 0.42 * (sd > 0 ? 1 : -1)); b.rotation.y = 0.06 * e; B.add(b);
-        const rk = new THREE.Group(), th = 1.12, hold = buildRacketModel(ctx.L, M.racket); // 64° from the ground
-        hold.traverse((m) => { if (m.isMesh) { m.castShadow = true; } });
-        const box3 = new THREE.Box3().setFromObject(hold); hold.position.x = -box3.min.x; rk.add(hold); // its butt at the group's origin
-        rk.matrixAutoUpdate = false; rk.matrix.makeBasis(V(-Math.cos(th), Math.sin(th), 0), V(0, 0, 1), V(Math.sin(th), Math.cos(th), 0)).setPosition(0.216 + 0.455 / Math.tan(th) + 0.014, 0.012, -e * 0.12 * (sd > 0 ? 1 : -1));
-        B.add(rk);
-        if (far) { const t = tube(M); t.position.set(0.04, 0.455, -e * 0.5 * (sd > 0 ? 1 : -1)); B.add(t); } // the tube of balls, on the far bench
+      if (o.kit) { // on each bench a bag, a tube of balls on the far one, and that side's player's racket: its head on the ground, face down, its grip up on the seat's edge. Where each thing sits is drawn from the seed, bench by bench, so the two benches are never laid out alike and a frame is always the same frame
+        const rnd = rng(((o.seed ?? 11) * 2 + far) * 7919), R = (a, b) => a + (b - a) * rnd();
+        const zb = (far ? 1 : -1) * (rng((o.seed ?? 11) * 31)() < 0.5 ? 1 : -1) * R(0.15, 0.45), b = bag(M, far ? o.bagA : o.bagB, far ? o.trimA : o.trimB); b.position.set(R(-0.04, 0.0), 0.455, zb); b.rotation.y = R(-0.24, 0.24); B.add(b);
+        const hold = buildRacketModel(ctx.L, (ctx.rackets && ctx.rackets[far]) || M.racket), rk = new THREE.Group(); hold.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+        const box3 = new THREE.Box3().setFromObject(hold); hold.position.x = -box3.min.x; rk.add(hold); // its butt at the group's origin, its tip Lr along x
+        const Lr = box3.max.x - box3.min.x, tz = (box3.max.z - box3.min.z) / 2, hz = 0.015, ex = 0.216, ey = 0.455; // the racket's length and half thickness; half the grip's; the seat's front edge
+        const zr = -Math.sign(zb) * R(0.1, 0.75) * (rnd() < 0.75 ? 1 : -1), psi = R(-0.24, 0.24), over = R(0.06, 0.14); // where along the bench the grip rests, how far the racket is skewed, how much grip pokes past the edge
+        let a = 0.85; for (let k = 0; k < 4; k++) a = Math.asin(Math.min(0.98, (ey + hz / Math.cos(a) - Math.cos(a) * tz - 0.001) / (Lr - over))); // the lean that puts the tip's lower edge on the ground and the grip's underside on the seat's edge
+        const run = (Lr - over) * Math.cos(a), X = V(Math.cos(a) * Math.cos(psi), -Math.sin(a), -Math.cos(a) * Math.sin(psi)), Z = V(-Math.sin(a) * Math.cos(psi), -Math.cos(a), Math.sin(a) * Math.sin(psi)), Y = new THREE.Vector3().crossVectors(Z, X);
+        const tip = V(ex + run * Math.cos(psi), Math.cos(a) * tz + 0.001, zr - run * Math.sin(psi));
+        rk.matrixAutoUpdate = false; rk.matrix.makeBasis(X, Y, Z).setPosition(tip.clone().addScaledVector(X, -Lr)); B.add(rk);
+        if (far) { const spans = [[-0.82, zb - 0.46], [zb + 0.46, 0.82]].filter((q) => q[1] - q[0] > 0.05), q = spans[Math.floor(rnd() * spans.length) % spans.length]; const tb = tube(M); tb.position.set(R(-0.02, 0.08), 0.455, R(q[0], q[1])); B.add(tb); } // the tube of balls, on the far bench, clear of the bag
       }
     }
     if (o.people) for (const w of o.walkers) { const W = new Walker(w); this.walkers.push(W); this.group.add(W.g); }

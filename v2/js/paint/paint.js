@@ -42,7 +42,7 @@ const DEFAULTS = {
   light: { skyMap: 'cloudy', elev: 75, azim: 30, sun: 2.2, sky: 0.8, exposure: 0.7, haze: 2, clouds: 0.35, fog: 0.004, bounce: 0.35 }, // bounce (v2): the light the sunlit court throws back up; 1 = what the sun and sky on it give, 0 = none
   club: { fence: true, fenceH: 4, fenceCol: '#1f3327', screenH: 2.2, sag: 1, screenCol: '#1c4a33', liquid: 0.3, liquidCell: 0.04, liquidScale: 2.3, logo: true, nameSize: 0.4, nameWash: 0.16, nameWashBack: 0.26, grass: '#6f9645', trees: 160, treeNear: 8, treeFar: 30, real: true, treeline: 260, pineShare: 0, leaves: '#4e6b2e', pines: '#3f5a2a', poles: true, poleH: 10 }, // like the Caparica club
   // v2: what stands around the court. side: which side the chair and benches are on (1 = the right of the bird's-eye)
-  props: { on: true, side: 1, chair: true, benches: true, benchZ: 3.4, kit: true, bagA: '#1d2a44', trimA: '#e9ebee', bagB: '#2b2d31', trimB: '#b8c43a', people: true, walkers: [
+  props: { on: true, side: -1, seed: 11, chair: true, benches: true, benchZ: 3.4, kit: true, bagA: '#1d2a44', trimA: '#e9ebee', bagB: '#2b2d31', trimB: '#b8c43a', people: true, walkers: [
     { side: 1, out: 0.8, dir: 1, at: -10, speed: 1.35, track: 70, h: 1.80, stride: 1.5, skin: '#c99a76', top: '#f2f2ee', bottom: '#27314a', shorts: true, sleeve: false, shoes: '#f4f4f4', hair: '#3a2a1c', bag: '#1d2a44' },
     { side: -1, out: 0.8, dir: -1, at: 1.95, speed: 1.25, track: 90, h: 1.66, stride: 1.38, skin: '#8d5a3b', top: '#7d8791', bottom: '#23252a', shorts: false, sleeve: true, shoes: '#d9d9d9', hair: '#17120e', long: true },
     { side: 1, out: 0.8, dir: -1, at: -14.2, speed: 1.4, track: 80, h: 1.74, stride: 1.46, skin: '#e0b592', top: '#3f6f5a', bottom: '#d8d4c8', shorts: true, sleeve: false, shoes: '#2a2c31', hair: '#6b4a2c', cap: '#f0f0ec' }] },
@@ -919,7 +919,7 @@ function applyAll() {
   showSurface();
   if (k(P.ball) !== lastBall) { lastBall = k(P.ball); paintBall(); }
   if (k(P.club) !== lastClub) { lastClub = k(P.club); club.build(P.club, RW, RL); }
-  props.build(P.props, P.club, { RW, post: COURT.post, L: T.racket.L || 0.5, ballTex: skinTex });
+  props.build(P.props, P.club, { RW, post: COURT.post, L: T.racket.L || 0.5, ballTex: skinTex, rackets: [RM, RM2] }); // each bench's racket is that side's player's own (the near player's, then the far one's)
   tintRacket();
   player.colours(P.player); opp.colours(P.opp); tintOpp();
 }
