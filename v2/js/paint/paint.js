@@ -14,7 +14,7 @@ import { makeBlades } from './blades.js';
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
-import { paintGrass, heightToNormal, lawnAt } from './surfaces.js';
+import { paintGrass, lawnAt } from './grass.js';
 import { paintClay } from './clay.js';
 import { cornerFast } from './corners.js';
 import { Home, HOME_DEFAULTS } from './home.js';
@@ -333,15 +333,28 @@ SURF.clay.mat.onBeforeCompile = (sh) => {
       if (uScan > 0.0) { vec2 dn = mix(texture2D(tScanNor, cu).xy, texture2D(tScanNor, cu2).xy, cbw) * 2.0 - 1.0; normal = normalize(normal + mat3(viewMatrix) * vec3(dn.x, 0.0, -dn.y) * 0.75 * uScan + mat3(viewMatrix) * vec3(cDn.x, 0.0, -cDn.y)); }`);
 };
 const GU = { uBand: { value: null }, uStripe: { value: 0 }, uSheen: { value: 0 }, uThatch: { value: 0 } };
+// a mown blade is a stroke 3 to 5 mm wide and a few centimetres long, leaning about the way it was cut. x: on a blade, y: how lit
+const LAWN = `
+  vec2 lawnBlades(vec2 p) { float on = 0.0, lit = 0.5, top = -1.0;
+    for (int k = 0; k < 4; k++) { float fk = float(k), ro = (fk - 1.5) * 0.42; vec2 u = mat2(cos(ro), -sin(ro), sin(ro), cos(ro)) * p + fk * vec2(0.317, 0.173); u /= vec2(0.0095, 0.030); u.y += 0.5 * mod(floor(u.x), 2.0);
+      vec2 id = floor(u), f = fract(u) - 0.5; vec3 h = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9))) + fk * 17.0) * 43758.5453);
+      float wv = f.x + (h.x - 0.5) * 0.4 + f.y * (h.y - 0.5) * 0.9, wd = 0.26 * (1.0 - 0.75 * smoothstep(0.1, 0.5, f.y)), s = (1.0 - smoothstep(wd * 0.7, wd * 1.25, abs(wv))) * (1.0 - smoothstep(0.38, 0.5, abs(f.y)));
+      if (s * step(0.12, h.z) > 0.0 && h.z > top) { top = h.z; lit = mix(lit, h.z * (0.72 + 0.4 * (f.y + 0.5)), s); on = max(on, s); } }
+    return vec2(on, lit); }`;
 SURF.grass.mat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, GU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform sampler2D uBand; uniform float uStripe; uniform float uSheen; uniform float uThatch;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform sampler2D uBand; uniform float uStripe; uniform float uSheen; uniform float uThatch;' + LAWN)
     .replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 Vw = normalize(cameraPosition - vWp); float gz = 1.0 - Vw.y; vec4 bd = texture2D(uBand, vMapUv); // r: which way the band was mown; g: bare earth
         float grass = 1.0 - bd.g, away = (bd.r * 2.0 - 1.0) * normalize(Vw.xz + 1e-5).y; // +1: the blades lean away from the eye
         diffuseColor.rgb *= 1.0 + uStripe * away * smoothstep(0.15, 0.9, gz) * grass;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.22, 1.16, 0.9) + 0.015, uSheen * gz * gz * gz * (0.65 + 0.35 * away) * grass);
+        { // close to: the blades themselves. Lit blades over dark gaps; chalk sits on the blades and the gaps show through it
+          float px = max(length(dFdx(vWp.xz)), length(dFdy(vWp.xz))), near = 1.0 - smoothstep(0.0022, 0.011, px);
+          if (near > 0.0) { vec2 b2 = lawnBlades(vWp.xz); vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), chalk = smoothstep(0.45, 0.75, mn / max(mx, 1e-3)) * smoothstep(0.30, 0.55, mn);
+            vec3 lit = c * (0.74 + 0.82 * b2.y), gap = mix(c * 0.54, vec3(0.085, 0.125, 0.03), chalk * 0.75);
+            diffuseColor.rgb = mix(c, mix(gap, lit, b2.x), near * mix(1.0, 0.8, bd.g)); } }
         diffuseColor.rgb *= 1.0 - uThatch * (1.0 - smoothstep(1.5, 9.0, distance(cameraPosition, vWp))) * grass; }`);
 };
 function bakeBands() { // the mowing bands and the bare earth as a small picture the lawn's look reads from
@@ -358,9 +371,8 @@ function paintSurface(k) {
   const M = { X: (x) => (x + RW) * sx, Z: (z) => (z + RL) * sz, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
   const lines = (g, colour) => courtLines(g, M, colour, P.court.lineW, P.court.baseW);
   const bo = ['blades', 'bladeH', 'bladeW', 'lean'], ko = JSON.stringify(Object.fromEntries(Object.entries(o).filter(([q]) => !bo.includes(q))));
-  if (ko !== S.pkey) { S.pkey = ko; S.fields = k === 'clay' ? paintClay(S.cv, S.ncv, M, COURT, o, lines) : paintGrass(S.cv, hCv, M, COURT, o, lines); S.M = M; }
+  if (ko !== S.pkey) { S.pkey = ko; S.fields = (k === 'clay' ? paintClay : paintGrass)(S.cv, S.ncv, M, COURT, o, lines); S.M = M; }
   else return;
-  if (k !== 'clay') heightToNormal(hCv, S.ncv, 0.09); // the clay works out its own, in millimetres
   if (k === 'grass') bakeBands();
   S.map.needsUpdate = true; S.nor.needsUpdate = true;
 }
@@ -1127,7 +1139,7 @@ window.__paintTick = (dt) => {
   if (!HOMEONLY) squashBall(t, s); shadeBall(); soilU.uSoil.value = fibreMat.uniforms.soil.value = (P.ball.soil ?? 0) * clayShare(); fibreMat.uniforms.soilCol.value.copy(soilU.uSoilCol.value); // v2
   { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
   CU.uScan.value = detailTex.value && scanNor.value ? (P.clay.scan ?? 0) : 0;
-  { const k = P.grass.sheen ?? 0; GU.uStripe.value = 0.22 * k * P.grass.stripes; GU.uSheen.value = 0.35 * k; GU.uThatch.value = 0.35 * k * grassShare(); }
+  { const k = P.grass.sheen ?? 0; GU.uStripe.value = 0.09 * k * P.grass.stripes; GU.uSheen.value = 0.35 * k; GU.uThatch.value = 0.35 * k * grassShare(); }
   const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
   tRead.textContent = stamp(s);
   if (UI.playing) scrub.value = Math.round(s / C.L * 1000);

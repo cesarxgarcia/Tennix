@@ -9,12 +9,12 @@
 import { vnoise, fbm, rng } from './wear.js';
 import { cornerAt } from './corners.js';
 
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const rgbOf = (hex) => { const v = parseInt(hex.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
+export const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const rgbOf = (hex) => { const v = parseInt(hex.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
 
 // a tile of noise, N pixels square, that repeats without a seam: octaves from `f0` cells a tile up; 0..1, mean 0.5
 const N = 1024;
-function noiseTile(seed, f0, oct, fall = 0.55) {
+export function noiseTile(seed, f0, oct, fall = 0.55) {
   const r = rng(seed), out = new Float32Array(N * N); let amp = 1, tot = 0;
   for (let o = 0, f = f0; o < oct && f <= N / 2; o++, f *= 2, amp *= fall) { tot += amp;
     const G = new Float32Array(f * f); for (let i = 0; i < G.length; i++) G[i] = r();

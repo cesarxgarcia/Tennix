@@ -3,7 +3,7 @@
 // Blades go where the camera sees them during the grass part of the loop: dense close to it, sparse far off
 // (and wider there, so they still cover); the painted court carries the colour between them.
 import * as THREE from 'three';
-import { lawnAt } from './surfaces.js';
+import { lawnAt } from './grass.js';
 
 const VS = [[-1, 0], [1, 0], [-1, 0.45], [1, 0.45], [-1, 0.8], [1, 0.8], [0, 1]]; // one blade: two sides up its length, to a tip
 const IX = [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6];
@@ -30,7 +30,7 @@ export function makeBlades(scene, GU) {
           bladeP = vec3(ip.x + d.x * fw + sd.x * bl.x * w, up, ip.y + d.y * fw + sd.y * bl.x * w);
           vec3 tg = normalize(vec3(d.x * sin(a), cos(a), d.y * sin(a))), sv = vec3(sd.x, 0.0, sd.y);
           vec3 fn = normalize(cross(sv, tg)); if (fn.y < 0.0) fn = -fn;
-          bladeN = normalize(mix(fn, vec3(0.0, 1.0, 0.0), 0.5)); // lit mostly like the lawn it's part of
+          bladeN = normalize(mix(fn, vec3(0.0, 1.0, 0.0), mix(0.5, 0.93, smoothstep(1.2, 5.0, distance(cameraPosition, bladeP))))); // lit mostly like the lawn it's part of, far off entirely
           vIc = pow(ic, vec3(2.2)); vBp = bladeP; vLean = d; vV = v; vR = fract(sin(dot(ip.xy, vec2(12.9898, 78.233))) * 43758.5453); }
         vec3 objectNormal = bladeN;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = bladeP;');
@@ -40,7 +40,7 @@ export function makeBlades(scene, GU) {
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (vR > uFade) discard; // the dissolve: blades go one by one`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { float k = smoothstep(0.0, 0.9, vV), on = step(1e-4, uSheen); // dark in the thatch, light at the tip; v2: the thatch is in shade (bluer), the tip has the sun through it (yellower)
+        { float far = smoothstep(1.2, 5.0, distance(cameraPosition, vBp)), k = mix(smoothstep(0.0, 0.9, vV), 0.80, far), on = step(1e-4, uSheen); // far off a root is one dark pixel, and the lawn read as pepper: there the whole blade takes the lawn's own tone // dark in the thatch, light at the tip; v2: the thatch is in shade (bluer), the tip has the sun through it (yellower)
           diffuseColor.rgb *= vIc * mix(vec3(mix(0.45, 1.12, k)), mix(vec3(0.36, 0.42, 0.46), vec3(1.2, 1.14, 0.9), k), on);
           vec3 Vw = normalize(cameraPosition - vBp); float gz = 1.0 - Vw.y, away = dot(vLean, -normalize(Vw.xz + 1e-5)); // the same stripes as the lawn under them
           diffuseColor.rgb *= 1.0 + uStripe * away * smoothstep(0.15, 0.9, gz); }`)
@@ -69,7 +69,7 @@ export function makeBlades(scene, GU) {
         if (r() < b * 0.88) continue; // bare earth, the odd tuft left
         const L = lawnAt(x, z, o);
         if (r() < (1 - L.clump) * 0.45 * (1 - cn)) continue; // thick in the clumps, thinner between them
-        const swirl = (L.patch - 0.5) * 2.4, yaw = (w > 0.5 || r() < cn ? r() * 6.283 : (L.band ? (GU ? Math.PI : 0) : (GU ? 0 : Math.PI)) + swirl) + (r() - 0.5) * 1.3; // mown one way, then back; each patch lies its own way (v2: the lighter band is the one leaning away from the opening camera, as the painted stripes have it)
+        const swirl = (L.patch - 0.5) * 1.4, yaw = (w > 0.5 || r() < cn ? r() * 6.283 : (L.band ? (GU ? Math.PI : 0) : (GU ? 0 : Math.PI)) + swirl) + (r() - 0.5) * 1.3; // mown one way, then back; each patch lies its own way (v2: the lighter band is the one leaning away from the opening camera, as the painted stripes have it)
         ip[n * 4] = x; ip[n * 4 + 1] = z; ip[n * 4 + 2] = yaw; ip[n * 4 + 3] = o.bladeH / 1000 * (0.55 + 0.9 * r()) * (0.6 + 0.8 * L.clump) * (0.8 + 0.4 * L.patch) * (1 - 0.55 * w) * (1 + 1.6 * cn * (0.5 + r()));
         iq[n * 4] = o.bladeW / 1000 * (0.6 + 0.8 * r()) * wide / 2; iq[n * 4 + 1] = o.lean * (0.4 + 1.2 * r()) * (0.6 + 0.8 * L.patch) * (1 - 0.4 * w) * (1 + 0.8 * cn); iq[n * 4 + 2] = 0; iq[n * 4 + 3] = yaw + Math.PI / 2 + (r() - 0.5) * 1.2;
         const pi = ((Math.min(M.Hpx - 1, Math.max(0, M.Z(z) | 0))) * M.Wpx + Math.min(M.Wpx - 1, Math.max(0, M.X(x) | 0))) * 4, s = (0.75 + 0.5 * r()) * (0.88 + 0.24 * L.clump) * (1 - 0.15 * cn * r()), y = r() < 0.05 + 0.15 * cn ? 1 : 0;
