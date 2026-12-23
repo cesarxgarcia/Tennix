@@ -53,6 +53,10 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 function merge(d, s) { const o = clone(d); if (s && typeof s === 'object') for (const k of Object.keys(d)) { if (s[k] === undefined) continue; o[k] = d[k] && typeof d[k] === 'object' ? merge(d[k], s[k]) : s[k]; } return o; }
 let P = clone(DEFAULTS);
 try { const r = await fetch('paint.json', { cache: 'no-store' }); if (r.ok) P = merge(DEFAULTS, await r.json()); } catch {}
+// v2: every line at the widest the ITF Rules of Tennis allow (Rule 1): the baselines 10 cm, every other line 5 cm (the centre service
+// line and the centre mark are 5 cm by rule). Held here, not in paint.json: that file is also the locked loop's, which keeps its own widths.
+const FILE_W = { lineW: P.court.lineW, baseW: P.court.baseW };
+Object.assign(P.court, { lineW: 0.05, baseW: 0.10 });
 let saveT = null;
 // ?paint&home: the home alone, on the still bird's-eye: no loop, no panel, just a refresh (the drop and the cut again)
 const HOMEONLY = new URLSearchParams(location.search).has('home');
@@ -60,7 +64,7 @@ if (HOMEONLY) document.documentElement.classList.add('homeonly');
 function save() {
   if (HOMEONLY) return;
   clearTimeout(saveT);
-  saveT = setTimeout(() => fetch('paint.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(P, null, 2) }).then((r) => status(r.ok ? 'saved to paint.json' : 'not saved', !r.ok)).catch(() => status('server off: not saved', true)), 300);
+  saveT = setTimeout(() => fetch('paint.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...P, court: { ...P.court, ...FILE_W } }, null, 2) }).then((r) => status(r.ok ? 'saved to paint.json' : 'not saved', !r.ok)).catch(() => status('server off: not saved', true)), 300);
 }
 
 // what you had open (kept across reloads)
@@ -224,7 +228,7 @@ function courtLines(g, M, colour, lw, bw) {
   vl(-Ws + lw / 2, -L, L, lw); vl(Ws - lw / 2, -L, L, lw);
   hl(-Ws, Ws, -S, lw); hl(-Ws, Ws, S, lw);
   vl(0, -S, S, lw);
-  vl(0, -L, -L + 0.1, lw); vl(0, L - 0.1, L, lw);
+  vl(0, -L, -L + bw + 0.1, lw); vl(0, L - bw - 0.1, L, lw); // the centre mark: 10 cm into the court from the baseline's inner edge
 }
 function paintCourt() {
   const c = P.court, g = courtCv.getContext('2d'), sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
