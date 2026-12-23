@@ -354,7 +354,9 @@ SURF.grass.mat.onBeforeCompile = (sh) => {
           float px = max(length(dFdx(vWp.xz)), length(dFdy(vWp.xz))), near = 1.0 - smoothstep(0.0022, 0.011, px);
           if (near > 0.0) { vec2 b2 = lawnBlades(vWp.xz); vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), chalk = smoothstep(0.45, 0.75, mn / max(mx, 1e-3)) * smoothstep(0.30, 0.55, mn);
             vec3 lit = c * (0.74 + 0.82 * b2.y), gap = mix(c * 0.54, vec3(0.085, 0.125, 0.03), chalk * 0.75);
-            diffuseColor.rgb = mix(c, mix(gap, lit, b2.x), near * mix(1.0, 0.8, bd.g)); } }
+            diffuseColor.rgb = mix(c, mix(gap, lit, b2.x), near * mix(1.0, 0.8, bd.g)); }
+          float tuft = smoothstep(0.003, 0.010, px) * (1.0 - smoothstep(0.018, 0.075, px)); // further out, where a blade is less than a pixel: the tufts they stand in, the same shape three times the size
+          if (tuft > 0.0) { vec2 b3 = lawnBlades(vWp.xz / 3.1 + 5.3); diffuseColor.rgb *= mix(1.0, mix(0.70, 0.80 + 0.62 * b3.y, b3.x), tuft * mix(1.0, 0.7, bd.g)); } }
         diffuseColor.rgb *= 1.0 - uThatch * (1.0 - smoothstep(1.5, 9.0, distance(cameraPosition, vWp))) * grass; }`);
 };
 function bakeBands() { // the mowing bands and the bare earth as a small picture the lawn's look reads from
@@ -377,7 +379,8 @@ function paintSurface(k) {
   S.map.needsUpdate = true; S.nor.needsUpdate = true;
 }
 // real blades on the grass, net to the back fence, where the camera sees them while the grass is down
-const blades = makeBlades(scene, GU); let bladeKey = '';
+// off since 12-23, his call: they hid the painted blades, which look better. ?blades brings them and their sliders back
+const BLADES = new URLSearchParams(location.search).has('blades'), blades = makeBlades(scene, GU); let bladeKey = '';
 function grassEnd() { return P.view.surface === 'cycle' ? slowWin().ts + P.cycle.toClay : T.range()[1]; }
 function buildBlades() {
   const S = SURF.grass; if (!S.fields) return;
@@ -796,10 +799,10 @@ function showGroup() {
     const c = P.grass;
     p.note(s, 'Grass, Wimbledon: rye grass mown in bands, worn to the earth across the middle of each baseline.');
     col(c, 'base', 'Grass'); col(c, 'light', 'Worn, dry grass'); col(c, 'soil', 'Bare earth'); col(c, 'lines', 'Lines');
-    num(c, 'blades', 'Blades of grass', '', { min: 0, max: 3000000, step: 50000 });
+    if (BLADES) { num(c, 'blades', 'Blades of grass', '', { min: 0, max: 3000000, step: 50000 });
     num(c, 'bladeH', 'Blade height', 'mm', { min: 3, max: 30, step: 0.5 });
     num(c, 'bladeW', 'Blade width', 'mm', { min: 1, max: 6, step: 0.1 });
-    num(c, 'lean', 'Lean of the mown blades', 'rad', { min: 0, max: 1.6, step: 0.05 });
+    num(c, 'lean', 'Lean of the mown blades', 'rad', { min: 0, max: 1.6, step: 0.05 }); }
     num(c, 'stripes', 'Mowing bands', '', { min: 0, max: 3, step: 0.05 });
     num(c, 'stripeW', 'Band width', 'm', { min: 0.4, max: 3, step: 0.05 });
     num(c, 'wear', 'Worn at the baselines', '', { min: 0, max: 2, step: 0.05 });
@@ -1140,7 +1143,7 @@ window.__paintTick = (dt) => {
   { const d = cam.position.distanceTo(ball.getWorldPosition(fibreAt)), px = R / (d * Math.tan(cam.fov * Math.PI / 360)) * renderer.domElement.height / 2; fibres.visible = P.ball.hair > 0 && px > 4; } // a ball under 4 px across: its 220,000 fibres can't be seen, so they aren't drawn
   CU.uScan.value = detailTex.value && scanNor.value ? (P.clay.scan ?? 0) : 0;
   { const k = P.grass.sheen ?? 0; GU.uStripe.value = 0.09 * k * P.grass.stripes; GU.uSheen.value = 0.35 * k; GU.uThatch.value = 0.35 * k * grassShare(); }
-  const gs = grassShare(); if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
+  const gs = grassShare(); if (!BLADES) blades.fade(0); else { if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); } // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
   tRead.textContent = stamp(s);
   if (UI.playing) scrub.value = Math.round(s / C.L * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
