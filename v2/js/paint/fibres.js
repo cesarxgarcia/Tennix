@@ -19,8 +19,8 @@ const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0
 // o: { count, len (mm), lean (deg), curl (deg), seamW (mm) }; R: ball radius (m)
 // With o.depth (the seam's depth, mm): the nap follows the groove. The ball's surface slopes down into the seam over the last
 // 1.2 mm of felt (ballfelt.js presses it in). Fibres there are rooted on that slope, not out at the ball's radius, where they hung
-// in the air over the groove as a stiff fringe. Beside the seam the felt is worn: over the last 3 mm the nap gets shorter (to 0.3 of
-// its length at the rubber) and thinner (45% fewer there), lies flat and combed along the seam, never points at the seam, and none
+// in the air over the groove as a stiff fringe. Beside the seam the felt is worn: over the last 3 mm the nap gets shorter (to
+// half its length at the rubber) and lies flat, about twice as thick as elsewhere, never pointing at the seam, and none
 // works loose. No fibre reaches over the rubber: one that would is cut where it gets there, so the whole seam shows as one clean line.
 export function buildFibres(o, R) {
   seed = 7;
@@ -34,7 +34,19 @@ export function buildFibres(o, R) {
     // a root anywhere on the felt (none on the rubber seam)
     const z = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - z * z);
     d.set(r * Math.cos(a), z, r * Math.sin(a));
-    const s = feltAt([d.x, d.y, d.z]); if (s.seam < half + 0.0002 / R) continue;
+    let s = feltAt([d.x, d.y, d.z]), sv = -1;
+    if (s.seam < half + 0.0002 / R) {
+      if (!(v2 && o.depth != null)) continue;
+      // v2: a root that lands on the rubber goes to the felt beside it instead (0.2 to 2.2 mm in from the rubber's edge), so the nap
+      // there, lying short and flat, is about twice as thick and the ball under it does not show through as a dark edge
+      ua.crossVectors(d, Math.abs(d.y) < 0.9 ? Yx : Xx).normalize(); wa.crossVectors(d, ua);
+      const at = (v) => { q.copy(d).addScaledVector(v, 0.02).normalize(); return feltAt([q.x, q.y, q.z]).seam; };
+      gr.copy(ua).multiplyScalar(at(ua) - s.seam).addScaledVector(wa, at(wa) - s.seam); // away from the seam's middle
+      if (gr.lengthSq() < 1e-10) continue;
+      d.addScaledVector(gr.normalize(), half - s.seam + (0.2 + 2 * h3(d.x * 73, d.y * 73, d.z * 73)) / mm).normalize();
+      s = feltAt([d.x, d.y, d.z]); if (s.seam < half + 0.0002 / R) continue;
+      sv = seed; // it draws its chances without using up the next fibre's: the rest of the felt stays fibre for fibre what it was
+    }
     // the tuft's direction here: a slow field over the ball, so neighbours comb the same way
     // combed: one gentle sweep round the ball, bent a little by patches about 1 cm across (no whorls)
     const fx = d.x * 6, fy = d.y * 6, fz = d.z * 6;
@@ -51,24 +63,22 @@ export function buildFibres(o, R) {
       if (gr.lengthSq() < 1e-10) { near = 0; zone = false; }
       else { gr.normalize();
         const gd = Math.max(0, 1 - s.seam / (half + 1.2 / mm)), gv = Math.sin(gd * Math.PI / 2); // the groove's own shape, as ballfelt.js presses it
-        rootR = R - o.depth / 1000 * (1 - 0.9 * (1 - gv)) - 0.00005; // on the slope
+        rootR = R - o.depth / 1000 * (1 - 0.9 * (1 - gv)) + 0.00015 * Math.min(1, gd * 4); // on the slope, 0.15 mm clear of it: the ball's mesh is coarser than the groove, and a fibre under it is hidden
         if (gd > 0) up.addScaledVector(gr, 0.9 * o.depth * Math.cos(gd * Math.PI / 2) * (Math.PI / 2) / (half * mm + 1.2)).normalize(); // square to the slope
-        ua.crossVectors(up, gr).multiplyScalar(h3(d.x * 91, d.y * 91, d.z * 91) < 0.5 ? -1 : 1); // along the seam, either way
-        t.addScaledVector(up, -t.dot(up)).normalize().lerp(ua, near).normalize();
-        const ts = t.dot(gr); if (ts > 0) { t.addScaledVector(gr, -ts); if (t.lengthSq() < 1e-6) t.copy(ua); t.normalize(); } } // never toward the seam
+        t.addScaledVector(up, -t.dot(up)).normalize();
+        const ts = t.dot(gr); if (ts > 0) t.addScaledVector(gr, -2 * ts).normalize(); } // one that would lie toward the seam lies away from it instead: the mat stays as tangled, and as closed, as everywhere else
     }
     const stray0 = rnd() < (o.stray ?? 0), stray = stray0 && !zone; // none works loose by the seam
-    const len = o.len / 1000 * (stray0 ? 0.8 + rnd() * 0.8 : 0.6 + rnd() * 0.8) * (v2 && o.depth != null ? (h3(d.x * 57, d.y * 57, d.z * 57) < 0.45 * worn ? 0 : 1 - 0.7 * worn) : Math.min(1, 0.5 + eMm / 2)) * (1 - s.ink * (v2 ? 0.5 : 0.65 - o.bleed * 0.4)); // inked fibres lie flatter
+    const len = o.len / 1000 * (stray0 ? 0.8 + rnd() * 0.8 : 0.6 + rnd() * 0.8) * (v2 && o.depth != null ? (1 - 0.5 * worn) : Math.min(1, 0.5 + eMm / 2)) * (1 - s.ink * (v2 ? 0.5 : 0.65 - o.bleed * 0.4)); // inked fibres lie flatter
     // v2: felt is a mat. Its fibres lie against the ball, each a little curl, pointing every which way; the few that work loose are curled wisps, not spikes
     let lean = THREE.MathUtils.degToRad(v2 ? (stray0 ? 55 + rnd() * 30 : o.flat * (0.92 + rnd() * 0.12)) : o.lean * (0.6 + rnd() * 0.8));
-    if (near > 0) lean += (THREE.MathUtils.degToRad(88) - lean) * near; // flat against the slope
     const curl = THREE.MathUtils.degToRad(v2 ? (rnd() < 0.5 ? -1 : 1) * (stray0 ? 120 + rnd() * 160 : o.curl2 * (0.4 + rnd() * 0.6)) : o.curl * (rnd() * 2 - 1)) * (stray0 && !stray ? 0.3 : 1 - 0.7 * Math.max(near, worn * 0.6)), hk = stray0 ? rnd() : 0, hook = stray ? THREE.MathUtils.degToRad(90 + hk * 150) : 0;
     f.copy(up).multiplyScalar(Math.cos(lean)).addScaledVector(t, Math.sin(lean)).normalize();
     b.crossVectors(up, t).normalize();
     p.copy(d).multiplyScalar(rootR); // rooted just under the surface
     const c = s.rgb.map(lin), cf = s.felt.map(lin), dark = 0.95 + rnd() * 0.1, seep = s.ink * o.bleed * 0.8; // toward its tip an inked fibre shows its own felt through the ink
     // v2: the mark is stamped onto the felt after it is combed, so a fibre is inked wherever it lies under the stamp, not by where it is rooted
-    const inkC = v2 && o.ink ? [1, 3, 5].map((i) => parseInt(o.ink.slice(i, i + 2), 16) / 255) : null, base = s.ink > 0.3 ? s.felt : s.rgb; // the ink darkens the felt's own colour, as on the felt under it
+    const inkC = v2 && o.ink ? [1, 3, 5].map((i) => parseInt(o.ink.slice(i, i + 2), 16) / 255) : null, base = s.ink > 0.3 || (zone && eMm < 1.6) ? s.felt : s.rgb; /* at the seam's edge the painted map is shaded and mixed with the rubber: a fibre there is plain felt, or the edge reads as a dark band */ // the ink darkens the felt's own colour, as on the felt under it
     // printed fibres are glued down by the ink: they lie short and flat, so the CG stays crisp
     let cut = false;
     for (let j = 0; j < SEG; j++) {
@@ -79,7 +89,7 @@ export function buildFibres(o, R) {
         if (inkC) { const pl = Math.hypot(P.x, P.y, P.z), iv = Math.min(1, feltAt([P.x / pl, P.y / pl, P.z / pl]).ink * 1.15);
           for (let a = 0; a < 3; a++) col[k * 3 + a] = lin(base[a] * (1 - iv * (1 - inkC[a]))) * dark; }
         else { const m = seep * h; col[k * 3] = (c[0] + (cf[0] - c[0]) * m) * dark; col[k * 3 + 1] = (c[1] + (cf[1] - c[1]) * m) * dark; col[k * 3 + 2] = (c[2] + (cf[2] - c[2]) * m) * dark; }
-        nrm[k * 3] = up.x; nrm[k * 3 + 1] = up.y; nrm[k * 3 + 2] = up.z;
+        nrm[k * 3] = d.x; nrm[k * 3 + 1] = d.y; nrm[k * 3 + 2] = d.z; // lit as the felt around it is, not as the slope it lies on: no shaded band beside the seam
         tng[k * 3] = f.x; tng[k * 3 + 1] = f.y; tng[k * 3 + 2] = f.z; hh[k] = h; k++;
       }
       // the strand droops further over and curls sideways as it goes
@@ -89,6 +99,7 @@ export function buildFibres(o, R) {
         if (f.dot(d) < 0.08) f.addScaledVector(d, 0.08 - f.dot(d)).normalize(); } // never into the ball
       p.copy(q);
     }
+    if (sv >= 0) seed = sv;
   }
   const g = new THREE.BufferGeometry(), cut = (a, w) => new THREE.BufferAttribute(a.subarray(0, k * w), w);
   g.setAttribute('position', cut(pos, 3)); g.setAttribute('color', cut(col, 3)); g.setAttribute('nrm', cut(nrm, 3)); g.setAttribute('tng', cut(tng, 3)); g.setAttribute('h', cut(hh, 1));
