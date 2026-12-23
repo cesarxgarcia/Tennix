@@ -40,17 +40,17 @@ body { overflow: hidden; }
 .looks button:hover, .looks button.on { color: var(--ink); }
 .looks .theme { margin-left: 10px; }
 :root:not([data-look="bw"]) .looks .theme { display: none; } /* light and dark are BW's; the marble looks have one each */
-/* the marble looks (JOB-41): ink, gold and letters as in his two pictures; Geist kept (his call) */
-:root:not([data-look="bw"]) { --ink: #3a302b; --body: #6b5d55; --mut: #a2938a; }
-:root[data-look="civ"] { --ink: #241513; --body: #5e504a; }
-:root:not([data-look="bw"]) #court .ln, :root:not([data-look="bw"]) #court .tape, :root:not([data-look="bw"]) #court .post, :root:not([data-look="bw"]) #court .ck { fill: url(#gold); }
-:root:not([data-look="bw"]) #court .ln { stroke: rgba(60, 40, 18, .55); stroke-width: .8px; paint-order: stroke; filter: drop-shadow(0 .6px .5px rgba(60, 40, 18, .4)); }
+/* the marble looks (JOB-41): the lines are cut into the baked marble (marble/marble.py), so the drawn ones step aside;
+   the net stays drawn. All copy in a very dark gold, almost black (his call 12-23). Geist kept (his call). */
+:root:not([data-look="bw"]) { --ink: #2a2114; --body: #3b2f1e; --mut: #6e5b40; }
+/* one line at a time: only the far baseline is carved in the marble; the rest are flat until it's right */
+:root:not([data-look="bw"]) #court .ln { fill: #8a6a3e; opacity: .55; }
+:root:not([data-look="bw"]) #court .ln.far { display: none; }
+:root:not([data-look="bw"]) #court .tape, :root:not([data-look="bw"]) #court .post, :root:not([data-look="bw"]) #court .ck { fill: url(#gold); }
 :root:not([data-look="bw"]) #court .mesh { fill: rgba(150, 120, 90, .10); }
-/* the name in Doomsday's letters: thin, spaced capitals; gold on doom and mix, Civ VII's near-black on civ */
-:root:not([data-look="bw"]) .bio h1 { font-weight: 250; font-size: 5.4cqw; letter-spacing: .24em; text-transform: uppercase; }
-:root[data-look="doom"] .bio h1, :root[data-look="mix"] .bio h1, :root:not([data-look="bw"]) .pj h2 em {
-  background: linear-gradient(180deg, #f0dcb4 0%, #ccac83 40%, #9b785a 55%, #d6b88e 72%, #b4926f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 .5px .5px rgba(80, 55, 30, .35)); }
-:root[data-look="doom"] .bio h1, :root[data-look="mix"] .bio h1 { font-weight: 300; }
+/* the name in Doomsday's letters: thin, spaced capitals, in the same dark gold with a faint metal sheen */
+:root:not([data-look="bw"]) .bio h1 { font-weight: 300; font-size: 5.4cqw; letter-spacing: .24em; text-transform: uppercase; }
+:root:not([data-look="bw"]) .bio h1, :root:not([data-look="bw"]) .pj h2 em {
+  background: linear-gradient(180deg, #5a4626 0%, #2a2114 45%, #1c160c 55%, #4a3a20 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 :root:not([data-look="bw"]) .bio .ph { padding: .5cqw; background: linear-gradient(135deg, #775a3a, #f0dcb4 35%, #9b785a 60%, #d6b88e 85%, #775a3a); }
 :root:not([data-look="bw"]) .bio p b { font-weight: 600; }
