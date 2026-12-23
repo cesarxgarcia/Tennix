@@ -697,10 +697,12 @@ const MODELS = { makehuman: new URLSearchParams(location.search).has('oldp') ? '
 if (new URLSearchParams(location.search).has('hum')) P.player.model = 'humanoit';
 if (!MODELS[P.player.model]) P.player.model = 'makehuman';
 const cast = {};
+// v2: the grip set by hand in the viewer (/viewer/, Hand), in place of the fist the page works out; no file: the worked-out fist
+let GRIP = null; try { const r = await fetch('player2/grip.json', { cache: 'no-store' }); if (r.ok) GRIP = await r.json(); } catch {}
 let player, opp; // the near-side player, and the far-side one: the same man, chasing the ball and missing it
 function castFor(k) {
   if (!cast[k]) {
-    const pl = new Player(scene), op = new Player(scene);
+    const pl = new Player(scene), op = new Player(scene); if (k === 'makehuman' && GRIP && GRIP.v === 2) pl.grip = op.grip = GRIP;
     const both = Promise.all([pl.load(MODELS[k]).then(() => pl.colours(P.player)), op.load(MODELS[k]).then(() => op.colours(P.opp))]);
     cast[k] = { pl, op, ready: false };
     both.then(() => { cast[k].ready = true; status('player loaded'); useModel(); }).catch((e) => status('player: ' + e.message, true));

@@ -28,3 +28,7 @@ No longer in the file: the polo shirt, the swimming trunks and punkduck's tennis
   carries it. `poses.json` holds, for each pose, where the loop has every bone and the racket (written out from the loop page, the hips moved over the origin), with the colours and the light: the viewer at `/viewer/` reads it, so it never loads the loop.
 - The catalog's Hand view: finger joint ranges are the normal ranges of motion attributed to the AAOS (fingers: knuckle 90 closed
   and 45 back, 25 to either side, middle joint 100, tip joint 90; thumb: knuckle 50, tip joint 80, 70 away from the palm).
+
+## The grip (2026-12-23)
+
+`grip.json` is the grip he set by hand in the viewer (`/viewer/`, Hand; Copy pose): every finger joint in degrees from the fingers straight, and the racket's seat in the hand's own frame. The loop reads it in place of the fist it used to work out (`player.js`, `gripFist`); both players hold it. Checked in the loop at 0.124 s, 0.288 s, 1.0 s and on the far player at 0.74 s: the racket sits 0.00 mm and at most 0.01 degrees from the pose, the fingers 0.04 degrees.

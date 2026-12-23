@@ -23,7 +23,7 @@ import { R } from '../ball.js';
 import { paintFelt } from './ballfelt.js';
 import { buildFibres, fibreMaterial } from './fibres.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
-import { Player } from './player.js';
+import { Player, GRIP_AT } from './player.js';
 
 const KEY = 'tnxView2', V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), el = (t, p = {}) => Object.assign(document.createElement(t), p);
 const BACK = new THREE.Color('#7b7f85'), FOV = 30, FLAT = 1.5, BEAM0 = 18.5; // a plain mid grey: the black frame, the white strings and the yellow ball all read on it. BEAM0: the frame's depth at the tip as built, in mm
@@ -148,7 +148,9 @@ const ROWS = {
 };
 const FOUR = ['index', 'middle', 'ring', 'pinky'];
 const rowsOf = (g) => ROWS[g] || ROWS.finger;
-function handStart() { // the grip the loop closes by itself, read into these joints: where you start from
+let SAVED = null; try { const r = await fetch(new URL('../../player2/grip.json', import.meta.url), { cache: 'no-store' }); if (r.ok) SAVED = await r.json(); } catch (e) { /* none saved */ }
+function handStart() { // where you start from: the grip the loop holds (player2/grip.json); with none saved, the fist the loop closes by itself, read into these joints
+  if (SAVED && SAVED.v === 2) return JSON.parse(JSON.stringify(SAVED));
   const k = DATA.kks || {}, A = { index: [62, 88, 55], middle: [70, 95, 60], ring: [74, 95, 58], pinky: [78, 92, 52] }, r = Math.round, o = { v: 2, seat: { roll: 0, tilt: 0, yaw: 0, along: 0, deep: 0, side: 0 } };
   for (const f in A) { const q = k[f] || 1; o[f] = { k: r(Math.min(90, A[f][0] * q)), s: 0, m: r(Math.min(100, A[f][1] * q)), t: r(Math.min(90, A[f][2] * q)) }; }
   const q = Math.min(1, k.middle || 1); o.thumb = { a: r(18 * q), x: 0, w: 0, m: r(32 * q), t: r(30 * q) }; return o;
@@ -158,7 +160,7 @@ const HV = { free: 'Free', side: 'Side', front: 'Front', back: 'Back' }, hview =
 const hp = el('div'), hin = {};
 hp.style.cssText = 'position:absolute;top:10px;right:10px;bottom:10px;width:300px;z-index:6;overflow:auto;padding:8px 10px;background:rgba(21,23,26,.84);color:#fff;font:12px/1.2 system-ui,sans-serif;border-radius:6px;display:none';
 { const top = el('div'); top.style.cssText = 'display:flex;gap:6px;margin-bottom:4px';
-  const reset = el('button', { textContent: 'Start again', title: 'Back to the grip the loop closes by itself' }), copy = el('button', { textContent: 'Copy pose', title: 'Every value here, as text' });
+  const reset = el('button', { textContent: 'Start again', title: 'Back to the grip the loop holds' }), copy = el('button', { textContent: 'Copy pose', title: 'Every value here, as text' });
   reset.addEventListener('click', () => { st.hand = handStart(); fill(); sync(); apply(); });
   copy.addEventListener('click', () => { const t = JSON.stringify(st.hand); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { copy.textContent = 'Copied'; }, () => { window.prompt('The pose', t); }); setTimeout(() => { copy.textContent = 'Copy pose'; }, 1200); });
   top.append(reset, copy); hp.appendChild(top);
@@ -181,49 +183,20 @@ hp.style.cssText = 'position:absolute;top:10px;right:10px;bottom:10px;width:300p
   frame.appendChild(hp); }
 function fill() { if (!st.hand) return; for (const [id, [inp, out, unit]] of Object.entries(hin)) { const [g, k] = id.split('.'), v = g === 'all' ? Math.round(FOUR.reduce((a, f) => a + st.hand[f][k], 0) / 4) : (st.hand[g] || {})[k] || 0; inp.value = v; out.textContent = +(+v).toFixed(1) + (unit === '°' ? '°' : ' mm'); } }
 fill();
-let AX = null;
-function handAxes() { // each finger bone's own axes, read once with the fingers at rest: closing (toward the palm), sideways, and along itself
-  const B = pl.B, wp = (b) => b.getWorldPosition(V()), wq = (b) => b.getWorldQuaternion(Qt());
-  const names = Object.keys(DIGITS).flatMap((f) => [1, 2, 3].map((i) => `${f}_0${i}_r`)), was = names.map((n) => B[n].quaternion.clone());
-  for (const n of names) B[n].quaternion.copy(pl.restL[n]); B.hand_r.updateMatrixWorld(true);
-  const hq = wq(B.hand_r), n = pl.hand.palm.clone().negate().applyQuaternion(hq), lat = pl.hand.lat.clone().applyQuaternion(hq); // out of the palm; little finger to index
-  const pad = wp(B.middle_01_r).addScaledVector(n, 0.04), ax = {}; // the thumb's last two joints close toward here: in front of the palm, under the middle finger
-  for (const f of Object.keys(DIGITS)) for (let i = 1; i <= 3; i++) {
-    const key = `${f}_0${i}_r`, b = B[key], kid = i < 3 ? B[`${f}_0${i + 1}_r`] : b.children.find((c) => c.isBone);
-    const p = wp(b), d = (kid ? wp(kid).sub(p) : p.clone().sub(wp(B[`${f}_0${i - 1}_r`]))).normalize(), qi = wq(b).invert(), loc = (v) => v.clone().applyQuaternion(qi).normalize();
-    let flex = V().crossVectors(d, n).normalize();
-    if (f === 'thumb' && i > 1) { const t = pad.clone().sub(p); flex = V().crossVectors(d, t.addScaledVector(d, -t.dot(d)).normalize()).normalize(); }
-    const sd = Math.sign(V().crossVectors(n, d).dot(lat)) || 1; // sideways: + toward the thumb (the thumb itself: + across the palm, toward the fingers)
-    ax[key] = { flex: loc(flex), side: loc(n.clone().multiplyScalar(f === 'thumb' ? -sd : sd)), twist: loc(d) };
-  }
-  names.forEach((nm, i) => B[nm].quaternion.copy(was[i])); B.hand_r.updateMatrixWorld(true); return ax;
-}
-function poseHand() {
-  const B = pl.B, h = st.hand, R = (axis, deg) => Qt().setFromAxisAngle(axis, deg * D2R); AX = AX || handAxes();
-  for (const f of Object.keys(DIGITS)) {
-    const v = h[f], n = (i) => `${f}_0${i}_r`, a = (i) => AX[n(i)], q = B[n(1)].quaternion.copy(pl.restL[n(1)]);
-    if (f === 'thumb') q.multiply(R(a(1).side, v.x)).multiply(R(a(1).flex, v.a)).multiply(R(a(1).twist, v.w)); else q.multiply(R(a(1).side, v.s)).multiply(R(a(1).flex, v.k));
-    B[n(2)].quaternion.copy(pl.restL[n(2)]).multiply(R(a(2).flex, v.m)); B[n(3)].quaternion.copy(pl.restL[n(3)]).multiply(R(a(3).flex, v.t));
-  }
-  B.hand_r.updateMatrixWorld(true);
-  seatRacket();
+function poseHand() { // the fingers, then the racket (the same code the loop reads the grip with: player.js)
+  for (const [n, q] of Object.entries(pl.gripQuats(st.hand))) pl.B[n].quaternion.copy(q);
+  pl.B.hand_r.updateMatrixWorld(true); seatRacket();
 }
 // The hand's own frame, in the world: e1 across the palm (little finger to index: where the handle lies), e3 out of the palm,
-// e2 square to both; f toward the fingertips; G where the grip sits with every slider at 0: 0.8 of the way from the wrist to the
-// middle knuckle, 30 mm in front of the palm's bones; HB the frame as a turn.
-const HF = { e1: V(), e2: V(), e3: V(), f: V(), G: V(), HB: Qt() }, GRIP = 0.07; // GRIP: the point of the racket that sits there, 70 mm up from the butt
-function handFrame() {
-  const B = pl.B, hq = B.hand_r.getWorldQuaternion(Qt()), w = B.hand_r.getWorldPosition(V());
-  HF.e1.copy(pl.hand.lat).applyQuaternion(hq).normalize(); HF.e3.copy(pl.hand.palm).negate().applyQuaternion(hq).normalize(); HF.e2.crossVectors(HF.e3, HF.e1).normalize();
-  HF.f.copy(pl.hand.fing).applyQuaternion(hq).normalize(); HF.G.copy(w).lerp(B.middle_01_r.getWorldPosition(V()), 0.8).addScaledVector(HF.e3, 0.03);
-  HF.HB.setFromRotationMatrix(m4.makeBasis(HF.e1, HF.e2, HF.e3)); return HF;
-}
-const seatQ = (e) => Qt().setFromEuler(new THREE.Euler(e.roll * D2R, e.tilt * D2R, e.yaw * D2R, 'ZYX')); // roll about the handle itself, then tilt, then the swing in the palm
+// f toward the fingertips; G where the grip sits with every slider at 0; HB the frame as a turn.
+const HF = { e1: V(), e3: V(), f: V(), G: V(), HB: Qt() };
 function seatRacket() { // the racket where the six values put it; the handles sit on its grip point
-  const F = handFrame(), e = st.hand.seat, g = racket, P = F.G.clone().addScaledVector(F.e1, e.along / 1000).addScaledVector(F.e3, -e.deep / 1000).addScaledVector(F.f, e.side / 1000);
-  g.scale.setScalar(1); g.quaternion.copy(F.HB).multiply(seatQ(e)); g.position.copy(P).sub(V(ends().butt + GRIP, 0, 0).applyQuaternion(g.quaternion)); g.updateMatrixWorld(true);
-  if (!drag) { grip.position.copy(P); grip.quaternion.copy(F.HB); grip.updateMatrixWorld(true); }
+  const B = pl.B, hq = B.hand_r.getWorldQuaternion(Qt()), w = B.hand_r.getWorldPosition(V()), S = pl.seat(st.hand.seat), g = racket, P = S.P.clone().applyQuaternion(hq).add(w);
+  HF.e1.copy(S.F.e1).applyQuaternion(hq); HF.e3.copy(S.F.e3).applyQuaternion(hq); HF.f.copy(S.F.f).applyQuaternion(hq); HF.G.copy(S.F.G).applyQuaternion(hq).add(w); HF.HB.copy(hq).multiply(S.F.Bq);
+  g.scale.setScalar(1); g.quaternion.copy(hq).multiply(S.q); g.position.copy(P).sub(V(ends().butt + GRIP_AT, 0, 0).applyQuaternion(g.quaternion)); g.updateMatrixWorld(true);
+  if (!drag) { grip.position.copy(P); grip.quaternion.copy(HF.HB); grip.updateMatrixWorld(true); }
 }
+const seatQ = (e) => Qt().setFromEuler(new THREE.Euler(e.roll * D2R, e.tilt * D2R, e.yaw * D2R, 'ZYX'));
 // the handles on the racket, in a locked view: three arrows that slide it along the hand's axes, and a circle that turns it about the line you look along
 const grip = new THREE.Object3D(); scene.add(grip);
 let drag = false, E0 = Qt();
