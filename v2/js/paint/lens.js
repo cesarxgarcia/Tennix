@@ -22,10 +22,12 @@ const AIR = { uniforms: { tScene: { value: null }, tDepth: { value: null }, tAO:
     uniform mat4 uRe; uniform float uBlur; uniform float uMax; uniform float uNear; uniform float uFar; uniform float uFocus; uniform float uSoft; uniform float uAspect; varying vec2 vUv;
     float zAt(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, uNear, uFar); }
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float softAt(vec2 uv) { float z = zAt(uv); return min(0.012, abs(z - uFocus) / max(z, 0.01) * 0.02) * uSoft; }
     void main() {
       vec4 c = texture2D(tScene, vUv); vec3 s = c.rgb; float d = texture2D(tDepth, vUv).x;
       if (uSoft > 0.01) { // focus: sharp at the ball, softer the further from it in depth
-        float z = -perspectiveDepthToViewZ(d, uNear, uFar), r = min(0.012, abs(z - uFocus) / max(z, 0.01) * 0.02) * uSoft;
+        // v2: the depth has one value a pixel, so a pixel half on the ball's edge counted as background and was blurred away: the ball's outline came out in steps. A pixel beside something sharp now stays sharp
+        float r = min(softAt(vUv), min(min(softAt(vUv + vec2(uPx.x, 0.0)), softAt(vUv - vec2(uPx.x, 0.0))), min(softAt(vUv + vec2(0.0, uPx.y)), softAt(vUv - vec2(0.0, uPx.y)))));
         if (r > 0.0006) { float a0 = hash(gl_FragCoord.xy) * 6.2832, n = 1.0;
           for (int i = 0; i < 12; i++) { float f = (float(i) + 0.5) / 12.0, a = a0 + float(i) * 2.39996; vec2 o = vec2(cos(a) / uAspect, sin(a)) * sqrt(f) * r;
             float zs = zAt(vUv + o), k = smoothstep(0.0, r, min(0.012, abs(zs - uFocus) / max(zs, 0.01) * 0.02) * uSoft) + 0.03; // a sharp thing doesn't spread: the ball doesn't bleed into the blur behind it

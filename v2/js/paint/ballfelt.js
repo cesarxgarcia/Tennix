@@ -87,7 +87,7 @@ export function paintFelt(out, o) {
     // fibres: how tall the nap stands here (none on the rubber, thinning toward the groove)
     const fu = (1 - sm) * Math.min(1, Math.max(0, (seam[i] - half) / (1.2 / R))) * (0.35 + 0.65 * hair[i]);
     Fu.data[j] = Fu.data[j + 2] = fu * 255; Fu.data[j + 3] = 255;
-    Fu.data[j + 1] = Math.min(1, Math.max(0, (mot[i] - 0.3) * 2.4)) * (0.55 + 0.45 * fi) * (1 - 0.35 * sm) * 255; // v2: where court dust sits in the nap: in patches about 1 cm across, thinner on the rubber
+    Fu.data[j + 1] = (0.55 + 0.45 * Math.min(1, Math.max(0, (mot[i] - 0.3) * 2.4))) * (0.7 + 0.3 * fi) * (0.35 + 0.65 * Math.min(1, Math.max(0, (seam[i] - half) / (3.5 / R)))) * 255; // v2: where court dust sits in the nap: in patches about 1 cm across, thinner on the rubber
     const shn = (1 - sm) * (1 - ia * 0.7) * (0.75 + fuzz * 0.25);
     Sh.data[j] = Math.min(255, f[0] * shn * 1.05); Sh.data[j + 1] = Math.min(255, f[1] * shn * 1.05); Sh.data[j + 2] = Math.min(255, f[2] * shn); Sh.data[j + 3] = 255;
   }
