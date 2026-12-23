@@ -19,7 +19,8 @@ const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0
 // o: { count, len (mm), lean (deg), curl (deg), seamW (mm) }; R: ball radius (m)
 export function buildFibres(o, R) {
   seed = 7;
-  const n = o.count, SEG = 3, verts = n * SEG * 2;
+  const n = o.count, SEG = 4, // v2: four pieces a strand, so it can curl
+    v2 = o.flat != null, verts = n * SEG * 2;
   const pos = new Float32Array(verts * 3), col = new Float32Array(verts * 3), nrm = new Float32Array(verts * 3), tng = new Float32Array(verts * 3), hh = new Float32Array(verts);
   const half = o.seamW / 2 / (R * 1000), V = THREE.Vector3;
   const d = new V(), t = new V(), b = new V(), f = new V(), p = new V(), q = new V(), flow = new V();
@@ -34,26 +35,34 @@ export function buildFibres(o, R) {
     const fx = d.x * 6, fy = d.y * 6, fz = d.z * 6;
     flow.set(-d.z, 0.35, d.x).multiplyScalar(1.4).add(new V(vn(fx, fy, fz) - 0.5, vn(fx + 31, fy, fz) - 0.5, vn(fx, fy + 57, fz) - 0.5));
     flow.addScaledVector(d, -flow.dot(d)); if (flow.lengthSq() < 1e-6) flow.set(1, 0, 0).addScaledVector(d, -d.x);
-    t.copy(flow).normalize().applyAxisAngle(d, (rnd() - 0.5) * 0.7); // each fibre strays a little off the comb
+    t.copy(flow).normalize().applyAxisAngle(d, (rnd() - 0.5) * (o.tangle ?? 0.7)); // each fibre strays a little off the comb
     // near the seam the nap leans away from the groove's edge, over it
-    const stray = rnd() < (o.stray ?? 0), len = o.len / 1000 * (stray ? 1.5 + rnd() : 0.6 + rnd() * 0.8) * Math.min(1, 0.5 + (s.seam - half) * R * 1000 / 2) * (1 - s.ink * (0.65 - o.bleed * 0.4)); // inked fibres lie flatter
-    const lean = THREE.MathUtils.degToRad(o.lean * (stray ? 0.25 + rnd() * 0.5 : 0.6 + rnd() * 0.8)), curl = THREE.MathUtils.degToRad(o.curl * (rnd() * 2 - 1));
+    const stray = rnd() < (o.stray ?? 0), len = o.len / 1000 * (stray ? 0.8 + rnd() * 0.8 : 0.6 + rnd() * 0.8) * Math.min(1, 0.5 + (s.seam - half) * R * 1000 / 2) * (1 - s.ink * (v2 ? 0.5 : 0.65 - o.bleed * 0.4)); // inked fibres lie flatter
+    // v2: felt is a mat. Its fibres lie against the ball, each a little curl, pointing every which way; the few that work loose are curled wisps, not spikes
+    const lean = THREE.MathUtils.degToRad(v2 ? (stray ? 55 + rnd() * 30 : o.flat * (0.92 + rnd() * 0.12)) : o.lean * (0.6 + rnd() * 0.8));
+    const curl = THREE.MathUtils.degToRad(v2 ? (rnd() < 0.5 ? -1 : 1) * (stray ? 120 + rnd() * 160 : o.curl2 * (0.4 + rnd() * 0.6)) : o.curl * (rnd() * 2 - 1)), hook = stray ? THREE.MathUtils.degToRad(90 + rnd() * 150) : 0;
     f.copy(d).multiplyScalar(Math.cos(lean)).addScaledVector(t, Math.sin(lean)).normalize();
     b.crossVectors(d, t).normalize();
     p.copy(d).multiplyScalar(R - 0.0002); // rooted just under the surface
     const c = s.rgb.map(lin), cf = s.felt.map(lin), dark = 0.95 + rnd() * 0.1, seep = s.ink * o.bleed * 0.8; // toward its tip an inked fibre shows its own felt through the ink
+    // v2: the mark is stamped onto the felt after it is combed, so a fibre is inked wherever it lies under the stamp, not by where it is rooted
+    const inkC = v2 && o.ink ? [1, 3, 5].map((i) => parseInt(o.ink.slice(i, i + 2), 16) / 255) : null, base = s.ink > 0.3 ? s.felt : s.rgb; // the ink darkens the felt's own colour, as on the felt under it
     // printed fibres are glued down by the ink: they lie short and flat, so the CG stays crisp
     for (let j = 0; j < SEG; j++) {
       q.copy(p).addScaledVector(f, len / SEG);
       for (const [P, h] of [[p, j / SEG], [q, (j + 1) / SEG]]) {
         pos[k * 3] = P.x; pos[k * 3 + 1] = P.y; pos[k * 3 + 2] = P.z;
-        const m = seep * h; col[k * 3] = (c[0] + (cf[0] - c[0]) * m) * dark; col[k * 3 + 1] = (c[1] + (cf[1] - c[1]) * m) * dark; col[k * 3 + 2] = (c[2] + (cf[2] - c[2]) * m) * dark;
+        if (inkC) { const pl = Math.hypot(P.x, P.y, P.z), iv = Math.min(1, feltAt([P.x / pl, P.y / pl, P.z / pl]).ink * 1.15);
+          for (let a = 0; a < 3; a++) col[k * 3 + a] = lin(base[a] * (1 - iv * (1 - inkC[a]))) * dark; }
+        else { const m = seep * h; col[k * 3] = (c[0] + (cf[0] - c[0]) * m) * dark; col[k * 3 + 1] = (c[1] + (cf[1] - c[1]) * m) * dark; col[k * 3 + 2] = (c[2] + (cf[2] - c[2]) * m) * dark; }
         nrm[k * 3] = d.x; nrm[k * 3 + 1] = d.y; nrm[k * 3 + 2] = d.z;
         tng[k * 3] = f.x; tng[k * 3 + 1] = f.y; tng[k * 3 + 2] = f.z; hh[k] = h; k++;
       }
       // the strand droops further over and curls sideways as it goes
-      f.addScaledVector(t, 0.35 * Math.sin(lean)).applyAxisAngle(d, curl / SEG).normalize();
-      if (f.dot(d) < 0.08) f.addScaledVector(d, 0.08 - f.dot(d)).normalize(); // never into the ball
+      if (v2) { f.applyAxisAngle(d, curl / SEG); if (stray) f.applyAxisAngle(b, hook / SEG); else f.addScaledVector(d, -0.1); f.normalize(); // round in a curl; a loose one hooks back over toward the ball
+        const lo = stray ? -0.6 : 0.02; if (f.dot(d) < lo) f.addScaledVector(d, lo - f.dot(d)).normalize(); }
+      else { f.addScaledVector(t, 0.35 * Math.sin(lean)).applyAxisAngle(d, curl / SEG).normalize();
+        if (f.dot(d) < 0.08) f.addScaledVector(d, 0.08 - f.dot(d)).normalize(); } // never into the ball
       p.copy(q);
     }
   }
@@ -83,7 +92,7 @@ export function fibreMaterial() {
         float th = dot(vT, Hh), spec = pow(sqrt(max(0.0, 1.0 - th * th)), 80.0) * lit;
         float far = smoothstep(0.5, 2.0, length(cameraPosition - vW));  // past a metre or two a strand is under a pixel: show the felt's even tone, not specks
         float ao = mix(mix(0.72, 1.0, vH), 0.95, far);                   // a little shaded at the root by its neighbours
-        vec3 c = mix(vC, soilCol, soil * 0.6) * mix(1.0, 0.98, far) * ao * (amb + sunCol * wrap * lit * 0.318) + sunCol * spec * shine * 0.06 * vH * (1.0 - far);
+        vec3 c = mix(vC, soilCol, soil * 0.6 * smoothstep(0.02, 0.2, max(vC.r, vC.g))) * mix(1.0, 0.98, far) /* dust shows on the felt, hardly on the ink */ * ao * (amb + sunCol * wrap * lit * 0.318) + sunCol * spec * shine * 0.06 * vH * (1.0 - far);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

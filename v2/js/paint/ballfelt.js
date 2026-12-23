@@ -53,7 +53,7 @@ export function paintFelt(out, o) {
   const ul = (u + 0.5) % 1; // the far-side patch: the logo that shows in the close-up
   for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); if (o.flip) lg.rotate(Math.PI); lg.fillText('CG', 0, 0); lg.restore(); } // one logo; turned over (flip) when the spin would bring it to the camera upside down
   const logo = lg.getImageData(0, 0, W, H).data;
-  const f = rgb(o.felt), k = rgb(o.ink); FELT = f; const rub = [222, 217, 198]; // v2: cream rubber, not white: in the sun the white one burnt out to a plastic stripe
+  const f = rgb(o.felt), k = rgb(o.ink); FELT = f; const rub = [178, 176, 166]; // v2: cream rubber, not white: in the sun the white one burnt out to a plastic stripe
   const half = o.seamW / 2 / R, edge = 0.5 / R; // seam half-width and its soft edge, radians
   const C = new ImageData(W, H), Bm = new ImageData(W, H), Ro = new ImageData(W, H), Sh = new ImageData(W, H), Dp = new ImageData(W, H), Fu = new ImageData(W, H);
   for (let i = 0; i < N; i++) {
@@ -72,7 +72,7 @@ export function paintFelt(out, o) {
     // rubber seam
     r += (rub[0] * (0.97 + fuzz * 0.01) - r) * sm; g += (rub[1] * (0.97 + fuzz * 0.01) - g) * sm; b += (rub[2] * (0.97 + fuzz * 0.01) - b) * sm;
     // a thin shadow where the felt meets the groove
-    const lip = Math.exp(-Math.pow((seam[i] - half - 0.6 / R) / (0.5 / R), 2)) * 0.18;
+    const lip = Math.exp(-Math.pow((seam[i] - half - 0.6 / R) / (0.5 / R), 2)) * (o.lip ?? 0.18);
     r *= 1 - lip; g *= 1 - lip; b *= 1 - lip;
     const j = i * 4;
     C.data[j] = Math.min(255, r); C.data[j + 1] = Math.min(255, g); C.data[j + 2] = Math.min(255, b); C.data[j + 3] = 255;
