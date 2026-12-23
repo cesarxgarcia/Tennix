@@ -32,17 +32,17 @@ export function paintClay(cv, hcv, M, C, o, lines) {
   const g = cv.getContext('2d'), hg = hcv.getContext('2d'), W = cv.width, H = cv.height, { X, Z, sx } = M, L = C.half;
   const [br, bg, bb] = rgbOf(o.base), n = vnoise(301), n2 = vnoise(302), r = rng(9090);
   const busy = (x, z) => Math.exp(-((x / 3) ** 2) - (((Math.abs(z) - L - 0.6) / 1.6) ** 2)) + 0.35 * Math.exp(-(((Math.abs(x) - 4.2) / 1.2) ** 2) - (((Math.abs(z) - L + 1) / 3) ** 2));
-  const tone = field(M, (x, z) => 1 + 0.035 * (fbm(n, x / 2.5, z / 2.5, 4) - 0.5) * 2 + 0.03 * (fbm(n2, x * 1.4, z * 1.4, 3) - 0.5) * 2 - 0.05 * busy(x, z)
+  const tone = field(M, (x, z) => 1 + 0.075 * (fbm(n, x / 2.5, z / 2.5, 4) - 0.5) * 2 + 0.045 * (fbm(n2, x * 1.4, z * 1.4, 3) - 0.5) * 2 - 0.05 * busy(x, z)
     - 0.12 * Math.exp(-Math.min(M.RW - Math.abs(x), M.RL - Math.abs(z)) / 0.8) - 0.45 * (o.corners ?? 1) * cornerAt(x, z, M, true)); // compacted and darker where they play; darker by the walls, darkest in the corners
   const damp = field(M, (x, z) => sstep(0.58, 0.75, fbm(n2, x / 4 + 9, z / 4, 4))); // watered unevenly: damp patches a touch deeper red
   // brushed: the drag net leaves faint long strokes down the court
-  const brush = field(M, (x, z) => 0.007 * Math.sin((x + 0.4 * fbm(n, x * 0.3, z * 0.05, 2)) * Math.PI / 0.55), 512, 512);
+  const brush = field(M, (x, z) => { const xx = x + 0.5 * fbm(n, x * 0.3, z * 0.05, 2); return 0.022 * Math.sin(xx * Math.PI / 0.9) + 0.012 * Math.sin(xx * Math.PI / 0.225 + 1.3); }, 512, 512); // v2: the net is 2 m wide: lanes 1.8 m across, with a finer stroke inside each, strong enough to read from above
   const img = g.createImageData(W, H), himg = hg.createImageData(W, H);
   for (let j = 0; j < H; j++) { const z = (j + 0.5) / H * 2 * M.RL - M.RL;
     for (let i = 0; i < W; i++) { const x = (i + 0.5) / W * 2 * M.RW - M.RW, q = (j * W + i) * 4;
       const gr = hash(i, j, 1), gk = gr < 0.08 * o.grain ? 0.8 : gr > 1 - 0.06 * o.grain ? 1.18 : 1 + (hash(i, j, 2) - 0.5) * 0.1 * o.grain; // a grain of brick: darker or paler
       const k = tone(x, z) * (1 + brush(x, z)) * gk, d = damp(x, z);
-      img.data[q] = Math.min(255, br * k * (1 - 0.03 * d)); img.data[q + 1] = Math.min(255, bg * k * (1 - 0.06 * d)); img.data[q + 2] = Math.min(255, bb * k * (1 - 0.05 * d)); img.data[q + 3] = 255;
+      img.data[q] = Math.min(255, br * k * (1 - 0.07 * d)); img.data[q + 1] = Math.min(255, bg * k * (1 - 0.13 * d)); img.data[q + 2] = Math.min(255, bb * k * (1 - 0.11 * d)); img.data[q + 3] = 255;
       const hv = 128 + (hash(i, j, 3) - 0.5) * 3 * o.grain + (gk - 1) * 5; himg.data[q] = himg.data[q + 1] = himg.data[q + 2] = hv; himg.data[q + 3] = 255;
     } }
   g.putImageData(img, 0, 0); hg.putImageData(himg, 0, 0);
@@ -138,10 +138,10 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
   for (let j = 0; j < H; j++) { const z = (j + 0.5) / H * 2 * M.RL - M.RL;
     for (let i = 0; i < W; i++) { const x = (i + 0.5) / W * 2 * M.RW - M.RW, q = (j * W + i) * 4;
       const cn = corner(x, z), band = Math.floor((z + wob(x, z) + 0.3) / o.stripeW) & 1, st = 1 + (band ? 0.045 : -0.045) * o.stripes * (1 - cn) + lawn(x, z) * (1 + 1.5 * cn), hu = (hueF(x, z) - 0.5) * 2; // band, clumps and patches; in the corners the stripes go and it gets patchy
-      const w = worn(x, z), b = bare(x, z), h1 = hash(i, j, 5), h2 = hash(i, j, 6);
-      const blade = 0.93 + h1 * (0.14 + 0.4 * cn), yel = h2 < 0.05 + 0.12 * cn ? 1 : 0; // each pixel a few blades: some lighter, the odd yellow one (more of them, and dead ones, in the corners)
+      const w = worn(x, z), b = bare(x, z), ci = i >> 2, fi = (i & 3) / 4, h1 = 0.6 * (hash(ci, j, 5) * (1 - fi) + hash(ci + 1, j, 5) * fi) + 0.4 * hash(i >> 1, j >> 1, 15), h2 = hash(ci, j, 6); // v2: the grain is short streaks along the mowing (blades lying one way), a few centimetres long: single-pixel static read as television snow
+      const blade = 0.95 + h1 * (0.10 + 0.4 * cn), yel = h2 < 0.02 + 0.12 * cn ? 1 : 0; // some blades lighter, the odd yellow one (more of them, and dead ones, in the corners)
       let cr = gr0 * blade * st * (1 + 0.1 * hu), cg = gg0 * blade * st, cb = gb0 * blade * st * (1 - 0.12 * hu); // some patches yellower, some bluer
-      if (yel) { cr = cr * 0.6 + yr * 0.4; cg = cg * 0.6 + yg * 0.4; cb = cb * 0.6 + yb * 0.4; }
+      if (yel) { cr = cr * 0.75 + yr * 0.25; cg = cg * 0.75 + yg * 0.25; cb = cb * 0.75 + yb * 0.25; }
       const ww = w * (1 - 0.5 * st + 0.5); // worn grass: thin, pale, dry; the stripes fade out
       cr += (yr * blade - cr) * ww * 0.6; cg += (yg * blade - cg) * ww * 0.6; cb += (yb * blade - cb) * ww * 0.6;
       const bb = b * sstep(0.3, 0.55, tuft(x, z) + 0.25 * b) * (0.7 + 0.6 * h2); // earth, with tufts and blades of grass left in it
@@ -150,7 +150,7 @@ export function paintGrass(cv, hcv, M, C, o, lines) {
       if (cn > 0.02) { const m = 0.45 * cn; cr += (66 - cr) * m; cg += (80 - cg) * m; cb += (36 - cb) * m; } // duller, olive, unkempt
       if (cn > 0.05 && hash(i, j, 9) < 0.06 * cn) { cr = cr * 0.5 + 62; cg = cg * 0.5 + 54; cb = cb * 0.5 + 30; } // dead blades and bits of leaf
       img.data[q] = Math.min(255, cr * tn); img.data[q + 1] = Math.min(255, cg * tn); img.data[q + 2] = Math.min(255, cb * tn); img.data[q + 3] = 255;
-      const hv = 128 + (h1 - 0.5) * (8 + 22 * cn) * (1 - b) + (hash(i, j, 8) - 0.5) * 4 * b - 6 * b; himg.data[q] = himg.data[q + 1] = himg.data[q + 2] = hv; himg.data[q + 3] = 255;
+      const hv = 128 + (h1 - 0.5) * (5 + 22 * cn) * (1 - b) + (hash(i, j, 8) - 0.5) * 4 * b - 6 * b; himg.data[q] = himg.data[q + 1] = himg.data[q + 2] = hv; himg.data[q + 3] = 255;
     } }
   g.putImageData(img, 0, 0); hg.putImageData(himg, 0, 0);
   // the lines, painted on the grass; where it's worn the paint is patchy and earth-stained

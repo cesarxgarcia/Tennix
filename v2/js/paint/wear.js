@@ -112,7 +112,7 @@ export function macroMap(cv, M, C, o) {
       const d = Math.hypot(i - cx, j - cz) / rp; if (d < 1) arr[j * W + i] *= 1 + amt * (1 - d * d) ** 2; } };
   const nT = vnoise(11), nF = vnoise(23); // light and dark in uneven shapes and sizes, not round blobs of one size
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = i / kx - M.RW, z = j / kz - M.RL;
-    tone[j * W + i] *= 1 + o.patches * 0.2 * (fbm(nT, x / 6 + 0.3 * fbm(nT, x / 3, z / 3, 2), z / 6, 5) - 0.5) * 2; }
+    tone[j * W + i] *= 1 + o.patches * 0.07 * (fbm(nT, x / 6 + 0.3 * fbm(nT, x / 3, z / 3, 2), z / 6, 5) - 0.5) * 2; }
   // squeegee passes: the coat went on in long strokes down the court, each a touch lighter or darker
   const rs = rng(4242), bands = []; for (let x = -M.RW; x < M.RW;) { const w = 0.35 + rs() * 0.6; bands.push([x, x + w, (rs() - 0.5) * 0.06 * (o.streaks ?? 1)]); x += w * (0.7 + rs() * 0.4); }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const z = j / kz - M.RL, x = i / kx - M.RW + (fbm(nT, i / kx * 0.8, z * 0.12, 2) - 0.5) * 0.3;
@@ -215,6 +215,6 @@ export function fadeField(x, z, C, o, n) {
   const busy = Math.exp(-((x / 2.6) ** 2) - (((Math.abs(z) - L - 0.4) / 1.6) ** 2)) + 0.28 * Math.exp(-((x / 1.6) ** 2) - (((Math.abs(z) - C.svc) / 1.0) ** 2));
   let pud = 0; for (const [px, pz, pr] of PUDDLES) { const d = Math.hypot((x - px) / pr, (z - pz) / (pr * 0.7)) + (fbm(n, x * 0.9 + px, z * 0.9 - pz, 3) - 0.5) * 0.9;
     pud = Math.max(pud, 1 - sstep(0.35, 1.25, d)); } // dried puddles: a pale silt film that thins out to nothing at the edge
-  return Math.min(1, (o.stains ?? 1) * 0.28 * pud + o.fade * (0.32 * sun + 0.3 * busy * (0.35 + 1.3 * (fbm(n, x * 1.3, z * 1.3, 4) - 0.25))));
+  return Math.min(1, (o.stains ?? 1) * 0.12 * pud + o.fade * (0.11 * sun + 0.3 * busy * (0.35 + 1.3 * (fbm(n, x * 1.3, z * 1.3, 4) - 0.25))));
 }
 export { vnoise, fbm, rng };

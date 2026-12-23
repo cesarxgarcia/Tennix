@@ -333,7 +333,7 @@ function bakeBands() { // the mowing bands and the bare earth as a small picture
   const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; GU.uBand.value = t;
 }
 function paintSurface(k) {
-  const S = SURF[k], o = P[k], key = JSON.stringify(o); S.mat.roughness = o.rough; S.mat.normalScale.setScalar(o.relief);
+  const S = SURF[k], o = P[k], key = JSON.stringify(o); S.mat.roughness = o.rough; S.mat.normalScale.setScalar(o.relief * (k === 'grass' ? 0.45 : 1)); // v2: at full strength the lawn's relief lit every pixel its own way and the grass read as static
   if (key === S.key) return; S.key = key;
   const sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
   const M = { X: (x) => (x + RW) * sx, Z: (z) => (z + RL) * sz, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
