@@ -1126,4 +1126,4 @@ setPlaying(UI.playing);
 layout();
 status('ready');
 // v2 viewer: ?paint&view swaps the loop's camera for one you drive round the ball, the player or the racket (viewer.js)
-if (new URLSearchParams(location.search).has('view')) import('./viewer.js');
+if (new URLSearchParams(location.search).has('view') || window.__catalog) import('./viewer.js');

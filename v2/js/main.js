@@ -31,7 +31,7 @@ const U = Object.assign(
 );
 U.playing = false;
 // ?paint: the paint view. It reads setup.json and plays the loop, and never writes it.
-const PAINT = new URLSearchParams(location.search).has('paint');
+const PAINT = new URLSearchParams(location.search).has('paint') || !!window.__catalog; // /catalog is the painted page's objects, in the viewer
 if (PAINT) document.documentElement.classList.add('paint');
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 setTheme(darkMQ.matches ? 'dark' : 'light'); // follows the system
