@@ -8,12 +8,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // v2, 12-23: the racket is a model made in Blender (v2/racket/racket.glb), in this same frame with the bed's centre at its
-// origin: the frame's real section with its grommet channel, a bumper guard over the tip, grommet strips and a barrel at
-// every string hole, the string running outside the frame from hole to hole, the strings where the real racket's photo
-// has them, a Head-shaped handle with the overgrip wound on as tape, and the measured butt cap. Its five materials are
-// named as the ones below, so the settings colour it as before. If the file can't be read, the code-built racket stands in.
+// origin. Every size is read off photos of the real racket (see v2/racket/CREDITS.md): the outline of the head, throat,
+// shaft, handle and butt cap, all 35 strings, the handle's depth and corners. The head is one smooth surface, no grommets.
+// Its materials are named as the ones below, so the settings colour it as before. If the file can't be read, the
+// code-built racket stands in.
 let MODEL = null;
-try { MODEL = (await new GLTFLoader().loadAsync(new URL('../../racket/racket.glb', import.meta.url).href)).scene; } catch (e) { console.warn('racket model: ' + e.message); }
+let MBOX = null; const BED = { length: 0.3250, width: 0.2461 }; // the bed inside the frame, as measured
+try { MODEL = (await new GLTFLoader().loadAsync(new URL('../../racket/racket.glb', import.meta.url).href)).scene; MBOX = new THREE.Box3().setFromObject(MODEL); } catch (e) { console.warn('racket model: ' + e.message); }
 
 export const SPEC = {
   length: 0.686, headArea: 0.064516, beam: 0.023, mains: 16, crosses: 19,
@@ -102,7 +103,7 @@ export function buildRacketModel(hc, M) {
     const m = MODEL.clone(true); m.position.x = hc; G.add(m);
     if (M.grip.map) { M.grip.map = null; M.grip.needsUpdate = true; } // the wraps are shape now, not a picture
     G.traverse((o) => { if (o.isMesh) { o.material = M[o.material.name] || M.frame; o.castShadow = true; } });
-    G.userData = { tipX, butt, bedLength: 2 * B, bedWidth: 2 * A };
+    G.userData = { tipX: hc + MBOX.max.x, butt: hc + MBOX.min.x, bedLength: BED.length, bedWidth: BED.width }; // the model's own ends: the hand is placed from its butt
     return G;
   }
   const X = (d) => tipX - d; // distance from the tip -> x
