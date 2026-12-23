@@ -138,7 +138,9 @@ const ROWS = {
   seat: [['roll', 'Roll', -180, 180, '°'], ['tilt', 'Tilt', -45, 45, '°'], ['yaw', 'Swing in the palm', -45, 45, '°'], ['along', 'Along the handle', -40, 40, 'mm'], ['deep', 'Into the palm', -20, 20, 'mm'], ['side', 'Across the palm', -20, 20, 'mm']],
   thumb: [['a', 'Away from the palm', -30, 70, '°'], ['x', 'Across the palm', -60, 45, '°'], ['w', 'Twist', -30, 60, '°'], ['m', 'Knuckle', 0, 50, '°'], ['t', 'Tip joint', 0, 80, '°']],
   finger: [['k', 'Knuckle', -45, 90, '°'], ['s', 'Sideways', -25, 25, '°'], ['m', 'Middle joint', 0, 100, '°'], ['t', 'Tip joint', 0, 90, '°']],
+  all: [['k', 'Knuckles', -45, 90, '°'], ['m', 'Middle joints', 0, 100, '°'], ['t', 'Tip joints', 0, 90, '°']], // the four fingers together: each moves by what the slider moves, and keeps its own difference from the others
 };
+const FOUR = ['index', 'middle', 'ring', 'pinky'], LIM = Object.fromEntries(ROWS.finger.map(([k, , min, max]) => [k, [min, max]]));
 const rowsOf = (g) => ROWS[g] || ROWS.finger;
 function handStart() { // the grip the loop closes by itself, read into these joints: where you start from
   const k = DATA.kks || {}, A = { index: [62, 88, 55], middle: [70, 95, 60], ring: [74, 95, 58], pinky: [78, 92, 52] }, r = Math.round, o = { seat: { roll: 0, tilt: 0, yaw: 0, along: 0, deep: 0, side: 0 } };
@@ -152,17 +154,20 @@ hp.style.cssText = 'position:absolute;top:10px;right:10px;bottom:10px;width:300p
   reset.addEventListener('click', () => { st.hand = handStart(); fill(); sync(); apply(); });
   copy.addEventListener('click', () => { const t = JSON.stringify(st.hand); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { copy.textContent = 'Copied'; }, () => { window.prompt('The pose', t); }); setTimeout(() => { copy.textContent = 'Copy pose'; }, 1200); });
   top.append(reset, copy); hp.appendChild(top);
-  for (const [g, name] of [['seat', 'Racket in the hand'], ...Object.entries(DIGITS)]) {
+  for (const [g, name] of [['seat', 'Racket in the hand'], ['all', 'All four fingers'], ...Object.entries(DIGITS)]) {
     const h = el('div', { textContent: name }); h.style.cssText = 'margin:9px 0 3px;font-weight:600'; hp.appendChild(h);
     for (const [k, label, min, max, unit] of rowsOf(g)) {
       const r = el('label'), inp = el('input', { type: 'range', min, max, step: 1 }), out = el('span');
       r.style.cssText = 'display:grid;grid-template-columns:118px 1fr 50px;gap:6px;align-items:center;height:20px'; out.style.cssText = 'font-family:ui-monospace,Menlo,monospace;text-align:right'; inp.style.width = '100%';
-      inp.addEventListener('input', () => { if (!st.hand) return; st.hand[g][k] = +inp.value; out.textContent = inp.value + (unit === '°' ? '°' : ' mm'); sync(); apply(); });
+      inp.addEventListener('input', () => { if (!st.hand) return;
+        if (g === 'all') { const d = +inp.value - (+inp.dataset.at || 0); for (const f of FOUR) st.hand[f][k] = Math.max(LIM[k][0], Math.min(LIM[k][1], st.hand[f][k] + d)); fill(); }
+        else { st.hand[g][k] = +inp.value; out.textContent = inp.value + (unit === '°' ? '°' : ' mm'); if (FOUR.includes(g)) fill(); }
+        sync(); apply(); });
       r.append(el('span', { textContent: label }), inp, out); hp.appendChild(r); hin[g + '.' + k] = [inp, out, unit];
     }
   }
   frame.appendChild(hp); }
-function fill() { if (!st.hand) return; for (const [id, [inp, out, unit]] of Object.entries(hin)) { const [g, k] = id.split('.'), v = (st.hand[g] || {})[k] || 0; inp.value = v; out.textContent = v + (unit === '°' ? '°' : ' mm'); } }
+function fill() { if (!st.hand) return; for (const [id, [inp, out, unit]] of Object.entries(hin)) { const [g, k] = id.split('.'), v = g === 'all' ? Math.round(FOUR.reduce((a, f) => a + st.hand[f][k], 0) / 4) : (st.hand[g] || {})[k] || 0; inp.value = v; inp.dataset.at = v; out.textContent = v + (unit === '°' ? '°' : ' mm'); } }
 fill();
 let AX = null;
 function handAxes() { // each finger bone's own axes, read once with the fingers at rest: closing (toward the palm), sideways, and along itself
