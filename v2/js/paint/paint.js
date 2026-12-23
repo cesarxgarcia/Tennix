@@ -14,7 +14,8 @@ import { makeBlades } from './blades.js';
 import { wearSurface, wearMarks, macroMap, publicMarks } from './wear.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player } from './player.js';
-import { paintClay, paintGrass, heightToNormal, lawnAt } from './surfaces.js';
+import { paintGrass, heightToNormal, lawnAt } from './surfaces.js';
+import { paintClay } from './clay.js';
 import { cornerFast } from './corners.js';
 import { Home, HOME_DEFAULTS } from './home.js';
 import { makeLens, LOOKS } from './lens.js';
@@ -316,9 +317,20 @@ SURF.clay.mat.onBeforeCompile = (sh) => {
     .replace('#include <map_fragment>', `#include <map_fragment>
       vec2 cu = vMapUv * uRep, cu2 = mat2(0.8, -0.6, 0.6, 0.8) * cu * 0.63 + vec2(0.37, 0.11);
       float cbw = smoothstep(0.3, 0.7, 0.5 + 0.25 * (sin(cu.x * 1.7 + sin(cu.y * 1.3) * 2.0) + sin(cu.y * 2.3 + sin(cu.x * 0.9) * 2.0)));
-      if (uScan > 0.0) { float sp = dot(mix(texture2D(tDetail, cu).rgb, texture2D(tDetail, cu2).rgb, cbw), vec3(0.3333)) / 0.5; diffuseColor.rgb *= mix(1.0, sp, uScan); }`)
+      vec2 cDn = vec2(0.0);
+      if (uScan > 0.0) { float sp = dot(mix(texture2D(tDetail, cu).rgb, texture2D(tDetail, cu2).rgb, cbw), vec3(0.3333)) / 0.5; diffuseColor.rgb *= mix(1.0, sp, uScan);
+        // close to, the court picture is softer than clay is: crushed brick, 2 to 6 mm bits, broken-edged and matte, some
+        // darker, some paler than the ground, in drifts. They thin out and go before they'd be smaller than a pixel
+        vec2 wm = vMapUv * uRep * 0.5; float px = max(length(dFdx(wm)), length(dFdy(wm)));
+        float drift = smoothstep(0.35, 0.75, 0.5 + 0.25 * (sin(wm.x * 5.1 + sin(wm.y * 3.7) * 1.7) + sin(wm.y * 6.3 + sin(wm.x * 4.3) * 1.9)));
+        for (int o = 0; o < 2; o++) { float cell = o == 0 ? 0.019 : 0.0085, fade = 1.0 - smoothstep(cell * 0.12, cell * 0.45, px); if (fade <= 0.0) continue;
+          vec2 gp = wm / cell; gp += 0.22 * sin(gp.yx * 2.7 + float(o)); vec2 id = floor(gp); vec3 hs = fract(sin(vec3(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)), dot(id, vec2(419.2, 371.9)))) * 43758.5453);
+          if (hs.z > 0.03 + 0.20 * drift) continue; float rad = 0.09 + 0.20 * fract(hs.z * 37.0); vec2 q = gp - id - (0.3 + 0.4 * hs.xy);
+          float an = atan(q.y, q.x), r = length(q) / (rad * (1.0 + 0.22 * sin(an * 3.0 + hs.x * 6.3) + 0.14 * sin(an * 5.0 + hs.y * 6.3)));
+          float on = (1.0 - smoothstep(0.7, 1.15, r)) * fade;
+          diffuseColor.rgb *= mix(1.0, 0.80 + 0.45 * hs.y, on * 0.8); cDn += q / rad * 0.28 * on; } }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if (uScan > 0.0) { vec2 dn = mix(texture2D(tScanNor, cu).xy, texture2D(tScanNor, cu2).xy, cbw) * 2.0 - 1.0; normal = normalize(normal + mat3(viewMatrix) * vec3(dn.x, 0.0, -dn.y) * 1.2 * uScan); }`);
+      if (uScan > 0.0) { vec2 dn = mix(texture2D(tScanNor, cu).xy, texture2D(tScanNor, cu2).xy, cbw) * 2.0 - 1.0; normal = normalize(normal + mat3(viewMatrix) * vec3(dn.x, 0.0, -dn.y) * 0.75 * uScan + mat3(viewMatrix) * vec3(cDn.x, 0.0, -cDn.y)); }`);
 };
 const GU = { uBand: { value: null }, uStripe: { value: 0 }, uSheen: { value: 0 }, uThatch: { value: 0 } };
 SURF.grass.mat.onBeforeCompile = (sh) => {
@@ -346,9 +358,9 @@ function paintSurface(k) {
   const M = { X: (x) => (x + RW) * sx, Z: (z) => (z + RL) * sz, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
   const lines = (g, colour) => courtLines(g, M, colour, P.court.lineW, P.court.baseW);
   const bo = ['blades', 'bladeH', 'bladeW', 'lean'], ko = JSON.stringify(Object.fromEntries(Object.entries(o).filter(([q]) => !bo.includes(q))));
-  if (ko !== S.pkey) { S.pkey = ko; S.fields = (k === 'clay' ? paintClay : paintGrass)(S.cv, hCv, M, COURT, o, lines); S.M = M; }
+  if (ko !== S.pkey) { S.pkey = ko; S.fields = k === 'clay' ? paintClay(S.cv, S.ncv, M, COURT, o, lines) : paintGrass(S.cv, hCv, M, COURT, o, lines); S.M = M; }
   else return;
-  heightToNormal(hCv, S.ncv, 0.09);
+  if (k !== 'clay') heightToNormal(hCv, S.ncv, 0.09); // the clay works out its own, in millimetres
   if (k === 'grass') bakeBands();
   S.map.needsUpdate = true; S.nor.needsUpdate = true;
 }
