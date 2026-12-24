@@ -1,5 +1,6 @@
 // The club around the court: chain-link fence on posts, windscreens with the No Excuses name,
 // grass beyond the fence and trees all round. Built from the looks in paint.json (P.club).
+import { NEW, pack, clothGeo, clothLook, surroundings } from './court3.js';
 import * as THREE from 'three';
 import { Trees, KINDS } from './trees.js';
 
@@ -24,7 +25,7 @@ function nameLockup(g, cx, cy, cap, fill) {
 const IMG = Promise.all([loadImg('assets/no-excuses-mark.png'), loadImg('assets/no-excuses-words.png')]);
 const texLoad = (src, srgb) => new Promise((res) => new THREE.TextureLoader().load(src, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; res(t); }, undefined, () => res(null)));
 // scanned grass (Poly Haven, CC0): its light and shade, its bumps, its shine; the colour stays a picker
-const GRASS = Promise.all([texLoad('assets/tex/sparse_grass_detail.jpg', true), texLoad('assets/tex/sparse_grass_nor_gl.jpg'), texLoad('assets/tex/sparse_grass_rough.jpg')]);
+const GRASS = Promise.all([texLoad(pack('assets/tex/sparse_grass_detail.jpg'), true), texLoad(pack('assets/tex/sparse_grass_nor_gl.jpg')), texLoad(pack('assets/tex/sparse_grass_rough.jpg'))]);
 
 // The liquid from the cxg Confirmo hero (confirmo-art/field.js, its Live look): a warped noise field drawn as square cells
 // in 12 tone steps, here frozen (the paint view is a still) and in the windscreen's own green, darker and lighter.
@@ -142,12 +143,13 @@ export class Club {
       if (c.screenH > 0) {
         const sh = Math.min(c.screenH, H), tex = this.screenTex(c, L, sh, which, mark, words);
         const inward = new THREE.Vector3(-cx, 0, -cz).normalize().multiplyScalar(0.04);
-        const s = new THREE.Mesh(screenGeo(L, sh, c.sag ?? 0, n, L * 3.7, Math.sign(-Math.sin(ang) * inward.x + Math.cos(ang) * inward.z) || 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
+        const s = new THREE.Mesh(NEW ? clothGeo(L, sh, n, sides.findIndex((q) => q[0] === x0 && q[1] === z0), Math.sign(-Math.sin(ang) * inward.x + Math.cos(ang) * inward.z) || 1) : screenGeo(L, sh, c.sag ?? 0, n, L * 3.7, Math.sign(-Math.sin(ang) * inward.x + Math.cos(ang) * inward.z) || 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide }));
         // v2: nothing stands between a windscreen and the court, so it gets all the light the court throws back, not the share the players get
         s.material.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
           #if NUM_HEMI_LIGHTS > 0
             irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal) * ${(1 / 0.35 - 1).toFixed(3)};
           #endif`); };
+        if (NEW) clothLook(s.material);
         s.position.set(cx + inward.x, sh / 2 + 0.02, cz + inward.z); s.rotation.y = -ang; s.castShadow = true; s.receiveShadow = true; this.group.add(s);
       }
     }
@@ -169,9 +171,10 @@ export class Club {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
   }
   trees(c, RW, RL) {
+    if (NEW) { const g = new THREE.Group(); this.group.add(g); surroundings(g); this.group.traverse((o) => { o.castShadow = false; }); } // the shade they throw on the court is baked
     if (!c.trees) return;
     // Like Caparica: umbrella (stone) pines, wide flat crowns on tall bare trunks, among rounder trees.
-    let nt = 0; const r = rng(42), n = c.trees, photo = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    let nt = 0; const r = rng(42), n = NEW ? 0 : c.trees, photo = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Pv = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     const per = 6, crowns = this.blobs.map((g) => new THREE.InstancedMesh(g, this.leafMat, n * per)), counts = [0, 0, 0];
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 1, 1, 8), this.barkMat, n);
     const base = new THREE.Color(c.leaves), pineCol = new THREE.Color(c.pines);
@@ -221,8 +224,8 @@ export class Club {
     if (c.poles) {
       const pg = new THREE.CylinderGeometry(0.07, 0.11, c.poleH, 10), hg = new THREE.BoxGeometry(0.5, 0.25, 0.9);
       for (const sx of [-1, 1]) for (const zz of [-RL * 0.55, 0, RL * 0.55]) {
-        const px = sx * (RW + 1.2), pole = new THREE.Mesh(pg, this.postMat); pole.position.set(px, c.poleH / 2, zz); pole.castShadow = true;
-        const head = new THREE.Mesh(hg, this.postMat); head.position.set(px - sx * 0.3, c.poleH, zz); head.castShadow = true;
+        const px = sx * (RW + 1.2), pole = new THREE.Mesh(pg, this.postMat); pole.position.set(px, c.poleH / 2, zz); pole.castShadow = !NEW;
+        const head = new THREE.Mesh(hg, this.postMat); head.position.set(px - sx * 0.3, c.poleH, zz); head.castShadow = !NEW;
         this.group.add(pole, head);
       }
     }

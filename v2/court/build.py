@@ -1,6 +1,6 @@
 import bpy,math,random,sys,os,numpy as np
 from mathutils import Vector,Matrix,noise
-A=sys.argv[sys.argv.index('--')+1:]; OUT=A[0]; RESX=int(A[1]); SPP=int(A[2])
+A=sys.argv[sys.argv.index('--')+1:]; OUT=A[0]; RESX=int(A[1]); SPP=int(A[2]); MODE=A[3] if len(A)>3 else 'still'; import json; LOOP=MODE!='still'
 R='/private/tmp/claude-501/s/602477395008/scratchpad/bl/src/'; DL='/private/tmp/claude-501/s/871175872534/scratchpad/dl/'; TX='/Users/cgair/Claude/Portfolio/Tennix/assets/tex/'
 RW,RL=9.145,18.285; rnd=random.Random(5)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; col=sc.collection
@@ -173,14 +173,14 @@ while k<46: # a loose belt, with openings to see through
     if noise.noise(Vector((x*.06,z*.06,8)))<-.12: continue
     T.append(put(x,z,rnd.uniform(1.25,2.5),rnd.uniform(.85,1.15))); k+=1
 for _ in range(4600): # the wooded hills in front of the camera and to its sides
-    a=rnd.gauss(math.pi/2,.75); q=60+640*rnd.random()**1.3; x,z=math.cos(a)*q,math.sin(a)*q
+    a=rnd.gauss(-math.pi/2 if LOOP else math.pi/2,.75); q=60+640*rnd.random()**1.3; x,z=math.cos(a)*q,math.sin(a)*q
     if noise.noise(Vector((x*.011,z*.011,2)))<-.42: continue
     T.append(put(x,z,rnd.uniform(1.4,2.7),rnd.uniform(.9,1.3)))
 sd=max(shrub.dimensions.z,.01)
 for _ in range(230):
     e=rnd.choice(sides[1:]); t=rnd.random(); x=e[0]+(e[2]-e[0])*t; z=e[1]+(e[3]-e[1])*t; o_=rnd.uniform(1.0,5.5); x+=math.copysign(o_,x) if abs(x)>RW-.01 else 0; z+=math.copysign(o_,z) if abs(z)>RL-.01 else 0
     SH.append(put(x,z,rnd.uniform(1.1,3.1)/sd))
-inst(tree,T); tree.location=(0,0,-400); shrub.location=(0,0,-400)
+NEAR=6+46; pre=set(bpy.data.objects); inst(tree,T[:NEAR]); near=set(bpy.data.objects)-pre; pre=set(bpy.data.objects); inst(tree,T[NEAR:]); far=set(bpy.data.objects)-pre; tree.location=(0,0,-400); shrub.location=(0,0,-400)
 # ---- leaves blown against the fence
 lm=M('leaf'); oi=lm.n('ShaderNodeObjectInfo').outputs['Random']; r=lm.n('ShaderNodeValToRGB'); lm.l(oi,r.inputs[0]); e=r.color_ramp.elements; e[0].color=lin('#6b4a2a'); e[1].color=lin('#a08a4a'); x=e.new(.5); x.color=lin('#7d6a35'); lm.l(r.outputs[0],lm.b.inputs['Base Color']); lm.b.inputs['Roughness'].default_value=.7
 lf=mesh('leaf',[(-.03,0,.004),(-.012,.013,.009),(.012,.012,.010),(.034,0,.002),(.012,-.012,.011),(-.012,-.013,.008),(0,0,.001)],[(0,6,1),(1,6,2),(2,6,3),(3,6,4),(4,6,5),(5,6,0)],lm.m); LV=[]
@@ -203,4 +203,32 @@ for x in p.devices: x.use=x.type=='METAL'
 cy=sc.cycles; cy.device='GPU'; cy.samples=SPP; cy.use_adaptive_sampling=True; cy.adaptive_threshold=.012; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'; cy.max_bounces=7; cy.transparent_max_bounces=16; cy.sample_clamp_indirect=8
 sc.render.resolution_x=RESX; sc.render.resolution_y=round(RESX*9/16); sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure=-.36
 sc.render.image_settings.file_format='PNG'; sc.render.filepath=OUT
-print('OBJ',len(bpy.data.objects)); bpy.ops.wm.save_as_mainfile(filepath=R+'../court.blend'); bpy.ops.render.render(write_still=True)
+
+def only(keep): # what the camera and the light see
+    for o in bpy.data.objects:
+        if o.type in('MESH','CURVE'): o.hide_render=o not in keep
+def shot(path,w,h,spp,alpha=True):
+    sc.render.resolution_x=w; sc.render.resolution_y=h; cy.samples=spp; sc.render.film_transparent=alpha; sc.render.image_settings.color_mode='RGBA' if alpha else 'RGB'; sc.render.filepath=path; bpy.ops.render.render(write_still=True); print('SHOT',path)
+O=bpy.data.objects; G=O['ground']
+if MODE=='still': bpy.ops.render.render(write_still=True)
+if MODE=='far': # hills and far woods, seen from the middle of the camera's path
+    only(far|{G}); cd.type='PANO'; q=cd if hasattr(cd,'panorama_type') else cd.cycles; q.panorama_type='EQUIRECTANGULAR'; q.latitude_min=math.radians(-3); q.latitude_max=math.radians(23); q.longitude_min=math.radians(-75); q.longitude_max=math.radians(75)
+    co.location=B(0,1.7,5); co.rotation_euler=(math.pi/2,0,0); shot(OUT,RESX,round(RESX*26/150),SPP) # looks along +Y, the page's -z
+if MODE=='light': # the court seen from above, white, under the sun alone, then under the sky alone; what stands round it only throws shade
+    w=bpy.data.materials.new('w'); w.use_nodes=True; b=w.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.5,.5,.5,1); b.inputs['Roughness'].default_value=1; b.inputs['Specular IOR Level'].default_value=0
+    ct_=O['court']; ct_.data.materials[0]=w; fence=[o for o in O if o.name.split('.')[0] in('screen0','screen1','screen2','screen3','posts','rails','bands','arm','Cone','wire') or (o.name.startswith('Cube') and abs(o.location.x)>RW+.5)]
+    only(near|set(fence)|{ct_})
+    for o in O: o.visible_camera=o is ct_; o.visible_diffuse=o is not ct_
+    cd.type='ORTHO'; cd.sensor_fit='VERTICAL'; cd.ortho_scale=2*RL; co.location=(0,0,60); co.rotation_euler=(0,0,0); sc.view_settings.view_transform='Raw'; sc.view_settings.look='None'; sc.view_settings.exposure=0; cy.max_bounces=0; cy.transparent_max_bounces=32
+    H_=RESX*2; W_=RESX; bg.inputs[1].default_value=0; sl.energy=math.pi*2*.9/math.sin(el); sl.color=(1,1,1); shot(OUT+'_sun.png',W_,H_,SPP,False)
+    sl.energy=0; en_=[l for l in t.links]; [t.links.remove(l) for l in bg.inputs[0].links]; bg.inputs[0].default_value=(1,1,1,1); bg.inputs[1].default_value=1.8; shot(OUT+'_sky.png',W_,H_,SPP,False)
+if MODE=='trees': # one tree, eight sides, three makes, and from above; lit by the same sun, on clear ground
+    only({tree}); cd.type='ORTHO'; cd.sensor_fit='AUTO'; cd.clip_start=.01; F=6.905
+    cd.ortho_scale=F; mk=[(0,1,1),(2.3,1.18,.92),(4.4,.88,1.08)]; tree.location=(0,0,0)
+    for row,(ry,sx,sz) in enumerate(mk):
+        tree.matrix_world=Matrix.Rotation(ry,4,'Z')@Matrix.Diagonal((sx,sx,sz,1))
+        for k in range(8):
+            a=k/8*2*math.pi; d=B(math.sin(a),0,math.cos(a)); co.location=d*40+Vector((0,0,F/2)); co.rotation_euler=d.to_track_quat('Z','Y').to_euler(); shot(OUT+'_%d_%d.png'%(row,k),RESX,RESX,SPP)
+        co.location=(0,0,40); co.rotation_euler=(0,0,0); shot(OUT+'_%d_top.png'%row,RESX,RESX,SPP)
+if MODE!='still':
+    json.dump([[round(m.translation.x,2),round(-m.translation.y,2),round(m.to_scale().z,3),round(m.to_scale().x/m.to_scale().z,2)] for m in T[:NEAR]],open(R+'near.json','w'))

@@ -81,6 +81,8 @@ export const GRADES = { // each a whole look; none is the default until he picks
 // A look is the whole picture's treatment: the film curve, how the picture is exposed, how much the sky fills the
 // shade, how bright the sky itself is drawn, and the grade. 'now' is the picture as it was; the page takes ?look=<name>.
 export const LOOKS = {
+  // court: the film curve the approved Blender still was made with (v2/court/still-1.jpg)
+  court: { curve: 'agx', exp: 1.12, sky: 1.05, bg: 1, grade: { ...GRADES.soft, uContrast: 1.24, uSat: 1.16, uTint: [1, 1, 1], uLift: 0, glow: 0.12 } },
   now: { curve: 'aces', exp: 1, sky: 1, bg: 1, grade: { ...GRADES.soft, uTint: [1, 1, 1], uLift: 0, glow: 0.2 } },
   // true: each court drawn at its own set colour in the sun (measured: grass 59 104 43, clay 192 87 41, fast court 61 138 211 against 63 115 48, 189 93 54, 61 134 198), the shade lifted from black to dark green
   true: { curve: 'neutral', exp: 0.44, sky: 2.5, bg: 3.3, grade: { uContrast: 1.06, uSat: 1, uSplit: 0.006, uVig: 0.2, uGrain: 0.015, uTint: [1, 1, 1], uLift: 0, glow: 0.2 } },

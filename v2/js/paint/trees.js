@@ -2,6 +2,7 @@
 // direction), see assets/CREDITS.md. Every tree here is a fixed card that faces the court and shows
 // the side seen from the court, and is lit by the scene's sun and sky, so moving the sun moves its light.
 import * as THREE from 'three';
+import { NEW } from './court3.js';
 
 export const KINDS = [ // one row each in the atlas; frame = size of one picture, in metres
   { name: 'Island tree', frame: 6.905, height: 5.03 },
@@ -11,7 +12,7 @@ const N = 8, ROWS = KINDS.length;
 
 const load = (src, srgb) => new Promise((res) => new THREE.TextureLoader().load(src, (t) => {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; res(t); }, undefined, () => res(null)));
-const TEX = Promise.all([load('assets/trees/albedo.png', true), load('assets/trees/normal.png', false)]);
+const TEX = NEW ? Promise.resolve([null, null]) : Promise.all([load('assets/trees/albedo.png', true), load('assets/trees/normal.png', false)]); // the rebuilt court has its own trees
 
 const vert = /* glsl */`
 attribute vec3 iPos; attribute float iSize; attribute float iYaw; attribute float iRow; attribute vec3 iTint;

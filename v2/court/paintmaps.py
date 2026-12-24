@@ -19,7 +19,7 @@ foot=np.exp(-((abs(Z)-11.7)/1.3)**2)*np.exp(-(X/3.6)**2); edge=np.minimum(RW-abs
 C*=mul[...,None]; g=C.mean(2,keepdims=True); fade=np.clip(.10+.05*big+.012*mid+.2*foot,0,.6)[...,None]; C=C*(1-fade)+(g*1.25+.012)*fade
 # birdbaths: water stands in the low places and leaves a rim of silt where it dried
 hgt=2.2*big+.35*mid; low=ss(-1.1,-2.3,big+.12*mid); rim=np.exp(-((big+.12*mid+1.25)/.07)**2)*ss(-.6,1,mid)
-silt=lin('#8b8674'); a=np.clip(.16*low+.30*rim,0,1)[...,None]; C=C*(1-a)+silt*a
+silt=lin('#8b8674'); a=np.clip(.10*low+.08*rim,0,1)[...,None]; C=C*(1-a)+silt*a
 # grime in clouds, heavy along the walls
 a=np.clip(.09*ss(-.3,2,fbm(3.4,.05,3,8))+.55*wall*ss(-1.2,1.2,mid+.4*fine),0,.8)[...,None]; C=C*(1-a)+lin('#5a5b4e')*a
 # the coat worn through, grain by grain, to the asphalt's grey
@@ -33,15 +33,15 @@ def patches(d):
     for x,z,w,h in[(-2.6,-13.9,1.5,.75),(3.4,-4.4,1.1,1.6),(-6.9,5.2,.9,2.2),(1.6,9.2,1.7,.8)]:
         pts=[(U(x+w/2*np.cos(q)*(abs(np.cos(q))**-.55 if abs(np.cos(q))>.2 else 1)*rng.uniform(.93,1.05)),V(z+h/2*np.sin(q)*rng.uniform(.93,1.05)*(abs(np.sin(q))**-.45 if abs(np.sin(q))>.2 else 1))) for q in np.linspace(0,6.28,46)[:-1]]
         d.polygon(pts,fill=255)
-p=layer(patches,2.2)*np.clip(1-.25*fine,0,1); C*=(1-.17*np.clip(p,0,1))[...,None]; rough+=.06*p
+p=layer(patches,2.2)*np.clip(1-.25*fine,0,1); C*=(1-.06*np.clip(p,0,1))[...,None]; rough+=.06*p
 # lines: rolled between tapes: thick paint, a bitten edge, dirt and grain showing through
 def lines(d):
     L=11.885;Wd=5.485;Ws=4.115;Sv=6.4;w=.05
     r=lambda x0,z0,x1,z1:d.rectangle([U(x0),V(z0),U(x1)-1,V(z1)-1],fill=255)
     for s in(-1,1):
-        r(-Wd,min(s*L,s*(L-.09)),Wd,max(s*L,s*(L-.09))); r(-Ws,s*Sv-w/2,Ws,s*Sv+w/2)
+        r(-Wd,min(s*L,s*(L-.05)),Wd,max(s*L,s*(L-.05))); r(-Ws,s*Sv-w/2,Ws,s*Sv+w/2)
         for q in(Wd,Ws): r(min(s*q,s*(q-w)),-L,max(s*q,s*(q-w)),L)
-        r(-w/2,min(s*L,s*(L-.19)),w/2,max(s*L,s*(L-.19)))
+        r(-w/2,min(s*L,s*(L-.15)),w/2,max(s*L,s*(L-.15)))
     r(-w/2,-Sv,w/2,Sv)
 l=layer(lines,.55); l=ss(.36,.64,l+.07*fine+.05*grit); keep=1-ss(1.05,1.75,.62*foot+.5*mid+.55*fine+.35*grit); l*=.12+.88*keep
 wc=lin('#e4e4dd')*(1+.03*mid+.045*fine)[...,None]; dirt=np.clip(.10+.09*mid+.10*fine+.25*foot,0,.5)[...,None]; wc=wc*(1-dirt)+lin('#8e9298')*dirt

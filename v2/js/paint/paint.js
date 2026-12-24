@@ -21,6 +21,7 @@ import { cornerFast } from './corners.js';
 import { Home, HOME_DEFAULTS } from './home.js';
 import { makeLens, LOOKS } from './lens.js';
 import { Props } from './props.js';
+import * as C3 from './court3.js';
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -111,7 +112,7 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const CURVES = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping };
-let LOOK = LOOKS[new URLSearchParams(location.search).get('look')] || LOOKS.now; // v2: the look, ?look=<name>
+let LOOK = LOOKS[new URLSearchParams(location.search).get('look')] || (C3.NEW ? LOOKS.court : LOOKS.now); // v2: the look, ?look=<name>
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -152,6 +153,7 @@ const hdr = {}; // name -> { tex, env, sunAz }
 function loadSky(name) {
   if (hdr[name]) return hdr[name].p;
   const o = hdr[name] = {};
+  if (C3.NEW && name === 'cloudy') return (o.p = C3.sky().then(({ t, pic, num }) => Object.assign(o, num, { tex: pic, env: pmrem.fromEquirectangular(t).texture }))); // the sky as a picture, its light from a tiny copy
   o.p = new RGBELoader().setDataType(THREE.FloatType).loadAsync(SKIES[name]).then((t) => {
     t.mapping = THREE.EquirectangularReflectionMapping;
     // where the sun is in the photo: the brightest pixel
@@ -246,6 +248,10 @@ function courtLines(g, M, colour, lw, bw) {
   vl(0, -S, S, lw);
   vl(0, -L, -L + bw + 0.1, lw); vl(0, L - bw - 0.1, L, lw); // the centre mark: 10 cm into the court from the baseline's inner edge
 }
+// the three courts as pictures already painted (v2/court/keys.json holds the settings they were painted with): the page
+// opens on them; with any other setting the court is painted here, as before
+const bakeKey = (k) => JSON.stringify([k === 'fast' ? P.court : Object.fromEntries(Object.entries(P[k]).filter(([q]) => !['blades', 'bladeH', 'bladeW', 'lean', 'rough', 'relief'].includes(q))), P.court.lineW, P.court.baseW]);
+const plainCourt = (g, M, out, inn, lines) => { const W = COURT.W / 2, L = COURT.half; g.fillStyle = out; g.fillRect(0, 0, M.Wpx, M.Hpx); g.fillStyle = inn; g.fillRect(M.X(-W), M.Z(-L), 2 * W * M.sx, 2 * L * M.sz); lines(); }; // stands in for the moment before the picture lands
 function paintCourt() {
   const c = P.court, g = courtCv.getContext('2d'), sx = courtCv.width / (2 * RW), sz = courtCv.height / (2 * RL);
   const X = (x) => (x + RW) * sx, Z = (z) => (z + RL) * sz;
@@ -253,6 +259,9 @@ function paintCourt() {
   const W = COURT.W / 2, L = COURT.half, Ws = COURT.Ws / 2, S = COURT.svc;
   g.fillStyle = courtBlue(c.inside); g.fillRect(X(-W), Z(-L), (2 * W) * sx, (2 * L) * sz);
   const M = { X, Z, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
+  courtMat.roughness = groundMat.roughness = c.rough; courtMat.clearcoat = 0.35 * (c.gloss ?? 0); courtMat.normalScale.setScalar(c.grain * 0.55); courtDetail.value = c.detail;
+  if (C3.ready('fast', bakeKey('fast'))) { plainCourt(g, M, courtBlue(c.outside), courtBlue(c.inside), () => courtLines(g, M, c.lines, c.lineW, c.baseW)); courtTex.needsUpdate = true; macroU.value = C3.flat; C3.fast((t) => { if (C3.ready('fast', bakeKey('fast'))) courtMat.map = t; }); return; }
+  courtMat.map = courtTex; macroU.value = macroTex;
   coatStrokes(g, M, c.streaks); wearSurface(g, M, COURT, c.wear); agedCoat(g, M, COURT, c.wear / 0.6);
   courtLines(g, M, c.lines, c.lineW, c.baseW);
   const hx = parseInt(courtBlue(c.inside).slice(1), 16), coat = [hx >> 16, (hx >> 8) & 255, hx & 255].join(','); // the coat under the line paint, seen where it chips
@@ -278,17 +287,17 @@ const courtMat = new THREE.MeshPhysicalMaterial({ map: courtTex, normalMap: cour
 // scanned grain (Poly Haven 'Rubberized Track', CC0, 2 m a tile, its true size): bumps, shine, and the
 // speckle of the sand in the coat, laid over the court colours
 const macroCv = document.createElement('canvas'); macroCv.width = 512; macroCv.height = 1024;
-const macroTex = new THREE.CanvasTexture(macroCv); macroTex.colorSpace = THREE.NoColorSpace;
+const macroTex = new THREE.CanvasTexture(macroCv), macroU = { value: macroTex }; macroTex.colorSpace = THREE.NoColorSpace;
 const scanNor = { value: null }; // v2: the scan's bumps, for the clay too
 const TILE = 2, courtDetail = { value: 1 }, detailTex = { value: null }, detailRep = new THREE.Vector2(2 * RW / TILE, 2 * RL / TILE);
 for (const [src, key] of [['assets/tex/rubberized_track_nor_gl.jpg', 'normalMap'], ['assets/tex/rubberized_track_rough.jpg', 'roughnessMap'], ['assets/tex/rubberized_track_detail.jpg', 'detail']]) {
-  new THREE.TextureLoader().load(src, (t) => {
+  new THREE.TextureLoader().load(C3.pack(src), (t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.repeat.copy(detailRep);
     if (key === 'detail') { t.colorSpace = THREE.SRGBColorSpace; detailTex.value = t; } else { courtMat[key] = t; if (key === 'normalMap') scanNor.value = t; }
     courtMat.needsUpdate = true; });
 }
 courtMat.onBeforeCompile = (sh) => {
-  sh.uniforms.tMacro = { value: macroTex }; sh.uniforms.tDetail = detailTex; sh.uniforms.uDetail = courtDetail; sh.uniforms.uDetailRep = { value: detailRep };
+  sh.uniforms.tMacro = macroU; sh.uniforms.tDetail = detailTex; sh.uniforms.uDetail = courtDetail; sh.uniforms.uDetailRep = { value: detailRep };
   sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     #ifdef USE_MAP
       // the scan's speckle, 1 on average; read twice (second copy turned and scaled) and blended in
@@ -307,12 +316,13 @@ courtMat.onBeforeCompile = (sh) => {
       roughnessFactor = clamp(roughnessFactor * texture2D(tMacro, vMapUv).g * 2.0, 0.04, 1.0); // shinier and duller patches, polished where players run
     #endif`).replace('void main() {', 'uniform sampler2D tDetail, tMacro; uniform float uDetail; uniform vec2 uDetailRep;\nvoid main() {');
 };
+C3.bakedShade(courtMat);
 const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * RW, 2 * RL), courtMat);
 court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
 
 // ---------- clay and grass (see surfaces.js) ----------
 const hCv = document.createElement('canvas'); hCv.width = courtCv.width; hCv.height = courtCv.height; // height, shared while painting
-const SURF = {};
+const SURF = {}, BLADES = new URLSearchParams(location.search).has('blades');
 for (const k of ['clay', 'grass']) {
   const cv = document.createElement('canvas'), ncv = document.createElement('canvas'); cv.width = ncv.width = courtCv.width; cv.height = ncv.height = courtCv.height;
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16;
@@ -375,6 +385,7 @@ SURF.grass.mat.onBeforeCompile = (sh) => {
           if (tuft > 0.0) { vec2 b3 = lawnBlades(vWp.xz / 3.1 + 5.3); diffuseColor.rgb *= mix(1.0, mix(0.70, 0.80 + 0.62 * b3.y, b3.x), tuft * mix(1.0, 0.7, bd.g)); } }
         diffuseColor.rgb *= 1.0 - uThatch * (1.0 - smoothstep(1.5, 9.0, distance(cameraPosition, vWp))) * grass; }`);
 };
+C3.bakedShade(SURF.clay.mat); C3.bakedShade(SURF.grass.mat);
 function bakeBands() { // the mowing bands and the bare earth as a small picture the lawn's look reads from
   const S = SURF.grass, W = 256, H = 512, d = new Uint8Array(W * H * 4);
   for (let j = 0; j < H; j++) { const z = (1 - (j + 0.5) / H) * 2 * RL - RL; for (let i = 0; i < W; i++) { const x = (i + 0.5) / W * 2 * RW - RW, q = (j * W + i) * 4;
@@ -389,6 +400,10 @@ function paintSurface(k) {
   const M = { X: (x) => (x + RW) * sx, Z: (z) => (z + RL) * sz, sx, sz, RW, RL, Wpx: courtCv.width, Hpx: courtCv.height, lines: [] };
   const lines = (g, colour) => courtLines(g, M, colour, P.court.lineW, P.court.baseW);
   const bo = ['blades', 'bladeH', 'bladeW', 'lean'], ko = JSON.stringify(Object.fromEntries(Object.entries(o).filter(([q]) => !bo.includes(q))));
+  if (ko !== S.pkey && !BLADES && C3.ready(k, bakeKey(k))) { S.pkey = ko; const g = S.cv.getContext('2d'), n = S.ncv.getContext('2d'); n.fillStyle = '#8080ff'; n.fillRect(0, 0, M.Wpx, M.Hpx);
+    plainCourt(g, M, o.base, o.base, () => lines(g, o.lines || '#f2f2ee')); S.map.needsUpdate = S.nor.needsUpdate = true; S.mat.map = S.map; S.mat.normalMap = S.nor;
+    C3.surface(k).then(([c, nn, b]) => { if (S.pkey !== ko || !c || !nn) return; S.mat.map = c; S.mat.normalMap = nn; if (b) GU.uBand.value = b; }); return; }
+  S.mat.map = S.map; S.mat.normalMap = S.nor;
   if (ko !== S.pkey) { S.pkey = ko; S.fields = (k === 'clay' ? paintClay : paintGrass)(S.cv, S.ncv, M, COURT, o, lines); S.M = M; }
   else return;
   if (k === 'grass') bakeBands();
@@ -396,7 +411,7 @@ function paintSurface(k) {
 }
 // real blades on the grass, net to the back fence, where the camera sees them while the grass is down
 // off since 12-23, his call: they hid the painted blades, which look better. ?blades brings them and their sliders back
-const BLADES = new URLSearchParams(location.search).has('blades'), blades = makeBlades(scene, GU); let bladeKey = '';
+const blades = makeBlades(scene, GU); let bladeKey = '';
 function grassEnd() { return P.view.surface === 'cycle' ? slowWin().ts + P.cycle.toClay : T.range()[1]; }
 function buildBlades() {
   const S = SURF.grass; if (!S.fields) return;
@@ -577,7 +592,7 @@ function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
-window.__paint = { scene, cam, renderer, sun, courtCv, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; }, get racketL() { return racketL; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, SURF, GU, bakeKey, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; }, get racketL() { return racketL; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -1164,6 +1179,7 @@ window.__paintTick = (dt) => {
   if (UI.playing) scrub.value = Math.round(s / C.L * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
   home.backdrop();
+  if (C3.NEW) C3.frame(cam);
   if (lens) { lens.render({ dt, cut: lensS == null || Math.abs(s - lensS) > 0.1, close: closeW(t), focus: cam.position.distanceTo(ball.position) }); lensS = s; }
   else renderer.render(scene, cam);
 };
