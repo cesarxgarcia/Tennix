@@ -46,7 +46,13 @@
     setTimeout(() => { if (me === run) land(); }, (t0 + PULL.len + 4) * 1000); // always ends on the home
   }
 
+  async function film() { // the film: fetched whole (the local server can't send it in pieces, which Safari asks for), then a clock like the loop's
+    const r = await fetch('/film/film.mp4'); if (!r.ok) throw new Error('no film'); f.src = URL.createObjectURL(await r.blob());
+    await new Promise((ok, no) => { f.oncanplaythrough = ok; f.onerror = no; setTimeout(ok, 4000); f.load(); });
+    return { get s() { return f.ended ? f.duration : f.currentTime; }, get L() { return f.duration; }, bounceS: 2.7665, again() { f.currentTime = 0; f.play().catch(() => {}); } }; // the bounce: the loop's own clock, in seconds on screen
+  }
   function loop() { // the loop page in the frame: up, its players in, its first frame drawn
+    if (f.tagName === 'VIDEO') return film();
     return new Promise((ok, no) => {
       const t0 = performance.now(); let up = 0;
       const iv = setInterval(() => {
