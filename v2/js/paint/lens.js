@@ -24,15 +24,15 @@ const AIR = { uniforms: { tScene: { value: null }, tDepth: { value: null }, tAO:
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float softAt(vec2 uv) { float z = zAt(uv); return min(0.012, abs(z - uFocus) / max(z, 0.01) * 0.02) * uSoft; }
     void main() {
-      vec4 c = texture2D(tScene, vUv); vec3 s = c.rgb; float d = texture2D(tDepth, vUv).x;
+      vec4 c = texture2D(tScene, vUv); vec3 s = c.rgb; float d = texture2D(tDepth, vUv).x, aSoft = -1.0, aMix = 0.0; /* the contact shade, blurred with the picture where the picture is out of focus */
       if (uSoft > 0.01) { // focus: sharp at the ball, softer the further from it in depth
         // v2: the depth has one value a pixel, so a pixel half on the ball's edge counted as background and was blurred away: the ball's outline came out in steps. A pixel beside something sharp now stays sharp
         float r = min(softAt(vUv), min(min(softAt(vUv + vec2(uPx.x, 0.0)), softAt(vUv - vec2(uPx.x, 0.0))), min(softAt(vUv + vec2(0.0, uPx.y)), softAt(vUv - vec2(0.0, uPx.y)))));
-        if (r > 0.0006) { float a0 = hash(gl_FragCoord.xy) * 6.2832, n = 1.0;
+        if (r > 0.0006) { float a0 = hash(gl_FragCoord.xy) * 6.2832, n = 1.0, as = texture2D(tAO, vUv).r;
           for (int i = 0; i < 12; i++) { float f = (float(i) + 0.5) / 12.0, a = a0 + float(i) * 2.39996; vec2 o = vec2(cos(a) / uAspect, sin(a)) * sqrt(f) * r;
             float zs = zAt(vUv + o), k = smoothstep(0.0, r, min(0.012, abs(zs - uFocus) / max(zs, 0.01) * 0.02) * uSoft) + 0.03; // a sharp thing doesn't spread: the ball doesn't bleed into the blur behind it
-            s += texture2D(tScene, vUv + o).rgb * k; n += k; }
-          s /= n; }
+            s += texture2D(tScene, vUv + o).rgb * k; as += texture2D(tAO, vUv + o).r * k; n += k; }
+          s /= n; aSoft = as / n; aMix = smoothstep(0.0006, 0.003, r); }
       } else if (uBlur > 0.0) { // the camera's own move, smeared along each pixel's path since the last frame
         vec4 p = uRe * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); // where this point was on screen a frame ago (one matrix, worked out outside in full precision: a still camera gives no smear at all, the sky included)
         if (p.w > 0.0) { vec2 v = (vUv - (p.xy / p.w * 0.5 + 0.5)) * uBlur; float l = length(v);
@@ -42,6 +42,7 @@ const AIR = { uniforms: { tScene: { value: null }, tDepth: { value: null }, tAO:
       float k = 1.0;
       if (uAO > 0.0) { vec2 e = uPx * 1.5; // five taps: the grass blades' specks melt into a soft tone
         float a = (texture2D(tAO, vUv).r * 2.0 + texture2D(tAO, vUv + e).r + texture2D(tAO, vUv - e).r + texture2D(tAO, vUv + vec2(e.x, -e.y)).r + texture2D(tAO, vUv + vec2(-e.x, e.y)).r) / 6.0;
+        if (aSoft >= 0.0) a = mix(a, aSoft, aMix); // the shade was laid sharp over a blurred picture: leaves' specks stood out as black dots
         k = mix(1.0, smoothstep(uLo, uHi, a), uAO); }
       gl_FragColor = uShow > 0.5 ? vec4(vec3(k), 1.0) : vec4(s * k, c.a);
     }` };
