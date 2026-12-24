@@ -180,7 +180,22 @@ sd=max(shrub.dimensions.z,.01)
 for _ in range(230):
     e=rnd.choice(sides[1:]); t=rnd.random(); x=e[0]+(e[2]-e[0])*t; z=e[1]+(e[3]-e[1])*t; o_=rnd.uniform(1.0,5.5); x+=math.copysign(o_,x) if abs(x)>RW-.01 else 0; z+=math.copysign(o_,z) if abs(z)>RL-.01 else 0
     SH.append(put(x,z,rnd.uniform(1.1,3.1)/sd))
-NEAR=6+46; pre=set(bpy.data.objects); inst(tree,T[:NEAR]); near=set(bpy.data.objects)-pre; pre=set(bpy.data.objects); inst(tree,T[NEAR:]); far=set(bpy.data.objects)-pre; tree.location=(0,0,-400); shrub.location=(0,0,-400)
+NEAR=6+46; pre=set(bpy.data.objects)
+if LOOP: # the live page's own light trees (trees3.py), where plant.py put them; two more kinds in the woods
+    def light_tree(n):
+        d=np.load(R+'../t3/%s.npz'%n); c,X,Y,Z,L,W=d['cen'],d['X'],d['Y'],d['Z'],d['L'][:,None],d['W'][:,None]; q=np.stack([c-X*L*.5,c-X*L*.06+Y*W*.5+Z*W*.12,c+X*L*.5,c-X*L*.06-Y*W*.5+Z*W*.12],1).reshape(-1,3); b=np.arange(len(c))[:,None]*4; f=np.vstack([b+[0,2,1],b+[0,3,2]]); v=np.vstack([q,d['wv']]); f=np.vstack([f,d['wt']+len(q)]); return mesh('near_'+n,v.tolist(),f.tolist(),bark[n],False)
+    def flatm(n,c): q=M('nm_'+n); oi=q.n('ShaderNodeObjectInfo').outputs['Random']; q.l(q.mix(oi,tuple(v*.75 for v in c)+(1,),tuple(v*1.3 for v in c)+(1,)),q.b.inputs['Base Color']); q.b.inputs['Roughness'].default_value=.9; haze(q.m); return q.m
+    bark={'island_tree_01':flatm('a',(.12,.13,.03)),'tree_small_02':flatm('b',(.075,.13,.04)),'cypress':flatm('c',(.055,.09,.032))}; KN=[light_tree(n) for n in('island_tree_01','tree_small_02','cypress')]
+    pre=set(bpy.data.objects)
+    for x,z,s,yaw,k,_ in json.load(open(R+'plant.json')): inst(KN[k],[Matrix.Translation(B(x,-.1,z))@Matrix.Rotation(yaw,4,'Z')@Matrix.Scale(s,4)])
+else: inst(tree,T[:NEAR])
+near=set(bpy.data.objects)-pre; pre=set(bpy.data.objects)
+if LOOP:
+    for m in T[NEAR:]:
+        p_=m.translation; k=noise.noise(Vector((p_.x*.03,p_.y*.03,21)))+rnd.uniform(-.25,.25); inst(tree if k<.05 else KN[1] if k<.36 else KN[2],[m if k<.36 else m@Matrix.Diagonal((.55,.55,.62,1))])
+    for o in KN: o.location=(0,0,-400)
+else: inst(tree,T[NEAR:])
+far=set(bpy.data.objects)-pre; tree.location=(0,0,-400); shrub.location=(0,0,-400)
 # ---- leaves blown against the fence
 lm=M('leaf'); oi=lm.n('ShaderNodeObjectInfo').outputs['Random']; r=lm.n('ShaderNodeValToRGB'); lm.l(oi,r.inputs[0]); e=r.color_ramp.elements; e[0].color=lin('#6b4a2a'); e[1].color=lin('#a08a4a'); x=e.new(.5); x.color=lin('#7d6a35'); lm.l(r.outputs[0],lm.b.inputs['Base Color']); lm.b.inputs['Roughness'].default_value=.7
 lf=mesh('leaf',[(-.03,0,.004),(-.012,.013,.009),(.012,.012,.010),(.034,0,.002),(.012,-.012,.011),(-.012,-.013,.008),(0,0,.001)],[(0,6,1),(1,6,2),(2,6,3),(3,6,4),(4,6,5),(5,6,0)],lm.m); LV=[]
@@ -230,5 +245,5 @@ if MODE=='trees': # one tree, eight sides, three makes, and from above; lit by t
         for k in range(8):
             a=k/8*2*math.pi; d=B(math.sin(a),0,math.cos(a)); co.location=d*40+Vector((0,0,F/2)); co.rotation_euler=d.to_track_quat('Z','Y').to_euler(); shot(OUT+'_%d_%d.png'%(row,k),RESX,RESX,SPP)
         co.location=(0,0,40); co.rotation_euler=(0,0,0); shot(OUT+'_%d_top.png'%row,RESX,RESX,SPP)
-if MODE!='still':
+if MODE=='trees':
     json.dump([[round(m.translation.x,2),round(-m.translation.y,2),round(m.to_scale().z,3),round(m.to_scale().x/m.to_scale().z,2)] for m in T[:NEAR]],open(R+'near.json','w'))

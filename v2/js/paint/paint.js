@@ -1179,7 +1179,6 @@ window.__paintTick = (dt) => {
   if (UI.playing) scrub.value = Math.round(s / C.L * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
   home.backdrop();
-  if (C3.NEW) C3.frame(cam);
   if (lens) { lens.render({ dt, cut: lensS == null || Math.abs(s - lensS) > 0.1, close: closeW(t), focus: cam.position.distanceTo(ball.position) }); lensS = s; }
   else renderer.render(scene, cam);
 };

@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
+import { NEW, kit } from './court3.js';
+let KIT = null; // the rebuilt chair, bench and bag, once their file is in
+const fromKit = (thing, mats) => KIT[thing].map(([m, g]) => { const o = new THREE.Mesh(g.clone(), mats[m]); o.castShadow = o.receiveShadow = true; return o; });
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -143,7 +146,8 @@ export class Props {
   constructor(scene) { this.scene = scene; this.group = new THREE.Group(); scene.add(this.group); this.walkers = []; this.key = ''; }
   // o: P.props; c: P.club (for the frame colour); ballTex: the ball's own skin; L: the racket's head-centre distance
   build(o, c, ctx) {
-    const key = JSON.stringify([o, c.fenceCol, ctx.RW, ctx.L]); if (key === this.key) return; this.key = key;
+    if (NEW && !KIT && !this.asked) { this.asked = true; kit.then((k) => { KIT = k; this.key = ''; if (k) this.build(...this.last); }); }
+    this.last = [o, c, ctx]; const key = JSON.stringify([o, c.fenceCol, ctx.RW, ctx.L, !!KIT]); if (key === this.key) return; this.key = key;
     this.group.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); this.group.clear(); this.walkers = [];
     this.group.visible = o.on; if (!o.on) return;
     const M = this.M ||= {
@@ -157,13 +161,16 @@ export class Props {
       ballGeo: new THREE.SphereGeometry(0.033, 20, 14), cloth: clothTex(), racket: makeMaterials(),
     };
     M.frame.color.set(c.fenceCol).multiplyScalar(1.25);
+    if (KIT && !M.kit) { const v = (m, o) => { const n = m.clone(); n.vertexColors = true; return Object.assign(n, o); }; M.kit = { frame: v(M.frame), alu: v(M.alu, { roughness: 0.45 }), shell: v(M.shell), rubber: v(M.rubber), wood: v(M.wood, { roughness: 0.8 }), dark: new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.75, vertexColors: true }) }; }
+    if (KIT) M.kit.frame.color.copy(M.frame.color);
+    const cloth = (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.88, bumpMap: M.cloth, bumpScale: 0.5, vertexColors: true }), theBag = (a, t) => { const g = new THREE.Group(); g.add(...fromKit('bag', { ...M.kit, body: cloth(a), trim: cloth(t) })); return g; };
     const sd = o.side, face = sd > 0 ? Math.PI : 0, put = (list, x, z, ry) => { const g = new THREE.Group(); for (const m of [list].flat()) g.add(m); g.position.set(x, 0, z); g.rotation.y = ry; this.group.add(g); return g; };
-    if (o.chair) put(chair(M), sd * (ctx.post + 0.04 + 0.9 + 0.52), 0, face); // its front feet 0.9 m outside the net post, as the rules set it
+    if (o.chair) put(KIT ? fromKit('chair', M.kit) : chair(M), sd * (ctx.post + 0.04 + 0.9 + 0.52), 0, face); // its front feet 0.9 m outside the net post, as the rules set it
     if (o.benches) for (const far of [1, 0]) {
-      const z = (far ? -1 : 1) * o.benchZ, bx = sd * (ctx.RW - 0.55), B = put(bench(M, 1.8, far ? 3 : 9), bx, z, face);
+      const z = (far ? -1 : 1) * o.benchZ, bx = sd * (ctx.RW - 0.55), B = put(KIT ? fromKit('bench', M.kit) : bench(M, 1.8, far ? 3 : 9), bx, z, face);
       if (o.kit) { // on each bench a bag, a tube of balls on the far one, and that side's player's racket: its head on the ground, face down, its grip up on the seat's edge. Where each thing sits is drawn from the seed, bench by bench, so the two benches are never laid out alike and a frame is always the same frame
         const rnd = rng(((o.seed ?? 11) * 2 + far) * 7919), R = (a, b) => a + (b - a) * rnd();
-        const zb = (far ? 1 : -1) * (rng((o.seed ?? 11) * 31)() < 0.5 ? 1 : -1) * R(0.15, 0.45), b = bag(M, far ? o.bagA : o.bagB, far ? o.trimA : o.trimB); b.position.set(R(-0.04, 0.0), 0.455, zb); b.rotation.y = R(-0.24, 0.24); B.add(b);
+        const zb = (far ? 1 : -1) * (rng((o.seed ?? 11) * 31)() < 0.5 ? 1 : -1) * R(0.15, 0.45), b = (KIT ? theBag : (x, y) => bag(M, x, y))(far ? o.bagA : o.bagB, far ? o.trimA : o.trimB); b.position.set(R(-0.04, 0.0), 0.455, zb); b.rotation.y = R(-0.24, 0.24); B.add(b);
         const hold = buildRacketModel(ctx.L, (ctx.rackets && ctx.rackets[far]) || M.racket), rk = new THREE.Group(); hold.traverse((m) => { if (m.isMesh) m.castShadow = true; });
         const box3 = new THREE.Box3().setFromObject(hold); hold.position.x = -box3.min.x; rk.add(hold); // its butt at the group's origin, its tip Lr along x
         const Lr = box3.max.x - box3.min.x, tz = (box3.max.z - box3.min.z) / 2, hz = 0.015, ex = 0.216, ey = 0.455; // the racket's length and half thickness; half the grip's; the seat's front edge

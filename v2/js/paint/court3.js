@@ -50,35 +50,45 @@ export function clothLook(mat) { const before = mat.onBeforeCompile; mat.roughne
       { vec2 q = vec2(vCw.x + vCw.z, vCw.y); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.45, 1.35, 1.35), vec3(0.12, 0.20, 0.155), 0.16 * smoothstep(0.35, 0.75, cf(q * 0.55)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.150, 0.150, 0.110), 0.5 * (1.0 - smoothstep(0.0, 0.17, vCw.y / 2.2 + 0.32 * cf(q * 3.1) - 0.17))); }`); }; }
 
-// ---------- trees
-const vs = `attribute vec3 iPos; attribute vec2 iSize; attribute vec2 iRow; uniform float uUp; varying vec2 vUv; varying float vA; varying float vT;
-void main() { vec2 d = vec2(0.0, clamp(iPos.z + 6.0, 4.0, 14.0)) - iPos.xz; float phi = atan(d.x, d.y); vec3 right = vec3(cos(phi), 0.0, -sin(phi)), wp;
-  vec2 u = clamp(uv, 0.002, 0.998);
-  if (iRow.y > 0.5) { wp = iPos + vec3(position.x * iSize.x, iSize.y * 0.55, (0.5 - position.y) * iSize.x); vUv = vec2((iRow.x + u.x) / 8.0, u.y / 4.0); vA = uUp; }
-  else { wp = iPos + right * position.x * iSize.x + vec3(0.0, position.y * iSize.y, 0.0); float k = mod(floor(phi / 0.785398 + 0.5), 8.0); vUv = vec2((k + u.x) / 8.0, (3.0 - iRow.x + u.y) / 4.0); vA = 1.0 - uUp; }
-  if (vA < 0.01) wp = iPos; // not seen from here: drawn as nothing
-  vT = fract(iPos.x * 7.31 + iPos.z * 3.17); gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }`;
-const fs = `uniform sampler2D tA; varying vec2 vUv; varying float vA; varying float vT;
-void main() { vec4 a = texture2D(tA, vUv); float e = clamp((a.a - 0.45) / max(fwidth(a.a), 1e-4) + 0.5, 0.0, 1.0) * vA; if (e < 0.02) discard;
-  vec3 c = a.rgb * mix(vec3(0.90, 0.92, 0.92), vec3(1.10, 1.05, 0.95), vT); gl_FragColor = vec4(c, e); 
+// ---------- trees: three kinds, every leaf its own small folded shape with the light Blender gave each of its sides
+// (v2/court/trees3.py). A tree further off draws fewer, larger leaves.
+const vsLeaf = `attribute vec3 iPos; attribute vec4 iRot; attribute vec2 iSize; attribute vec3 iFront; attribute vec3 iBack; uniform float uS, uL; varying vec3 vF; varying vec3 vB;
+void main() { vec4 r = normalize(iRot); vec3 p = vec3(position.xy * iSize * uL, position.z * iSize.y * uL); p += 2.0 * cross(r.xyz, cross(r.xyz, p) + r.w * p); vF = iFront; vB = iBack; gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos * uS + p, 1.0); }`;
+const fsLeaf = `uniform vec3 uTint; varying vec3 vF; varying vec3 vB; vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+void main() { gl_FragColor = vec4(lin(gl_FrontFacing ? vF : vB) * uTint, 1.0);
   #include <colorspace_fragment>
 }`;
-const UP = { value: 0 };
-const around = NEW ? Promise.all([fetch(D + 'near.json').then((r) => r.json()), load('trees.webp', true), load('far.webp', true)]) : null; // asked for at once, so the trees stand there on the first frame
+const vsWood = `attribute vec3 iCol; uniform float uS; varying vec3 vC; varying vec3 vP; void main() { vC = iCol; vP = position * uS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * uS, 1.0); }`;
+const fsWood = `varying vec3 vC; varying vec3 vP; vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() { float b = n(vec2((vP.x + vP.z * 1.3) * 38.0, vP.y * 7.0)) * 0.6 + n(vec2((vP.x - vP.z) * 80.0, vP.y * 19.0)) * 0.4; gl_FragColor = vec4(lin(vC) * (1.15 + 1.5 * b), 1.0); // bark: upright furrows
+  #include <colorspace_fragment>
+}`;
+async function treeFile(f = 'trees.bin') { const r = await fetch(D + f), b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true);
+  return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), b, at: 4 + n }; }
+const around = NEW ? Promise.all([treeFile().catch((e) => { console.warn('trees', e); return null; }), load('far.webp', true)]) : null; // asked for at once, so the trees stand there on the first frame
+// the umpire's chair, the bench and the racket bag, modelled in Blender (v2/court/props3.py): shape, contact shade and wear
+export const kit = NEW ? treeFile('props.bin').then((T) => { const at = (A, [o, n]) => new A(T.b, T.at + o, n), out = {};
+  for (const t in T.parts) out[t] = T.parts[t].map((q) => { const g = new THREE.BufferGeometry(), raw = at(Int16Array, q.p), p = new Float32Array(raw.length), uv = at(Int16Array, q.u), c = at(Uint8Array, q.c);
+    for (let i = 0; i < p.length; i++) p[i] = raw[i] / 32767 * T.S; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(at(Int8Array, q.n), 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv, (v) => v / 3276.7), 2)); g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(c, (v) => v / 170), 3)); g.setIndex(new THREE.BufferAttribute(at(Uint16Array, q.i), 1)); return [q.m, g]; });
+  return out; }).catch((e) => { console.warn('props', e); return null; }) : null;
 export async function surroundings(group) {
-  const [list, atlas, far] = await around;
+  const [T, far] = await around;
   if (far) { // the dome's piece the loop can see: 150° wide, from 3° below the horizon to 23° above it
     const g = new THREE.SphereGeometry(260, 48, 12, 0, 1, 0, 1), p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) { const a = (uv.getX(i) - 0.5) * 150 * Math.PI / 180, e = (-3 + uv.getY(i) * 26) * Math.PI / 180; p.setXYZ(i, 260 * Math.sin(a) * Math.cos(e), 1.7 + 260 * Math.sin(e), 5 - 260 * Math.cos(a) * Math.cos(e)); }
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: far, transparent: true, toneMapped: false, fog: false, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = -2; m.frustumCulled = false; group.add(m);
   }
-  if (!atlas) return;
-  const F = 6.905, T = list.filter((t) => t[1] < 16).map(([x, z, s, q], i) => ({ x, z, s, q, row: i % 3, d: Math.hypot(x, z - 4) })).sort((a, b) => b.d - a.d), all = [...T.map((t) => [t, 0]), ...T.map((t) => [t, 1])];
-  const b = new THREE.PlaneGeometry(1, 1); b.translate(0, 0.5, 0); const g = new THREE.InstancedBufferGeometry(); g.index = b.index; g.setAttribute('position', b.attributes.position); g.setAttribute('uv', b.attributes.uv);
-  g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(([t]) => [t.x, -0.1, t.z])), 3));
-  g.setAttribute('iSize', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(([t]) => [F * t.s * t.q, F * t.s])), 2));
-  g.setAttribute('iRow', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(([t, top]) => [t.row, top])), 2)); g.instanceCount = all.length;
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { tA: { value: atlas }, uUp: UP }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: true, side: THREE.DoubleSide, toneMapped: false })); m.frustumCulled = false; m.renderOrder = -1; group.add(m);
+  if (!T) return;
+  const kinds = T.kinds.map((k) => { const at = (A, [o, n]) => new A(T.b, T.at + o, n), I = (A, f, w, nm = true) => new THREE.InstancedBufferAttribute(at(A, f), w, nm), wood = new THREE.BufferGeometry();
+    wood.setAttribute('position', new THREE.BufferAttribute(at(Int16Array, k.wv), 3, true)); wood.setAttribute('iCol', new THREE.BufferAttribute(at(Uint8Array, k.wc), 3, true)); wood.setIndex(new THREE.BufferAttribute(at(Uint16Array, k.wi), 1)); wood.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, k.h / 2, 0), Math.hypot(k.h / 2, k.r));
+    return { ...k, wood, at: { iPos: I(Int16Array, k.pos, 3), iRot: I(Int8Array, k.rot, 4), iSize: I(Uint8Array, k.size, 2), iFront: I(Uint8Array, k.front, 3), iBack: I(Uint8Array, k.back, 3) }, bark: new THREE.ShaderMaterial({ uniforms: { uS: { value: k.S } }, vertexShader: vsWood, fragmentShader: fsWood, toneMapped: false, side: THREE.DoubleSide }) }; });
+  const leaf = new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, -0.06, 0.5, 0.12, 0.5, 0, 0, -0.06, -0.5, 0.12]), 3), idx = new THREE.BufferAttribute(new Uint16Array([0, 2, 1, 0, 3, 2]), 1);
+  for (const [x, z, s, yaw, kind, tint] of T.trees) { const k = kinds[kind], d = Math.hypot(x, z - Math.min(14, Math.max(0, z))), part = Math.min(1, Math.max(0.16, Math.pow(15 / d, 1.25)));
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', leaf); g.setIndex(idx); for (const q in k.at) g.setAttribute(q, k.at[q]); g.instanceCount = Math.round(k.n * part); g.boundingSphere = k.wood.boundingSphere;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uS: { value: k.S }, uL: { value: k.Lm / Math.sqrt(part) }, uTint: { value: new THREE.Vector3(1.22 * tint, 1.2 * tint, 1.25 * tint) } }, vertexShader: vsLeaf, fragmentShader: fsLeaf, toneMapped: false, side: THREE.DoubleSide })), w = new THREE.Mesh(k.wood, k.bark);
+    for (const o of [m, w]) { o.position.set(x, -0.1, z); o.rotation.y = yaw; o.scale.setScalar(s); group.add(o); } }
 }
 export const sky = async () => { const [t, pic, num] = await Promise.all([new RGBELoader().setDataType(THREE.FloatType).loadAsync(D + 'sky.hdr'), load('sky.webp', true), fetch(D + 'sky.json').then((r) => r.json())]);
   t.mapping = pic.mapping = THREE.EquirectangularReflectionMapping; return { t, pic, num }; };
@@ -91,4 +101,3 @@ const sharp = (t) => { if (t) t.anisotropy = 16; return t; };
 export const surface = (k) => once(k, () => Promise.all([load(k + '.webp', true).then(sharp), load(k + '_n.webp').then(sharp), k === 'grass' ? load('grass_band.png').then((t) => { if (t) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; }) : null]));
 export const fast = (cb) => once('fast', () => new Promise((ok) => setTimeout(() => load('fast.webp', true).then(sharp).then(ok), 600))).then((t) => { if (t) cb(t); }); // the loop opens on grass: the blue court waits its turn
 if (NEW) { surface('grass'); load('light.webp').then((t) => { if (t) { LU.tBaked.value = t; LU.uIn.value = 1; } }); } // asked for before anything else is built
-export function frame(cam) { const u = Math.min(1, Math.max(0, (cam.position.y - 5) / 5)); UP.value = u * u * (3 - 2 * u); }
