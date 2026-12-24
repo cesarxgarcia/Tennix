@@ -12,3 +12,5 @@ film/fa/
 film/fb/
 film/*.mp4
 film/*.jpg
+# The clean copy of the landing (only the files the loop loads; holds the MetaHuman files): on this Mac only
+live/
