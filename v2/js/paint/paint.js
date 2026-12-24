@@ -6,7 +6,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { COURT, netHeightAt } from '../state.js';
 import { R } from '../ball.js';
-import { paintFelt } from './ballfelt.js';
+import { paintFelt, letters, cgDirs } from './ballfelt.js';
 import { buildFibres, fibreMaterial } from './fibres.js';
 import { Panel, el } from '../ui.js';
 import { Club } from './club.js';
@@ -22,6 +22,7 @@ import { Home, HOME_DEFAULTS } from './home.js';
 import { makeLens, LOOKS } from './lens.js';
 import { Props } from './props.js';
 import * as C3 from './court3.js';
+let ballThread = null; try { if (C3.NEW) ballThread = new Worker(new URL('./ballwork.js', import.meta.url), { type: 'module' }); } catch (e) { console.warn('ball', e); } // started first: the ball is worked out while the rest is fetched
 
 const T = window.__tennix;
 const $ = (q) => document.querySelector(q);
@@ -592,7 +593,7 @@ function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
-window.__paint = { scene, cam, renderer, sun, courtCv, SURF, GU, bakeKey, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; }, get racketL() { return racketL; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, SURF, GU, bakeKey, get ballCvs() { return { cv: { col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, geo: fibres.geometry, flip: logoFlip }; }, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; }, get racketL() { return racketL; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -728,14 +729,29 @@ fibres.onBeforeRender = (rr, sc, camNow) => {
   fibreMat.uniforms.shine.value = P.ball.fuzz;
 };
 let logoFlip = false; // set by phaseSpin so the CG reads upright in the close-up
-function paintBall() {
-  const b = P.ball;
-  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, { ...b, seamW: b.seam ?? b.seamW, flip: logoFlip });
+const feltOf = (b) => ({ ...b, seamW: b.seam ?? b.seamW, flip: logoFlip });
+const napOf = (b) => ({ count: b.fibres, len: b.napLen ?? b.hair, stray: b.stray ?? 0, ink: b.ink, flat: b.flat, curl2: b.curl2, tangle: b.tangle, lean: b.lean, curl: b.curl, seamW: b.seam ?? b.seamW, bleed: b.bleed, depth: b.depth ?? b.groove });
+function wearBall(b, maps, strands) { // put the felt and the nap on the ball (worked out here when not given)
+  paintFelt({ col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, feltOf(b), maps);
   for (const t of [skinTex, bumpTex, roughTex, sheenTex, dispTex, furTex]) t.needsUpdate = true;
   ballMat.sheen = b.fuzz; ballMat.sheenColor.set('#ffffff'); ballMat.bumpScale = b.nap;
   ballMat.displacementScale = (b.depth ?? b.groove) / 1000; ballMat.displacementBias = -(b.depth ?? b.groove) / 1000; // felt top at the ball's radius
-  fibres.geometry.dispose(); fibres.geometry = buildFibres({ count: b.fibres, len: b.napLen ?? b.hair, stray: b.stray ?? 0, ink: b.ink, flat: b.flat, curl2: b.curl2, tangle: b.tangle, lean: b.lean, curl: b.curl, seamW: b.seam ?? b.seamW, bleed: b.bleed, depth: b.depth ?? b.groove }, R); fibres.geometry.computeBoundingSphere(); fibres.geometry.boundingSphere.radius *= 1.5; fibres.frustumCulled = true; fibres.visible = b.hair > 0; // skipped when the ball is out of frame
+  fibres.geometry.dispose(); fibres.geometry = buildFibres(napOf(b), R, strands); fibres.geometry.computeBoundingSphere(); fibres.geometry.boundingSphere.radius *= 1.5; fibres.frustumCulled = true; fibres.visible = b.hair > 0; // skipped when the ball is out of frame
 }
+// ?court=new: worked out once, off the page's own thread. The page asks for it as soon as it knows which way up the CG goes,
+// and shows its first frame with the ball already dressed (ballDressed). If the thread can't run, the page does it itself.
+let ballJob = '', ballId = 0, ballIn = null; const ballDressed = C3.NEW ? new Promise((ok) => (ballIn = ok)) : null;
+if (ballThread) {
+  ballThread.onmessage = ({ data }) => { if (data.id === ballId) { wearBall(P.ball, data.maps, data.g); ballIn(); } };
+  ballThread.onerror = (e) => { console.warn('ball', e.message); ballThread = null; wearBall(P.ball); ballIn(); };
+}
+function paintBall() {
+  if (!ballThread) { wearBall(P.ball); if (ballIn) ballIn(); return; }
+  const o = feltOf(P.ball), job = JSON.stringify(o); if (job === ballJob) return; ballJob = job;
+  const logo = letters(o); ballThread.postMessage({ id: ++ballId, felt: o, logo, nap: napOf(P.ball), R }, [logo.buffer]);
+}
+const spinFix = new THREE.Quaternion(); let spinKey = '';
+if (ballThread) { skinCv.cgDirs = cgDirs(); phaseSpin(); paintBall(); }
 
 // ---------- racket ----------
 // Built in the wireframe racket's own frame (arm along x, head in the xy plane), then it
@@ -1089,7 +1105,6 @@ function slowAt(t) {
 }
 function slowLen() { if (!P.slowmo.on) return 0; const { ts, te } = slowWin(); let s = 0; for (let t = ts; t < te;) { const h = 1 / 240 * P.loopRate * slowAt(t).f; t += h; s += 1 / 240; if (s > 60) break; } return s; }
 // the ball's spin is turned once, by a fixed amount, so a CG faces the camera at the slow-mo's centre
-const spinFix = new THREE.Quaternion(); let spinKey = '';
 function phaseSpin() {
   if (!skinCv.cgDirs) return; // the logo isn't painted yet: phase it once it is
   const key = JSON.stringify([P.slowmo, P.loopRate, T.S.ball, T.S.timing, T.S.camera, skinCv.cgDirs]); if (key === spinKey) return; spinKey = key; spinFix.identity();
@@ -1188,6 +1203,7 @@ window.__paint.apply = applyAll; // after changing a value in __paint.P by hand
 window.__paint.runOn = (pl, rk, t) => pl.runPose({ ...P.opp, show: true }, P.player, rk, t, oppPath, T.ballAt); // the far player's run, at loop time t, on any player (the catalog shows it on the near one)
 window.__paint.oppPath = oppPath;
 showGroup();
+if (ballDressed) await ballDressed;
 setPlaying(UI.playing);
 layout();
 status('ready');

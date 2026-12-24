@@ -19,7 +19,7 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - b < 0 && a >
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
 let cache = null, LAST = null, INK = new Float32Array(W * H), FELT = [217, 239, 59]; // the per-pixel fields don't change with colour, so they are worked out once
-function fields() {
+export function fields() {
   if (cache) return cache;
   const { pts } = seamModel(), N = W * H;
   const seam = new Float32Array(N), fib = new Float32Array(N), mot = new Float32Array(N), wear = new Float32Array(N), hair = new Float32Array(N);
@@ -44,15 +44,21 @@ function fields() {
 }
 
 // o: { felt, ink, worn (0..1), seamW (mm) }; out: { col, bump, rough, sheen, disp, fur } canvases
-export function paintFelt(out, o) {
-  const { seam, fib, mot, wear, hair } = fields(), N = W * H, R = 33.5; // ball radius, mm
-  for (const c of Object.values(out)) { c.width = W; c.height = H; }
-  // the logo, drawn alone first so its coverage can be worn into the felt
+export function paintFelt(out, o, m = feltMaps(o, letters(o))) { // m: maps already worked out (ballwork.js)
+  for (const [k, c] of Object.entries(out)) { c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(m[k], W, H), 0, 0); }
+  out.col.cgDirs = cgDirs();
+}
+export function cgDirs() { const { u, v } = seamModel(); return [(u + 0.5) % 1].map((uu) => { const ph = uu * Math.PI * 2, th = v * Math.PI; return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; }); }
+export function letters(o) { // the CG alone: how much ink, point by point
   const { u, v } = seamModel(), lc = document.createElement('canvas'); lc.width = W; lc.height = H;
   const lg = lc.getContext('2d'); lg.fillStyle = '#fff'; lg.font = '800 184px Geist, Inter, Helvetica, Arial, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.filter = `blur(${1 + o.bleed * 2.5}px)`; // ink bleeds a touch into the felt
   const ul = (u + 0.5) % 1; // the far-side patch: the logo that shows in the close-up
   for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); if (o.flip) lg.rotate(Math.PI); lg.fillText('CG', 0, 0); lg.restore(); } // one logo; turned over (flip) when the spin would bring it to the camera upside down
-  const logo = lg.getImageData(0, 0, W, H).data;
+  return lg.getImageData(0, 0, W, H).data;
+}
+// the sums alone, with nothing of the page in them
+export function feltMaps(o, logo) {
+  const { seam, fib, mot, wear, hair } = fields(), N = W * H, R = 33.5; // ball radius, mm
   const f = rgb(o.felt), k = rgb(o.ink); FELT = f; const rub = [178, 176, 166]; // v2: cream rubber, not white: in the sun the white one burnt out to a plastic stripe
   const half = o.seamW / 2 / R, edge = 0.5 / R; // seam half-width and its soft edge, radians
   const C = new ImageData(W, H), Bm = new ImageData(W, H), Ro = new ImageData(W, H), Sh = new ImageData(W, H), Dp = new ImageData(W, H), Fu = new ImageData(W, H);
@@ -92,11 +98,8 @@ export function paintFelt(out, o) {
     const shn = (1 - sm) * (1 - ia * 0.7) * (0.75 + fuzz * 0.25);
     Sh.data[j] = Math.min(255, f[0] * shn * 1.05); Sh.data[j + 1] = Math.min(255, f[1] * shn * 1.05); Sh.data[j + 2] = Math.min(255, f[2] * shn); Sh.data[j + 3] = 255;
   }
-  LAST = C.data;
-  out.col.getContext('2d').putImageData(C, 0, 0); out.bump.getContext('2d').putImageData(Bm, 0, 0);
-  out.rough.getContext('2d').putImageData(Ro, 0, 0); out.sheen.getContext('2d').putImageData(Sh, 0, 0);
-  out.disp.getContext('2d').putImageData(Dp, 0, 0); out.fur.getContext('2d').putImageData(Fu, 0, 0);
-  out.col.cgDirs = [(u + 0.5) % 1].map((uu) => { const ph = uu * Math.PI * 2, th = v * Math.PI; return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; });
+  LAST = new Uint8ClampedArray(C.data);
+  return { col: C.data, bump: Bm.data, rough: Ro.data, sheen: Sh.data, disp: Dp.data, fur: Fu.data };
 }
 
 // What the felt is at a point on the ball (a unit direction in the ball's own frame): how far from the
