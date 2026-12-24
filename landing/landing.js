@@ -42,7 +42,7 @@
   }
   // The last shot's framing, to tune by hand (bottom left): in or out along the way the camera looks, tilt, and along the court.
   // Brought in from the bounce to the end of the camera's move, so nothing before the bounce changes. Kept across reloads.
-  const FINAL = { zoom: 0, tilt: 0, move: 0 }; // the last shot as it ships
+  const FINAL = { zoom: 4.7, tilt: 23.1, move: 10.7 }; // the last shot as it ships: his Option 2, called final on 12-24
   const END = { ...FINAL }; try { Object.assign(END, JSON.parse(localStorage.getItem('tnxEnd1') || '{}')); } catch (e) {}
   if (END.zoom === -29.8 && END.move === 6 && END.tilt === 0) END.zoom = END.move = 0; // a whole-court start that was here for a moment on 12-24, saved by its Reset: back to the loop's own last shot
   const sendEnd = () => { const P = paint(); if (P) P.endCam = { ...END }; };

@@ -19,6 +19,7 @@
     '<style>.screen{background-image:' + (LIVE ? 'none' : 'url(/landing/film-first.jpg)') + '}.screen.still{background-image:url(' + (LIVE ? 'court.jpg' : '/landing/film-last.jpg') + ')}' +
     '#court{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;opacity:0}#court.on{opacity:1}.screen.still #court{visibility:hidden}' +
     'html.intro:not(.set){background:#fff}' +
+    '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]).intro:not(.set),:root:not([data-theme="light"]) #veil{background:#000}}:root[data-theme="dark"].intro:not(.set),:root[data-theme="dark"] #veil{background:#000}' + // on dark the loop comes in from black
     '#veil{position:fixed;inset:0;background:#fff;z-index:60;pointer-events:none;opacity:1}#veil.off{opacity:0;transition:opacity .5s ease}' +
     '#endcam{position:fixed;left:12px;bottom:12px;z-index:70;font:11px/1.2 ui-monospace,"IBM Plex Mono",Menlo,monospace;color:#222;background:rgba(255,255,255,.86);border:1px solid rgba(0,0,0,.12);border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:auto 150px 52px;gap:4px 8px;align-items:center}' +
     '#endcam b{grid-column:1/-1;font-weight:600}#endcam input{width:150px;margin:0}#endcam output{text-align:right}#endcam button{grid-column:1/-1;justify-self:start;font:inherit;padding:2px 8px}</style></head>');
