@@ -38,10 +38,23 @@ export async function makeCast(scene, far = 'now') {
       parts.push({ o, i: ix[bn], ref: new THREE.Matrix4().compose(new THREE.Vector3(r[0], r[1], r[2]), new THREE.Quaternion(r[3], r[4], r[5], r[6]), one) }); }
     let o0 = 0, o1 = 0, u = 0, bag = null;
     const at = (i) => { const a = o0 + i * 7, b = o1 + i * 7; p.set(run[a], run[a + 1], run[a + 2]).multiplyScalar(1 / 2000); q.set(run[a + 3], run[a + 4], run[a + 5], run[a + 6]).normalize();
-      if (u > 0) { p.lerp(p2.set(run[b], run[b + 1], run[b + 2]).multiplyScalar(1 / 2000), u); q.slerp(q2.set(run[b + 3], run[b + 4], run[b + 5], run[b + 6]).normalize(), u); } return m.compose(p, q, one); };
+      if (u > 0) { p.lerp(p2.set(run[b], run[b + 1], run[b + 2]).multiplyScalar(1 / 2000), u); q.slerp(q2.set(run[b + 3], run[b + 4], run[b + 5], run[b + 6]).normalize(), u); }
+      if (ext) { const w = 1 - eph, j = i * 3, k = i * 4; p.x += ext * C.d[0] + eP[j] * w; p.y += ext * C.d[1] + eP[j + 1] * w; p.z += ext * C.d[2] + eP[j + 2] * w;
+        q.premultiply(q2.set(0, 0, 0, 1).slerp(q3.set(eQ[k], eQ[k + 1], eQ[k + 2], eQ[k + 3]), w)); }
+      return m.compose(p, q, one); };
     const A = J.f0 || 0, Z = A + (J.nf || J.n) - 1;
-    const frames = (fr) => { const f = Math.max(A, Math.min(Z, fr)), f0 = Math.floor(f), f1 = Math.min(Z, f0 + 1); u = f - f0; o0 = (f0 - A) * NB * 7; o1 = (f1 - A) * NB * 7; return [f0, f1]; };
+    // Past his last frame a walker keeps walking (J.cyc: his stride is T frames long and carries him d): the last stride is played again,
+    // moved on by d each time; the small gap between its two ends (eP, eQ) is spread over the stride, so there is no step where it joins.
+    const C = J.cyc || null, q3 = new THREE.Quaternion(); let ext = 0, eph = 0, eP = null, eQ = null;
+    const seam = () => { eP = new Float32Array(NB * 3); eQ = new Float32Array(NB * 4); const pa = v(), pb = v(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+      const rd = (f, i, P, Q) => { const a = (f - A) * NB * 7 + i * 7; P.set(run[a], run[a + 1], run[a + 2]).multiplyScalar(1 / 2000); Q.set(run[a + 3], run[a + 4], run[a + 5], run[a + 6]).normalize(); };
+      for (let i = 0; i < NB; i++) { rd(Z, i, pa, qa); rd(Z - C.T, i, pb, qb); eP[i * 3] = pa.x - pb.x - C.d[0]; eP[i * 3 + 1] = pa.y - pb.y - C.d[1]; eP[i * 3 + 2] = pa.z - pb.z - C.d[2];
+        qa.multiply(qb.invert()); eQ[i * 4] = qa.x; eQ[i * 4 + 1] = qa.y; eQ[i * 4 + 2] = qa.z; eQ[i * 4 + 3] = qa.w; } };
+    const frames = (fr) => { let f = Math.max(A, fr); ext = 0;
+      if (f > Z) { if (C) { if (!eP) seam(); const o = f - Z; ext = Math.floor(o / C.T) + 1; const g = o - (ext - 1) * C.T; eph = g / C.T; f = Z - C.T + g; } else f = Z; }
+      const f0 = Math.floor(f), f1 = Math.min(Z, f0 + 1); u = f - f0; o0 = (f0 - A) * NB * 7; o1 = (f1 - A) * NB * 7; return [f0, f1]; };
     return { root, J, B,
+      hip(out) { return out.setFromMatrixPosition(B.pelvis.matrixWorld); }, // where he is, after pose()
       pose(fr) { frames(fr);
         for (let i = 0; i < NB; i++) if (bones[i]) { const w = bones[i].matrixWorld.multiplyMatrices(at(i), rest[i]); if (place) w.premultiply(place); }
         for (const s of parts) { s.o.matrix.multiplyMatrices(at(s.i), s.ref); if (place) s.o.matrix.premultiply(place); s.o.matrixWorldNeedsUpdate = true; }

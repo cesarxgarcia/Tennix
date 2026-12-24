@@ -437,9 +437,10 @@ function surfaceAt(t) { // [the surface down, the one fading in over it, how far
   if (t < t2 + fl) return ['clay', 'fast', sm(t2, t2 + fl, t)];
   return ['fast', null, 0];
 }
-let surfNow = ['fast', null, 0];
+let surfNow = ['fast', null, 0]; let endSurf = null;
 function placeSurface(t) {
-  const [a, b, w] = surfNow = surfaceAt(t);
+  let [a, b, w] = surfNow = surfaceAt(t);
+  if (endSurf) { const u = Math.min(1, (performance.now() - endSurf.t0) / 600), k = u * u * (3 - 2 * u); [a, b, w] = surfNow = u >= 1 || endSurf.a === endSurf.b ? [endSurf.b, null, 0] : [endSurf.a, endSurf.b, k]; } // the page around the loop swaps the court once the picture is still (the landing's surface control): the new one dissolves in over 0.6 s
   const see = (m, tr) => { if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } };
   court.material = surfMat(a); see(court.material, false); court.material.opacity = 1; court.material.depthWrite = true; // the court down is solid, so whatever sits on it draws over it
   court2.visible = !!b && w > 0;
@@ -593,7 +594,7 @@ function homeLayout() { const H = P.home, k = JSON.stringify([H.top, H.bottom, H
   if (k === homeKey) return; const first = !homeKey; homeKey = k; if (first) return; clearTimeout(homeT); homeT = setTimeout(() => home.rebuild(), 250); }
 canvas.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); home.pointer({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }); });
 canvas.addEventListener('pointerleave', () => home.pointer(null));
-window.__paint = { scene, cam, renderer, sun, courtCv, SURF, GU, bakeKey, get ballCvs() { return { cv: { col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, geo: fibres.geometry, flip: logoFlip }; }, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; }, get racketL() { return racketL; }, get mh() { return mh; }, get mhState() { return mhState; } };
+window.__paint = { scene, cam, renderer, sun, courtCv, SURF, GU, bakeKey, get ballCvs() { return { cv: { col: skinCv, bump: bumpCv, rough: roughCv, sheen: sheenCv, disp: dispCv, fur: furCv }, geo: fibres.geometry, flip: logoFlip }; }, home, get player() { return player; }, get opp() { return opp; }, get racket() { return racketGroup; }, get ball() { return ball; }, get P() { return P; }, get racketL() { return racketL; }, get mh() { return mh; }, get mhState() { return mhState; }, get walkDone() { return walkDone; }, get endCam() { return endCam; }, set endCam(v) { endCam = v && (v.zoom || v.tilt || v.move) ? { zoom: +v.zoom || 0, tilt: +v.tilt || 0, move: +v.move || 0 } : null; endA = clockOf(bounceInfo().t); endB = clock().S1; } };
 
 // ---------- net ----------
 function cellTex(px = 64, line = 5) { // one square of the net mesh, as alpha
@@ -776,7 +777,10 @@ let GRIP = null; try { const r = await fetch('player2/grip.json', { cache: 'no-s
 let player, opp; // the near-side player, and the far-side one: the same man, chasing the ball and missing it
 // The film's players (Unreal's body, the grip, the film's run and forehand), drawn live in place of the two above wherever their files are
 // (v2/mh/, on this Mac only). ?mh=0: the two above. ?mh=name: another run for the far player (mh/name/).
-let mh = null, mhState = 'off';
+let mh = null, mhState = 'off', over = 0, walkDone = false; const hipV = new THREE.Vector3();
+// The last shot's framing, set from outside (the landing's sliders): metres in along the way the camera looks, degrees of tilt, metres along the court.
+// Brought in from the bounce to the end of the camera's move, so the loop before the bounce is as it was.
+let endCam = null, endA = 0, endB = 1;
 const fr2w = (s) => P.view.actors && P.props.on && P.props.people && s * 60 >= mh.walk - 0.5;
 { const q = new URLSearchParams(location.search).get('mh');
   if (q !== '0') { mhState = 'loading'; import('./mhcast.js').then((M) => M.makeCast(scene, q && /^[a-z0-9]+$/i.test(q) ? q : 'now').then((c) => { mh = c; mh.last = M.NEAR_LAST; mh.walk = M.WALK_FIRST; mhState = 'in'; status('film players in'); })).catch((e) => { mhState = 'none'; player = opp = undefined; useModel(); status('film players: ' + e.message); }); } }
@@ -1101,8 +1105,9 @@ function clockAt(s) { // screen seconds -> loop time (the camera, the ball, the 
   const x = Math.max(0, s) / C.h, i = Math.floor(x), q = C.t[i] + (C.t[Math.min(i + 1, C.t.length - 1)] - C.t[i]) * (x - i); return { t: q, tx: q };
 }
 function clockOf(q) { const C = clock(); let lo = 0, hi = C.t.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C.t[m] <= q) lo = m; else hi = m; } const d = C.t[hi] - C.t[lo]; return (lo + (d > 0 ? Math.min(1, Math.max(0, (q - C.t[lo]) / d)) : 0)) * C.h; } // loop time -> screen seconds
-window.__paint.clock = { get L() { return clock().L; }, get S1() { return clock().S1; }, at: clockAt, of: clockOf, get s() { return s; }, set s(v) { s = v; setPlaying(false); },
+window.__paint.clock = { get L() { return clock().L; }, get S1() { return clock().S1; }, at: clockAt, of: clockOf, get s() { return s; }, set s(v) { s = v; setPlaying(false); }, get over() { return over; }, set over(v) { over = Math.max(0, +v || 0); },
   get playing() { return UI.playing; }, play: (v) => setPlaying(v !== false), again: () => { s = 0; setPlaying(true); }, get bounceS() { return clockOf(bounceInfo().t); } }; // for a page around the loop (landing/): start it, start it again, and when the ball bounces, in screen seconds
+Object.defineProperty(window.__paint, 'surface', { get() { return endSurf ? endSurf.b : surfNow[1] && surfNow[2] > 0.5 ? surfNow[1] : surfNow[0]; }, set(k) { endSurf = k ? { a: surfNow[1] && surfNow[2] > 0.5 ? surfNow[1] : surfNow[0], b: k, t0: performance.now() } : null; } }); // grass, clay or fast; null hands the court back to the loop
 
 // ---------- slow-mo at the net ----------
 // Scene time slows from the start, eases to its slowest at the centre, holds there, eases back
@@ -1184,6 +1189,8 @@ window.__paintTick = (dt) => {
   homeLayout();
   t = Math.min(b, Math.max(a, t));
   camAt(t);
+  if (endCam) { const x = Math.max(0, Math.min(1, (s - endA) / (endB - endA))), w = x * x * (3 - 2 * x);
+    if (w > 0) { cam.position.z += endCam.move * w; cam.rotateX(endCam.tilt * w * Math.PI / 180); cam.translateZ(-endCam.zoom * w); } }
   props.update(homeLanded ? C.L + homeClock : s, cam); // the passers-by: where they are is set by the video's own time
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
   racketGroup.visible = show;
@@ -1198,7 +1205,11 @@ window.__paintTick = (dt) => {
     player.root.visible = false; opp.root.visible = false; mh.near.root.visible = n; mh.far.root.visible = f;
     if (n) { mh.near.pose(fr); mh.near.racket(fr, racketGroup); } racketGroup.visible = racketGroup.visible && n; // his racket rides his hand as the film has it, and leaves the picture with him
     if (f) { mh.far.pose(fr); mh.far.racket(fr, oppRacket); } }
-  if (mh && mh.walkers.length === props.walkers.length) { const on = fr2w(s); for (const W of props.walkers) W.g.visible = false; for (const w of mh.walkers) { w.root.visible = on; if (on) w.pose(s * 60); } } // and the film's people outside the fence stand in for the page's own
+  over = s >= C.L - 1e-6 ? (UI.playing ? over + dt : over) : 0; // seconds since the loop reached its last frame (Loop off): the people outside the fence walk on
+  if (mh && mh.walkers.length === props.walkers.length) { const on = fr2w(s); let seen = 0; for (const W of props.walkers) W.g.visible = false; // and the film's people outside the fence stand in for the page's own
+    for (const w of mh.walkers) { w.root.visible = on; if (on) { w.pose((s + over) * 60); w.hip(hipV).project(cam); if (Math.abs(hipV.x) < 1.15 && Math.abs(hipV.y) < 1.15 && hipV.z < 1) seen++; } }
+    walkDone = over > 0 && (seen === 0 || over > 40); } // they have all walked out of the picture (or 40 s have gone by)
+  else walkDone = over > 0;
   const tx = homeLanded ? b + homeClock * P.loopRate : HOMEONLY ? t : clockAt(s).tx; // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   stepClay(dt); placeSurface(tx); upLightNow(); clayBounce(tx);
   if (!HOMEONLY) squashBall(t, s); shadeBall(); soilU.uSoil.value = fibreMat.uniforms.soil.value = (P.ball.soil ?? 0) * clayShare(); fibreMat.uniforms.soilCol.value.copy(soilU.uSoilCol.value); // v2

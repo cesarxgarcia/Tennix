@@ -39,4 +39,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+http.server.ThreadingHTTPServer.request_queue_size = 128  # the default 5 drops connections when a page asks for its files all at once
 http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Handler, directory=ROOT)).serve_forever()
