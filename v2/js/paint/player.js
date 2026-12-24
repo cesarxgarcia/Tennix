@@ -49,7 +49,7 @@ function hide(geo, under) {
   }
   geo.setIndex(keep);
 }
-// The grip set by hand in the viewer (/viewer/, Hand; player2/grip.json): where the racket's grip point sits on the handle, up from the butt.
+// The grip set by hand in the viewer (/catalog/, Hand; player2/grip.json): where the racket's grip point sits on the handle, up from the butt.
 export const GRIP_AT = 0.07;
 export class Player {
   constructor(scene) {

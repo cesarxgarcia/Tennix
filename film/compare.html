@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><title>Tennix · film, frame by frame</title><meta name="robots" content="noindex">
+<style>
+html,body{margin:0;background:#0b0c0e;color:#d8dbe0;font:13px/1.4 -apple-system,system-ui,sans-serif}
+#bar{position:sticky;top:0;z-index:2;background:#0b0c0e;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #22252b}
+#bar button,#bar select{background:#1a1d22;color:#d8dbe0;border:1px solid #30343c;border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+#bar button.on{background:#2b5cff;border-color:#2b5cff;color:#fff}
+#s{flex:1;min-width:260px;accent-color:#2b5cff}
+.n{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+#wrap{display:grid;gap:6px;padding:8px}
+#wrap.side{grid-template-columns:1fr 1fr}
+#wrap.one{grid-template-columns:1fr}
+.p{position:relative}.p canvas{width:100%;display:block;background:#000}
+.t{position:absolute;left:8px;top:8px;background:#000a;padding:2px 8px;border-radius:4px;font-size:12px}
+#wipe{position:relative}#wipe canvas{width:100%;display:block}
+#ld{color:#8a909b}
+kbd{font-family:ui-monospace,Menlo,monospace;background:#1a1d22;border:1px solid #30343c;border-radius:4px;padding:0 5px}
+#help{padding:2px 14px 12px;color:#8a909b}
+#more{padding:8px 14px 40px}#more h2{font:600 14px/1.4 -apple-system,system-ui,sans-serif;margin:22px 0 8px}#more img,#more video{display:block;width:100%;max-width:1920px;margin:0 0 10px;background:#000}
+</style>
+<div id="bar">
+  <button id="play">Play</button>
+  <input id="s" type="range" min="0" max="266" value="0" step="1">
+  <span class="n" id="lab">f000 · 0.000 s</span>
+  <select id="spd"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option></select>
+  <button id="mside">Side by side</button><button id="mflip">Flip A/B</button><button id="mwipe">Wipe</button>
+  <label><input id="loop" type="checkbox" checked> Loop</label>
+  <span id="ld"></span>
+</div>
+<div id="wrap" class="side">
+  <div class="p" id="pa"><canvas id="ca" width="1920" height="1080"></canvas><div class="t" id="ta">A · approved loop</div></div>
+  <div class="p" id="pb"><canvas id="cb" width="1920" height="1080"></canvas><div class="t" id="tb">B · new film</div></div>
+</div>
+<div id="help">Paused, each picture is the full 1920 × 1080 frame; playing, a 1280 × 720 copy. · <kbd>←</kbd> <kbd>→</kbd> one frame · <kbd>Shift</kbd>+arrow ten · <kbd>Space</kbd> play · <kbd>A</kbd>/<kbd>B</kbd> show one (Flip mode) · in Wipe, move the mouse over the picture</div>
+<div id="more">
+<h2>Grommets, close up in Unreal</h2>
+<img src="grommets-head.jpg" alt="Racket head close up: grommets, side strips and bumper"><img src="grommets-tip.jpg" alt="Racket tip close up: bumper and grommets">
+<h2>The film file</h2>
+<video src="film.mp4" controls loop muted playsinline></video>
+</div>
+<script>
+const N=267,A=[],B=[];let f=0,mode='side',show='b',playing=false,wx=0.5,loaded=0;
+const $=id=>document.getElementById(id),ca=$('ca'),cb=$('cb'),xa=ca.getContext('2d'),xb=cb.getContext('2d');
+try{const k=JSON.parse(localStorage.getItem('tnxCmp1')||'{}');f=k.f||0;mode=k.mode||'side';show=k.show||'b';$('spd').value=k.spd||'1';$('loop').checked=k.loop!==false;}catch(e){}
+const keep=()=>{try{localStorage.setItem('tnxCmp1',JSON.stringify({f,mode,show,spd:$('spd').value,loop:$('loop').checked}))}catch(e){}};
+const pad=n=>String(n).padStart(4,'0');
+for(let i=0;i<N;i++){for(const[arr,d]of[[A,'a'],[B,'b']]){const im=new Image();im.onload=()=>{loaded++;$('ld').textContent=loaded<2*N?'loading '+Math.round(loaded/(2*N)*100)+'%':'';if(i===f)draw()};im.src=d+'/'+pad(i)+'.jpg';arr.push(im)}}
+function draw(){
+  $('s').value=f;$('lab').textContent='f'+String(f).padStart(3,'0')+' · '+(f/60).toFixed(3)+' s';
+  const a=A[f],b=B[f];
+  $('wrap').className=mode==='side'?'side':'one';$('pb').style.display=mode==='side'?'':'none';
+  for(const[id,m]of[['mside','side'],['mflip','flip'],['mwipe','wipe']])$(id).className=mode===m?'on':'';
+  if(mode==='side'){if(a.complete&&a.naturalWidth)xa.drawImage(a,0,0,1920,1080);if(b.complete&&b.naturalWidth)xb.drawImage(b,0,0,1920,1080);$('ta').textContent='A · approved loop';}
+  else if(mode==='flip'){const im=show==='a'?a:b;if(im.complete&&im.naturalWidth)xa.drawImage(im,0,0,1920,1080);$('ta').textContent=show==='a'?'A · approved loop':'B · new film';}
+  else{if(a.complete&&a.naturalWidth)xa.drawImage(a,0,0,1920,1080);if(b.complete&&b.naturalWidth){const w=Math.round(1920*wx);xa.drawImage(b,w/1.5,0,(1920-w)/1.5,720,w,0,1920-w,1080);xa.fillStyle='#fff';xa.fillRect(w-1,0,2,1080);}$('ta').textContent='A left · B right';}
+}
+const FA={},FB={};let ft=0;
+function full(){clearTimeout(ft);if(playing)return;ft=setTimeout(()=>{const n=f;for(const[C,d]of[[FA,'fa'],[FB,'fb']]){if(!C[n]){const im=new Image();im.onload=()=>{if(f===n&&!playing)sharp()};im.src=d+'/'+pad(n)+'.jpg';C[n]=im}}sharp()},120)}
+function sharp(){const a=FA[f],b=FB[f],ok=i=>i&&i.complete&&i.naturalWidth;
+  if(mode==='side'){if(ok(a))xa.drawImage(a,0,0);if(ok(b))xb.drawImage(b,0,0)}
+  else if(mode==='flip'){const im=show==='a'?a:b;if(ok(im))xa.drawImage(im,0,0)}
+  else if(ok(a)&&ok(b)){const w=Math.round(1920*wx);xa.drawImage(a,0,0);xa.drawImage(b,w,0,1920-w,1080,w,0,1920-w,1080);xa.fillStyle='#fff';xa.fillRect(w-1,0,2,1080)}
+  $('ld').textContent=loaded<2*N?$('ld').textContent:'full size 1920 × 1080'}
+function go(n){f=Math.max(0,Math.min(N-1,n));draw();keep();full()}
+$('s').oninput=e=>{playing=false;$('play').textContent='Play';go(+e.target.value)};
+let last=0,acc=0;function tick(t){if(playing){acc+=(t-last)/1000*60*(+$('spd').value);while(acc>=1){acc-=1;if(f>=N-1){if($('loop').checked)f=-1;else{playing=false;$('play').textContent='Play';break}}f++;}draw()}last=t;requestAnimationFrame(tick)}requestAnimationFrame(tick);
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';keep();full()};
+$('mside').onclick=()=>{mode='side';draw();keep();full()};$('mflip').onclick=()=>{if(mode==='flip')show=show==='a'?'b':'a';mode='flip';draw();keep();full()};$('mwipe').onclick=()=>{mode='wipe';draw();keep();full()};
+$('spd').onchange=keep;$('loop').onchange=keep;
+ca.onmousemove=e=>{if(mode==='wipe'){const r=ca.getBoundingClientRect();wx=(e.clientX-r.left)/r.width;draw();full()}};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'){playing=false;go(f+(e.shiftKey?10:1));e.preventDefault()}else if(e.key==='ArrowLeft'){playing=false;go(f-(e.shiftKey?10:1));e.preventDefault()}else if(e.key===' '){$('play').click();e.preventDefault()}else if(e.key==='a'||e.key==='A'){mode='flip';show='a';draw();keep();full()}else if(e.key==='b'||e.key==='B'){mode='flip';show='b';draw();keep();full()}});
+draw();full();
+</script>

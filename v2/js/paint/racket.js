@@ -10,11 +10,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // v2, 12-23: the racket is a model made in Blender (v2/racket/racket.glb), in this same frame with the bed's centre at its
 // origin. Every size is read off photos of the real racket, a Wilson RF 01 Pro (see v2/racket/CREDITS.md): the outline of
 // the head, throat, shaft, handle and butt cap, all 35 strings, the handle's depth and corners. The head is one smooth
-// surface, no grommets. Its materials are named as the ones below, so the settings colour it as before (its cap takes
+// surface. Its materials are named as the ones below, so the settings colour it as before (its cap takes
 // the frame's). Each mesh keeps its part's name in userData.part. If the file can't be read, the code-built racket stands in.
-let MODEL = null;
+// 12-24: the grommets are back, as a second file on the same frame (v2/racket/grommets.glb): a bumper over the tip, a strip down each side,
+// a barrel at every string hole, and the string running outside the frame from hole to hole. Both files are fetched together.
+let MODEL = null, GROM = null;
 let MBOX = null; const BED = { length: 0.3226, width: 0.2469 }; // the bed inside the frame, as measured
-try { MODEL = (await new GLTFLoader().loadAsync(new URL('../../racket/racket.glb', import.meta.url).href)).scene; MBOX = new THREE.Box3().setFromObject(MODEL); } catch (e) { console.warn('racket model: ' + e.message); }
+const fetchModel = (n) => new GLTFLoader().loadAsync(new URL('../../racket/' + n, import.meta.url).href).then((g) => g.scene, (e) => { console.warn('racket ' + n + ': ' + e.message); return null; });
+[MODEL, GROM] = await Promise.all([fetchModel('racket.glb'), fetchModel('grommets.glb')]); if (MODEL) MBOX = new THREE.Box3().setFromObject(MODEL); // the ends are the frame's own, without the bumper
 
 export const SPEC = {
   length: 0.686, headArea: 0.064516, beam: 0.023, mains: 16, crosses: 19,
@@ -101,6 +104,7 @@ export function buildRacketModel(hc, M) {
   const A = T.bedA * k, B = T.bedB * k, tipX = hc + T.bedC * k, butt = tipX - S.length, gripTop = tipX - T.grip;
   if (MODEL) {
     const m = MODEL.clone(true); m.position.x = hc; G.add(m);
+    if (GROM) { const g = GROM.clone(true); g.position.x = hc; G.add(g); }
     if (M.grip.map) { M.grip.map = null; M.grip.needsUpdate = true; } // the wraps are shape now, not a picture
     G.traverse((o) => { if (o.isMesh) { o.userData.part = o.userData.part || o.material.name; o.material = M[o.userData.part] || M.frame; o.castShadow = true; } });
     G.userData = { tipX: hc + MBOX.max.x, butt: hc + MBOX.min.x, bedLength: BED.length, bedWidth: BED.width }; // the model's own ends: the hand is placed from its butt

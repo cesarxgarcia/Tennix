@@ -1,4 +1,28 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Tennix · viewer</title><meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="0; url=/viewer/"><script>location.replace('/viewer/' + location.search);</script></head>
-<body><a href="/viewer/">The viewer is at /viewer/</a></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tennix · catalog</title>
+<base href="/v2/">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/nav/nav.css">
+<style>
+  /* the catalog: the ball, the player, the racket and the hand alone on a plain stage. Nothing of the court, the loop or the wireframe is loaded. */
+  #paint { flex: 1; position: relative; min-height: 0; background: #7b7f85; }
+  #paint .pframe { position: absolute; inset: 0; overflow: hidden; }
+  #paint canvas { display: block; width: 100%; height: 100%; }
+  #paint button { font: 12px/1 system-ui, sans-serif; padding: 5px 9px; border: 1px solid #c9ccd1; border-radius: 5px; background: #fff; color: #15171a; cursor: pointer; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body data-page="catalog">
+<script src="/nav/nav.js"></script>
+<div id="paint"><div class="pframe"><canvas></canvas></div></div>
+<script type="module" src="js/paint/viewer.js"></script>
+</body>
+</html>

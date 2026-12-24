@@ -771,7 +771,7 @@ const MODELS = { makehuman: new URLSearchParams(location.search).has('oldp') ? '
 if (new URLSearchParams(location.search).has('hum')) P.player.model = 'humanoit';
 if (!MODELS[P.player.model]) P.player.model = 'makehuman';
 const cast = {};
-// v2: the grip set by hand in the viewer (/viewer/, Hand), in place of the fist the page works out; no file: the worked-out fist
+// v2: the grip set by hand in the viewer (/catalog/, Hand), in place of the fist the page works out; no file: the worked-out fist
 let GRIP = null; try { const r = await fetch('player2/grip.json', { cache: 'no-store' }); if (r.ok) GRIP = await r.json(); } catch {}
 let player, opp; // the near-side player, and the far-side one: the same man, chasing the ball and missing it
 function castFor(k) {
@@ -1207,4 +1207,4 @@ if (ballDressed) await ballDressed;
 setPlaying(UI.playing);
 layout();
 status('ready');
-// The viewer has its own page, /viewer/ (viewer.js): it loads the ball, the player and the racket alone, and none of this file.
+// The viewer has its own page, /catalog/ (viewer.js): it loads the ball, the player and the racket alone, and none of this file.

@@ -3,3 +3,12 @@
 .claude/
 # Humanoit test models: Epic MetaHuman data, kept out of the public repo until decided
 assets/player/humanoit/
+# The film player (Epic MetaHuman data) for the catalog page: on this Mac only
+v2/mh/
+# The film review page's frames and film file: on this Mac only
+film/a/
+film/b/
+film/fa/
+film/fb/
+film/*.mp4
+film/*.jpg

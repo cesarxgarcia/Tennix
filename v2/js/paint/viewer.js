@@ -24,6 +24,7 @@ import { paintFelt } from './ballfelt.js';
 import { buildFibres, fibreMaterial } from './fibres.js';
 import { buildRacketModel, makeMaterials } from './racket.js';
 import { Player, GRIP_AT } from './player.js';
+import { makeFilm } from './filmplayer.js';
 
 const KEY = 'tnxView2', V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), el = (t, p = {}) => Object.assign(document.createElement(t), p);
 const BACK = new THREE.Color('#7b7f85'), FOV = 30, FLAT = 1.5, BEAM0 = 18.5; // a plain mid grey: the black frame, the white strings and the yellow ball all read on it. BEAM0: the frame's depth at the tip as built, in mm
@@ -97,12 +98,18 @@ function dress(key) { // key: the pose shown, or null: his shirt and shorts as s
   cloth.traverse((o) => { if (o.isMesh) { o.material = /^shirt/.test(o.name) || /^shirt/.test(o.parent.name) ? shirt : shorts; o.visible = o.name.includes('_' + key) || o.parent.name.includes('_' + key); } });
   cloth.matrix.fromArray(DATA.poses[key].model); cloth.updateMatrixWorld(true);
 }
-pl.load('player2/player.glb').then(() => { pl.colours(DATA.player); pl.root.visible = false; fresh = fresh || sel === 'hand'; apply(); }).catch((e) => console.error('player', e));
-new GLTFLoader().loadAsync('player2/poses.glb').then((g) => { cloth = g.scene; cloth.matrixAutoUpdate = false; cloth.visible = false; cloth.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } }); scene.add(cloth); apply(); })
+// the loop's player and his posed clothes (9.5 MB): fetched the first time Player or Hand is picked, not when the page opens
+let oldAsked = false;
+function loadOld() {
+  if (oldAsked) return; oldAsked = true;
+  pl.load('player2/player.glb').then(() => { pl.colours(DATA.player); pl.root.visible = false; fresh = fresh || sel === 'hand'; apply(); }).catch((e) => console.error('player', e));
+  new GLTFLoader().loadAsync('player2/poses.glb').then((g) => { cloth = g.scene; cloth.matrixAutoUpdate = false; cloth.visible = false; cloth.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } }); scene.add(cloth); apply(); })
   .catch((e) => console.warn('the posed clothes did not load; he wears the ones that bend with his skin', e));
+}
 
 // ---------- what is shown ----------
-const THINGS = { ball: 'Ball', player: 'Player', racket: 'Racket', hand: 'Hand' };
+const THINGS = { ball: 'Ball', player: 'Player', racket: 'Racket', hand: 'Hand', film: 'Film player' }; // Film player: the far player as the film has him (Unreal's body), to set his torso and head by hand
+let fp = null, fpAsked = false;
 let sel = THINGS[st.sel] ? st.sel : 'racket', fresh = true, mid = V();
 const lockH = () => sel === 'hand' && hview() !== 'free'; // the hand seen square on from the side or down the handle, held there
 const flat = () => (sel === 'racket' && !!st.flat) || lockH(); // square on, from so far back through so long a lens (1.5 degrees) that nothing narrows with distance
@@ -110,6 +117,7 @@ const box = new THREE.Box3(), ball3 = new THREE.Sphere(), size = V();
 function measure() { // the middle and the size of what is shown, as it is posed now (two of his bones stay at the court's origin, far from him: left out)
   if (sel === 'ball') box.setFromCenterAndSize(V(), V(2.4 * R, 2.4 * R, 2.4 * R));
   else if (sel === 'racket') { box.setFromObject(racket); if (box.isEmpty()) box.setFromCenterAndSize(V(), V(0.3, 0.7, 0.05)); }
+  else if (sel === 'film') box.setFromCenterAndSize(fp ? fp.centre() : V(0, 0.95, 0), V(1.5, 2, 1.5));
   else if (!pl.ready) box.setFromCenterAndSize(V(0, 0.9, 0), V(1, 1.9, 1));
   else if (sel === 'hand') box.setFromCenterAndSize(pl.B.hand_r.getWorldPosition(V()).lerp(pl.B.middle_01_r.getWorldPosition(V()), 0.7), V(0.23, 0.23, 0.23));
   else { box.makeEmpty(); for (const [n, b] of Object.entries(pl.B)) if (n !== 'Root' && n !== 'neutral_bone') box.expandByPoint(b.getWorldPosition(size)); box.expandByScalar(0.14); box.union(new THREE.Box3().setFromObject(racket)); }
@@ -124,6 +132,14 @@ function pick(k) { sel = k; fresh = true; sync(); apply(); }
 const list = el('div'), btns = {}; list.style.cssText = 'position:absolute;top:10px;left:10px;z-index:6;display:flex;gap:6px';
 for (const [k, name] of Object.entries(THINGS)) { const b = btns[k] = el('button', { textContent: name }); b.addEventListener('click', () => pick(k)); list.appendChild(b); }
 frame.appendChild(list);
+// zoom, for whatever is picked: 100% holds all of it in the picture; the wheel moves the slider too
+const zoomIn = el('input', { type: 'range', min: -1, max: 1.5, step: 0.01, title: 'How close: 100% holds all of it in the picture' }), zoomOut = el('span'), zoomRow = el('label');
+zoomRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-left:10px;font:12px/1 system-ui,sans-serif;color:#fff'; zoomIn.style.width = '150px'; zoomOut.style.cssText = 'font-family:ui-monospace,Menlo,monospace;min-width:48px';
+zoomRow.append(el('span', { textContent: 'Zoom' }), zoomIn, zoomOut); list.appendChild(zoomRow);
+const fitNow = () => { measure(); return fit(flat() ? FLAT : FOV); };
+function zoomShow() { const z = fitNow() / Math.max(1e-6, cam.position.distanceTo(ctl.target)); zoomIn.value = Math.log10(z); zoomOut.textContent = Math.round(z * 100) + '%'; }
+zoomIn.addEventListener('input', () => { const far = Math.max(ctl.minDistance, Math.min(ctl.maxDistance, fitNow() / 10 ** +zoomIn.value)), o = cam.position.clone().sub(ctl.target).setLength(far); cam.position.copy(ctl.target).add(o); ctl.update(); keep(); zoomShow(); redraw(); });
+ctl.addEventListener('change', zoomShow);
 // the racket's own three, under the list
 const tools = el('div'); tools.style.cssText = 'position:absolute;top:44px;left:10px;z-index:6;display:flex;gap:8px;align-items:center;font:12px/1 system-ui,sans-serif;color:#fff';
 const beamIn = el('input', { type: 'range', min: 14, max: 30, step: 0.5, title: 'The depth of the frame at the tip. 18.5 mm is the racket as built' }), beamOut = el('span'), flatBtn = el('button', { textContent: 'Flat', title: 'Square on, with no perspective' }), spdBtn = el('button', { textContent: 'Speed 40%', title: 'The Head Speed MP Legend in black over it, at the same scale, butt to butt' });
@@ -237,7 +253,7 @@ const speed = el('img', { src: new URL('../../racket/speed-legend-outline.png', 
 speed.style.cssText = 'position:absolute;left:0;top:0;z-index:5;opacity:.4;pointer-events:none;transform-origin:0 0;display:none'; frame.appendChild(speed);
 function sync() {
   for (const [q, b] of Object.entries(btns)) mark(b, q === sel);
-  tools.style.display = sel === 'racket' ? 'flex' : 'none'; poseRow.style.display = sel === 'player' ? 'flex' : 'none'; hp.style.display = sel === 'hand' ? 'block' : 'none'; for (const [k, b] of Object.entries(poseBtns)) mark(b, k === pose()); const b = +st.beam || BEAM0;
+  tools.style.display = sel === 'racket' ? 'flex' : 'none'; poseRow.style.display = sel === 'player' ? 'flex' : 'none'; hp.style.display = sel === 'hand' ? 'block' : 'none'; if (fp) fp.panel.style.display = sel === 'film' ? 'block' : 'none'; for (const [k, b] of Object.entries(poseBtns)) mark(b, k === pose()); const b = +st.beam || BEAM0;
   beamIn.value = b; beamOut.textContent = b.toFixed(1) + ' mm'; mark(flatBtn, !!st.flat); mark(spdBtn, !!st.speed);
   for (const [k, b] of Object.entries(hvBtns)) { if (k === 'racket') b.checked = !st.noRacket; else mark(b, k === hview()); }
   ctl.enableRotate = !flat(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ }
@@ -249,15 +265,19 @@ ctl.addEventListener('end', keep); window.addEventListener('pagehide', keep);
 
 // set the stage for what is picked: only it is there to draw
 function apply() {
-  const pv = sel === 'player', hv = sel === 'hand';
+  const pv = sel === 'player', hv = sel === 'hand', fv = sel === 'film';
+  if (pv || hv) loadOld();
+  if (fv && !fp && !fpAsked) { fpAsked = true; makeFilm({ scene, frame, st, racket, changed: () => { sync(); apply(); } }).then((x) => { fp = x; fresh = !st.off.film; sync(); apply(); }).catch((e) => console.error('film player', e)); }
+  if (fp) fp.show(fv);
   if (sel === 'ball' && !ballMade) makeBall();
-  ball.visible = sel === 'ball'; racket.visible = sel !== 'ball' && !(hv && st.noRacket); pl.root.visible = pl.ready && (pv || hv);
+  ball.visible = sel === 'ball'; racket.visible = sel !== 'ball' && !(hv && st.noRacket) && !(fv && !fp); pl.root.visible = pl.ready && (pv || hv);
   if (!hv) alone(false); if (!pv) dress(null); // the cut is switched only when the Hand view is entered or left: switching it rebuilds the shaders
   if (sel === 'racket') standRacket();
   if (pl.ready && pv) { setPose(pose()); dress(pose()); }
   if (pl.ready && hv) { restPose(); dress(null); if (!st.hand) { st.hand = handStart(); fill(); } poseHand(); alone(true); }
+  if (fv && fp) fp.pose();
   handles(pl.ready && lockH() && !st.noRacket);
-  const bz = sel === 'racket' ? (+st.beam || BEAM0) / BEAM0 : 1; racket.traverse((o) => { if (o.isMesh && o.userData.part === 'frame') o.scale.z = bz; }); // the frame's depth only: strings, grip and cap stay
+  const bz = sel === 'racket' ? (+st.beam || BEAM0) / BEAM0 : 1; racket.traverse((o) => { if (o.isMesh && (o.userData.part === 'frame' || o.userData.part === 'grommet')) o.scale.z = bz; }); // the frame's depth (and the grommets on it) only: strings, grip and cap stay
   // in the middle: the view is centred on it, and stays on it when its pose moves it
   const s = measure(), d = s.center.clone().sub(mid);
   if (fresh) {
@@ -266,6 +286,7 @@ function apply() {
     o = o || (flat() ? V(0, 0, fit(FLAT)) : st.off[sel] ? V().fromArray(st.off[sel]) : (sel === 'racket' ? V(0.32, 0.1, 0.94) : V(0.5, 0.2, -0.84)).normalize().multiplyScalar(fit())); // far enough to hold all of it
     ctl.target.copy(s.center); cam.position.copy(s.center).add(o); fresh = false; keep();
   } else if (d.lengthSq() > 1e-12) { ctl.target.add(d); cam.position.add(d); }
+  zoomShow();
   mid.copy(s.center); sun.target.position.copy(s.center); sun.position.copy(s.center).addScaledVector(sunDir, 10); sun.target.updateMatrixWorld();
   redraw();
 }
@@ -285,5 +306,5 @@ function tick() {
   renderer.render(scene, cam);
 }
 sync(); apply(); setTimeout(() => { if (sel === 'racket') { fresh = !st.off.racket && !flat() ? true : fresh; apply(); } }, 1500); // the racket's file is in by now: stood up by its own ends
-window.__viewer = { pick, pl, racket, measure, cam, ctl, grip, HF, frame, get ready() { return pl.ready && !!cloth && !!scene.environment; }, st };
+window.__viewer = { pick, pl, racket, measure, cam, ctl, grip, HF, frame, get fp() { return fp; }, get ready() { return pl.ready && !!cloth && !!scene.environment; }, st };
 tick();

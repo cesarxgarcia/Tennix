@@ -22,3 +22,9 @@ No grommets, bumper or string holes: the head is one smooth surface.
 # The Speed outline (speed-legend-outline.png)
 
 The catalog's "Speed 40%" overlay: the outline of the earlier model, measured the same way off All Things Tennis' front-on photo of the Head Speed MP Legend (0.35 mm from that photo on average). Drawn here from the model; no photo is in this folder. 4 px a mm.
+
+## Grommets (12-24)
+
+`grommets.glb` sits on the same frame: a bumper over the last 85 mm of the tip (1.0 mm proud), a strip down each side (0.5 mm proud),
+a barrel at each of the 70 string holes, and the string running outside the frame from hole to hole (7 runs over the tip, 9 down each
+side, 4 under the bridge). None of these sizes is measured off a photo: they are carried over from the 12-23 grommet build.
