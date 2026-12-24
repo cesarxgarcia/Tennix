@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8"><title>Tennix · landing</title><meta name="robots" content="noindex">
+<!-- The landing: the loop plays LIVE, full window, from its first frame. After the bounce the page keeps pulling back: the picture
+     turns out to be the screen in the Cable card, and the home comes into view around it.
+     The home is the mock's (/planb/index.html), read as it is each time; its film of the bounce is swapped for the live loop (court.html). -->
+<script>
+(() => {
+  const x = new XMLHttpRequest(); x.open('GET', '/planb/index.html', false); x.send();
+  if (x.status !== 200) { document.write('<p style="font:14px system-ui;padding:24px">The home mock (/planb/) is not here.</p>'); return; }
+  let h = x.responseText;
+  const cut = h.lastIndexOf('<script>'); // the mock's own player (the film from the bounce): this page brings its own
+  if (h.indexOf('Plan B: the loop plays', cut) < 0 || !/<video id="court"[^>]*><\/video>/.test(h)) { document.write('<p style="font:14px system-ui;padding:24px">The home mock (/planb/) has changed shape: landing/page.html needs a look.</p>'); return; }
+  h = h.slice(0, cut) + '<script src="/landing/landing.js"><\/script></body></html>';
+  h = h.replace(/<video id="court"[^>]*><\/video>/, '<iframe id="court" src="/landing/court.html?paint&court=new&bare" tabindex="-1" scrolling="no"></iframe>');
+  h = h.replace(/<head>/i, (m) => m + '<base href="/planb/">').replace('</head>',
+    '<style>.screen{background-image:url(/landing/first.jpg)}.screen.still{background-image:url(court.jpg)}' +
+    '#court{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;opacity:0}#court.on{opacity:1}.screen.still #court{visibility:hidden}' +
+    'html.intro:not(.set){background:#1a1c1b}</style></head>');
+  document.open(); document.write(h); document.close();
+})();
+</script>

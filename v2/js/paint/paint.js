@@ -1060,9 +1060,10 @@ playBtn.addEventListener('click', () => setPlaying(!UI.playing));
 window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); setPlaying(!UI.playing); } });
 scrub.addEventListener('input', () => { s = clock().L * scrub.value / 1000; setPlaying(false); }); // the scrubber is the video: even in screen seconds, the slow-mo and the hold at their true lengths
 
+const EDGE = new URLSearchParams(location.search).has('bare') ? 0 : 24; // ?bare: the picture to the very edge, for a page that shows the loop inside itself (landing/)
 function layout() {
   if (HOMEONLY) { const w = stage.clientWidth, h = stage.clientHeight; frame.style.width = w + 'px'; frame.style.height = h + 'px'; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); return; } // the whole width
-  const W = stage.clientWidth - 24, H = stage.clientHeight - 24, w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
+  const W = stage.clientWidth - EDGE, H = stage.clientHeight - EDGE, w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
   frame.style.width = w + 'px'; frame.style.height = h + 'px';
   renderer.setSize(w, h, false); cam.aspect = 16 / 9; cam.updateProjectionMatrix();
   if (lens) lens.setSize(w, h, renderer.getPixelRatio());
@@ -1091,7 +1092,8 @@ function clockAt(s) { // screen seconds -> loop time (the camera, the ball, the 
   const x = Math.max(0, s) / C.h, i = Math.floor(x), q = C.t[i] + (C.t[Math.min(i + 1, C.t.length - 1)] - C.t[i]) * (x - i); return { t: q, tx: q };
 }
 function clockOf(q) { const C = clock(); let lo = 0, hi = C.t.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C.t[m] <= q) lo = m; else hi = m; } const d = C.t[hi] - C.t[lo]; return (lo + (d > 0 ? Math.min(1, Math.max(0, (q - C.t[lo]) / d)) : 0)) * C.h; } // loop time -> screen seconds
-window.__paint.clock = { get L() { return clock().L; }, get S1() { return clock().S1; }, at: clockAt, of: clockOf, get s() { return s; }, set s(v) { s = v; setPlaying(false); } };
+window.__paint.clock = { get L() { return clock().L; }, get S1() { return clock().S1; }, at: clockAt, of: clockOf, get s() { return s; }, set s(v) { s = v; setPlaying(false); },
+  get playing() { return UI.playing; }, play: (v) => setPlaying(v !== false), again: () => { s = 0; setPlaying(true); }, get bounceS() { return clockOf(bounceInfo().t); } }; // for a page around the loop (landing/): start it, start it again, and when the ball bounces, in screen seconds
 
 // ---------- slow-mo at the net ----------
 // Scene time slows from the start, eases to its slowest at the centre, holds there, eases back
@@ -1207,4 +1209,5 @@ if (ballDressed) await ballDressed;
 setPlaying(UI.playing);
 layout();
 status('ready');
+window.__paint.ready = true; // the players may still be on their way: see cast[k].ready
 // The viewer has its own page, /catalog/ (viewer.js): it loads the ball, the player and the racket alone, and none of this file.
