@@ -40,12 +40,10 @@ body { overflow: hidden; }
 .looks button:hover, .looks button.on { color: var(--ink); }
 .looks .theme { margin-left: 10px; }
 :root:not([data-look="bw"]) .looks .theme { display: none; } /* light and dark are BW's; the marble looks have one each */
-/* the marble looks (JOB-41): the lines are cut into the baked marble (marble/marble.py), so the drawn ones step aside;
+/* the marble looks (JOB-41): the lines are cuts baked on their own (marble/line.py) and laid on the slab, so the drawn ones step aside;
    the net stays drawn. All copy in a very dark gold, almost black (his call 12-23). Geist kept (his call). */
 :root:not([data-look="bw"]) { --ink: #2a2114; --body: #3b2f1e; --mut: #6e5b40; }
-/* one line at a time: only the far baseline is carved in the marble; the rest are flat until it's right */
-:root:not([data-look="bw"]) #court .ln { fill: #8a6a3e; opacity: .55; }
-:root:not([data-look="bw"]) #court .ln.far { display: none; }
+:root:not([data-look="bw"]) #court .ln { display: none; }
 :root:not([data-look="bw"]) #court .tape, :root:not([data-look="bw"]) #court .post, :root:not([data-look="bw"]) #court .ck { fill: url(#gold); }
 :root:not([data-look="bw"]) #court .mesh { fill: rgba(150, 120, 90, .10); }
 /* the name in Doomsday's letters: thin, spaced capitals, in the same dark gold with a faint metal sheen */
