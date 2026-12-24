@@ -54,14 +54,14 @@ export function clothLook(mat) { const before = mat.onBeforeCompile; mat.roughne
 // (v2/court/trees3.py). A tree further off draws fewer, larger leaves.
 const vsLeaf = `attribute vec3 iPos; attribute vec4 iRot; attribute vec2 iSize; attribute vec3 iFront; attribute vec3 iBack; uniform float uS, uL; varying vec3 vF; varying vec3 vB;
 void main() { vec4 r = normalize(iRot); vec3 p = vec3(position.xy * iSize * uL, position.z * iSize.y * uL); p += 2.0 * cross(r.xyz, cross(r.xyz, p) + r.w * p); vF = iFront; vB = iBack; gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos * uS + p, 1.0); }`;
-const fsLeaf = `uniform vec3 uTint; varying vec3 vF; varying vec3 vB; vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
-void main() { gl_FragColor = vec4(lin(gl_FrontFacing ? vF : vB) * uTint, 1.0);
+const fsLeaf = `uniform vec3 uTint; uniform vec3 uLift; varying vec3 vF; varying vec3 vB; vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+void main() { gl_FragColor = vec4(lin(gl_FrontFacing ? vF : vB) * uTint + uLift, 1.0);
   #include <colorspace_fragment>
 }`;
 const vsWood = `attribute vec3 iCol; uniform float uS; varying vec3 vC; varying vec3 vP; void main() { vC = iCol; vP = position * uS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * uS, 1.0); }`;
-const fsWood = `varying vec3 vC; varying vec3 vP; vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+const fsWood = `uniform float uK; uniform vec3 uLift; varying vec3 vC; varying vec3 vP; vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void main() { float b = n(vec2((vP.x + vP.z * 1.3) * 38.0, vP.y * 7.0)) * 0.6 + n(vec2((vP.x - vP.z) * 80.0, vP.y * 19.0)) * 0.4; gl_FragColor = vec4(lin(vC) * (1.15 + 1.5 * b), 1.0); // bark: upright furrows
+void main() { float b = n(vec2((vP.x + vP.z * 1.3) * 38.0, vP.y * 7.0)) * 0.6 + n(vec2((vP.x - vP.z) * 80.0, vP.y * 19.0)) * 0.4; gl_FragColor = vec4(lin(vC) * (1.15 + 1.5 * b) * uK + uLift, 1.0); // bark: upright furrows
   #include <colorspace_fragment>
 }`;
 async function treeFile(f = 'trees.bin') { const r = await fetch(D + f), b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true);
@@ -73,6 +73,9 @@ export const kit = NEW ? treeFile('props.bin').then((T) => { const at = (A, [o, 
     for (let i = 0; i < p.length; i++) p[i] = raw[i] / 32767 * T.S; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(at(Int8Array, q.n), 3, true));
     g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv, (v) => v / 3276.7), 2)); g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(c, (v) => v / 170), 3)); g.setIndex(new THREE.BufferAttribute(at(Uint16Array, q.i), 1)); return [q.m, g]; });
   return out; }).catch((e) => { console.warn('props', e); return null; }) : null;
+// the cypresses stood near black and solid, and behind the ball in the close-up they pulled the eye: their sprays are lighter,
+// a share of them is left out so the sky shows through, and the core behind them is lighter too
+const CY = { light: 4.5, share: 0.4, core: 4.5, lift: 0.035 }; // sprays and core 4.5 times lighter plus a small even green, half the sprays drawn
 export async function surroundings(group) {
   const [T, far] = await around;
   if (far) { // the dome's piece the loop can see: 150° wide, from 3° below the horizon to 23° above it
@@ -81,13 +84,13 @@ export async function surroundings(group) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: far, transparent: true, toneMapped: false, fog: false, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = -2; m.frustumCulled = false; group.add(m);
   }
   if (!T) return;
-  const kinds = T.kinds.map((k) => { const at = (A, [o, n]) => new A(T.b, T.at + o, n), I = (A, f, w, nm = true) => new THREE.InstancedBufferAttribute(at(A, f), w, nm), wood = new THREE.BufferGeometry();
+  const kinds = T.kinds.map((k, ki) => { const at = (A, [o, n]) => new A(T.b, T.at + o, n), I = (A, f, w, nm = true) => new THREE.InstancedBufferAttribute(at(A, f), w, nm), wood = new THREE.BufferGeometry();
     wood.setAttribute('position', new THREE.BufferAttribute(at(Int16Array, k.wv), 3, true)); wood.setAttribute('iCol', new THREE.BufferAttribute(at(Uint8Array, k.wc), 3, true)); wood.setIndex(new THREE.BufferAttribute(at(Uint16Array, k.wi), 1)); wood.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, k.h / 2, 0), Math.hypot(k.h / 2, k.r));
-    return { ...k, wood, at: { iPos: I(Int16Array, k.pos, 3), iRot: I(Int8Array, k.rot, 4), iSize: I(Uint8Array, k.size, 2), iFront: I(Uint8Array, k.front, 3), iBack: I(Uint8Array, k.back, 3) }, bark: new THREE.ShaderMaterial({ uniforms: { uS: { value: k.S } }, vertexShader: vsWood, fragmentShader: fsWood, toneMapped: false, side: THREE.DoubleSide }) }; });
+    return { ...k, wood, at: { iPos: I(Int16Array, k.pos, 3), iRot: I(Int8Array, k.rot, 4), iSize: I(Uint8Array, k.size, 2), iFront: I(Uint8Array, k.front, 3), iBack: I(Uint8Array, k.back, 3) }, bark: new THREE.ShaderMaterial({ uniforms: { uS: { value: k.S }, uK: { value: ki === 2 ? CY.core : 1 }, uLift: { value: new THREE.Vector3(0.7, 1, 0.42).multiplyScalar(ki === 2 ? CY.lift : 0) } }, vertexShader: vsWood, fragmentShader: fsWood, toneMapped: false, side: THREE.DoubleSide }) }; });
   const leaf = new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, -0.06, 0.5, 0.12, 0.5, 0, 0, -0.06, -0.5, 0.12]), 3), idx = new THREE.BufferAttribute(new Uint16Array([0, 2, 1, 0, 3, 2]), 1);
   for (const [x, z, s, yaw, kind, tint] of T.trees) { const k = kinds[kind], d = Math.hypot(x, z - Math.min(14, Math.max(0, z))), part = Math.min(1, Math.max(0.16, Math.pow(15 / d, 1.25)));
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', leaf); g.setIndex(idx); for (const q in k.at) g.setAttribute(q, k.at[q]); g.instanceCount = Math.round(k.n * part); g.boundingSphere = k.wood.boundingSphere;
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uS: { value: k.S }, uL: { value: k.Lm / Math.sqrt(part) }, uTint: { value: new THREE.Vector3(1.22 * tint, 1.2 * tint, 1.25 * tint) } }, vertexShader: vsLeaf, fragmentShader: fsLeaf, toneMapped: false, side: THREE.DoubleSide })), w = new THREE.Mesh(k.wood, k.bark);
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', leaf); g.setIndex(idx); for (const q in k.at) g.setAttribute(q, k.at[q]); const cy = kind === 2, lt = cy ? CY.light : 1; g.instanceCount = Math.round(k.n * part * (cy ? CY.share : 1)); g.boundingSphere = k.wood.boundingSphere;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uS: { value: k.S }, uL: { value: k.Lm / Math.sqrt(part) }, uTint: { value: new THREE.Vector3(1.22 * tint * lt, 1.2 * tint * lt, 1.25 * tint * lt) }, uLift: { value: new THREE.Vector3(0.7, 1, 0.42).multiplyScalar(cy ? CY.lift : 0) } }, vertexShader: vsLeaf, fragmentShader: fsLeaf, toneMapped: false, side: THREE.DoubleSide })), w = new THREE.Mesh(k.wood, k.bark);
     for (const o of [m, w]) { o.position.set(x, -0.1, z); o.rotation.y = yaw; o.scale.setScalar(s); group.add(o); } }
 }
 export const sky = async () => { const [t, pic, num] = await Promise.all([new RGBELoader().setDataType(THREE.FloatType).loadAsync(D + 'sky.hdr'), load('sky.webp', true), fetch(D + 'sky.json').then((r) => r.json())]);

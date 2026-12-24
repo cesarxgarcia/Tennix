@@ -104,9 +104,9 @@ export function makeLens(renderer, scene, cam, o = {}) {
   const mat = (d) => new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(d.uniforms), vertexShader: d.vertexShader, fragmentShader: d.fragmentShader, depthTest: false, depthWrite: false });
   const air = mat(AIR), bright = mat(BRIGHT), spread = mat(SPREAD), grade = mat(GRADE), quad = new FullScreenQuad(air);
   const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); quad.render(renderer); };
-  const U = air.uniforms, G = grade.uniforms; U.tScene.value = shot.texture; U.tDepth.value = depth; U.tAO.value = ao.pdRenderTarget.texture; U.uMax.value = o.blurMax ?? 0.012; // the longest smear: 1.2% of the picture
+  const U = air.uniforms, G = grade.uniforms; U.tScene.value = shot.texture; U.tDepth.value = depth; U.tAO.value = ao.pdRenderTarget.texture; U.uMax.value = o.blurMax ?? 0.005; // the longest smear: 0.5% of the picture (it was 1.2%: the net's cords came out as rows of streaks when the camera crosses it)
   G.tDiffuse.value = mid.texture; G.tGlow.value = g1.texture; for (const k in GRADES.soft) G[k].value = GRADES.soft[k];
-  const shutter = o.shutter ?? 0.3; // of the move in one frame
+  const shutter = o.shutter ?? 0.12; // of the move in one frame (it was 0.3: the net came out smudged as the camera passes over it)
   const aoAmt = o.aoAmount ?? 0.5; let glow = o.glow ?? 0.2;
   const vp = new THREE.Matrix4(), prev = new THREE.Matrix4(), inv = new THREE.Matrix4(); let have = false, level = o.level ?? 0, W = 4, H = 4, clock = 0;
   const times = []; let auto = o.level == null;
