@@ -75,7 +75,7 @@ export const kit = NEW ? treeFile('props.bin').then((T) => { const at = (A, [o, 
   return out; }).catch((e) => { console.warn('props', e); return null; }) : null;
 // the cypresses stood near black and solid, and behind the ball in the close-up they pulled the eye: their sprays are lighter,
 // a share of them is left out so the sky shows through, and the core behind them is lighter too
-const CY = { light: 4.5, share: 0.4, core: 4.5, lift: 0.035 }; // sprays and core 4.5 times lighter plus a small even green, half the sprays drawn
+const CY = { light: 4.5, share: 0.4, core: 4.5, lift: 0.035 }; // sprays and core 4.5 times lighter plus a small even green, 40% of the sprays drawn
 export async function surroundings(group) {
   const [T, far] = await around;
   if (far) { // the dome's piece the loop can see: 150° wide, from 3° below the horizon to 23° above it
