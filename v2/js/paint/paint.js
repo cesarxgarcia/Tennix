@@ -774,6 +774,14 @@ const cast = {};
 // v2: the grip set by hand in the viewer (/catalog/, Hand), in place of the fist the page works out; no file: the worked-out fist
 let GRIP = null; try { const r = await fetch('player2/grip.json', { cache: 'no-store' }); if (r.ok) GRIP = await r.json(); } catch {}
 let player, opp; // the near-side player, and the far-side one: the same man, chasing the ball and missing it
+// The film's players (Unreal's body, the grip, the film's run and forehand), drawn live in place of the two above wherever their files are
+// (v2/mh/, on this Mac only). ?mh=0: the two above. ?mh=name: another run for the far player (mh/name/).
+let mh = null, mhState = 'off';
+const fr2w = (s) => P.view.actors && P.props.on && P.props.people && s * 60 >= mh.walk - 0.5;
+{ const q = new URLSearchParams(location.search).get('mh');
+  if (q !== '0') { mhState = 'loading'; import('./mhcast.js').then((M) => M.makeCast(scene, q && /^[a-z0-9]+$/i.test(q) ? q : 'now').then((c) => { mh = c; mh.last = M.NEAR_LAST; mh.walk = M.WALK_FIRST; mhState = 'in'; status('film players in'); })).catch((e) => { mhState = 'none'; player = opp = undefined; useModel(); status('film players: ' + e.message); }); } }
+// while the film's players are in (or on their way) the page's own are not fetched or posed: a stand-in keeps the switches working
+const standIn = () => ({ ready: true, root: { visible: false }, B: {}, colours() {}, update(o) { this.root.visible = o.show; }, runPose(o) { this.root.visible = o.show; } });
 function castFor(k) {
   if (!cast[k]) {
     const pl = new Player(scene), op = new Player(scene); if (k === 'makehuman' && GRIP && GRIP.v === 2) pl.grip = op.grip = GRIP;
@@ -784,16 +792,11 @@ function castFor(k) {
   return cast[k];
 }
 function useModel() { // the cast picked, once it's loaded; until then the one on screen stays
+  if (mhState === 'loading' || mhState === 'in') { if (!player) { player = standIn(); opp = standIn(); } return; }
   const c = castFor(P.player.model); if (!c.ready && player) return;
   player = c.pl; opp = c.op; for (const x of Object.values(cast)) if (x !== c) { x.pl.root.visible = false; x.op.root.visible = false; }
 }
 useModel();
-// The film's players (Unreal's body, the grip, the film's run and forehand), drawn live in place of the two above wherever their files are
-// (v2/mh/, on this Mac only). ?mh=0: the two above. ?mh=name: another run for the far player (mh/name/).
-let mh = null, mhState = 'off';
-const fr2w = (s) => P.view.actors && P.props.on && P.props.people && s * 60 >= mh.walk - 0.5;
-{ const q = new URLSearchParams(location.search).get('mh');
-  if (q !== '0') { mhState = 'loading'; import('./mhcast.js').then((M) => M.makeCast(scene, q && /^[a-z0-9]+$/i.test(q) ? q : 'now').then((c) => { mh = c; mh.last = M.NEAR_LAST; mh.walk = M.WALK_FIRST; mhState = 'in'; status('film players in'); })).catch((e) => { mhState = 'none'; status('film players: ' + e.message); }); } }
 const oppRacket = new THREE.Group(); scene.add(oppRacket);
 const RM2 = makeMaterials(); let oppL = -1;
 // his run on the ground: still until he pushes off, up to speed in 0.9 s, easing off after the reach;
@@ -1191,9 +1194,10 @@ window.__paintTick = (dt) => {
   if (!HOMEONLY && UI.watch && UI.watch !== 'loop' && P.view.actors) watchCam(UI.watch === 'near' ? player : opp, UI.watch === 'near' ? [1.8, 0.35, -2.4] : [2.0, 0.4, 2.4]);
   if (home.shake > 0) { cam.rotateX((Math.random() - 0.5) * home.shake); cam.rotateY((Math.random() - 0.5) * home.shake); } // the name's hits jolt the camera
   if (!P.view.actors) { ball.visible = false; racketGroup.visible = false; player.root.visible = false; opp.root.visible = false; oppRacket.visible = false; } else ball.visible = true;
-  if (mh) { const fr = s * 60, n = player.root.visible && fr <= mh.last + 0.5, f = opp.root.visible; // the film's players stand in for the two above: same moments on screen, same switches
+  if (mh) { const fr = s * 60, n = player.root.visible && racketGroup.visible && fr <= mh.last + 0.5, f = opp.root.visible && oppRacket.visible; // the film's players stand in for the two above: same moments on screen, same switches
     player.root.visible = false; opp.root.visible = false; mh.near.root.visible = n; mh.far.root.visible = f;
-    if (n) mh.near.pose(fr); if (f) { mh.far.pose(fr); mh.far.racket(fr, oppRacket); } }
+    if (n) { mh.near.pose(fr); mh.near.racket(fr, racketGroup); } racketGroup.visible = racketGroup.visible && n; // his racket rides his hand as the film has it, and leaves the picture with him
+    if (f) { mh.far.pose(fr); mh.far.racket(fr, oppRacket); } }
   if (mh && mh.walkers.length === props.walkers.length) { const on = fr2w(s); for (const W of props.walkers) W.g.visible = false; for (const w of mh.walkers) { w.root.visible = on; if (on) w.pose(s * 60); } } // and the film's people outside the fence stand in for the page's own
   const tx = homeLanded ? b + homeClock * P.loopRate : HOMEONLY ? t : clockAt(s).tx; // the home: time runs on after landing // during the hold on the last frame the camera stays put but time runs on, so the dissolve can finish
   stepClay(dt); placeSurface(tx); upLightNow(); clayBounce(tx);

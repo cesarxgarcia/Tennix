@@ -6,7 +6,7 @@
      the loop page itself, live (court.html), with the film's players in it; or with ?film the film (/film/film.mp4, on this Mac only). -->
 <script>
 (() => {
-  const x = new XMLHttpRequest(); x.open('GET', '/planb/index.html', false); x.send();
+  let x = null; for (let k = 0; k < 6; k++) { try { x = new XMLHttpRequest(); x.open('GET', '/planb/index.html', false); x.send(); if (x.status === 200) break; } catch (e) {} } // asked again if the server drops it
   if (x.status !== 200) { document.write('<p style="font:14px system-ui;padding:24px">The home mock (/planb/) is not here.</p>'); return; }
   let h = x.responseText;
   const cut = h.lastIndexOf('<script>'); // the mock's own player (the film from the bounce): this page brings its own

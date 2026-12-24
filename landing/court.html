@@ -12,7 +12,7 @@
   const raf = window.requestAnimationFrame.bind(window); let held = [];
   window.requestAnimationFrame = (f) => (window.__still ? (held.push(f), 0) : raf(f));
   window.__hold = (v) => { window.__still = v; if (!v) { const h = held; held = []; h.forEach((f) => raf(f)); } };
-  const x = new XMLHttpRequest(); x.open('GET', '/v2/index.html', false); x.send();
+  let x = null; for (let k = 0; k < 6; k++) { try { x = new XMLHttpRequest(); x.open('GET', '/v2/index.html', false); x.send(); if (x.status === 200) break; } catch (e) {} } // asked again if the server drops it
   const add = '<base href="/v2/"><style>#paint .pbar{display:none!important}html.paint #paint{grid-template-rows:minmax(0,1fr)!important}html,body{overflow:hidden;background:#050607}</style>';
   document.open(); document.write(x.responseText.replace(/<head>/i, (m) => m + add)); document.close();
 })();

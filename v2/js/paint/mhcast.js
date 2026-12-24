@@ -1,7 +1,7 @@
 // The film's two players, drawn live in the loop: Unreal's body (body, face, shirt and shorts on one skeleton), the grip and the
 // movement the film has, and the shoes. Their files (mh/player.glb, mh/shoes.glb, mh/p1/, mh/<far>/) are on this Mac only: not in the public repo.
-// run.bin: for each of the loop's 267 frames (60 a second on screen) and each bone, how the bone has moved from the bind pose
-// (place, then turn), in the page's metres. Each bone's place in the world is written straight from it; between two frames it is blended.
+// run.i16: for each frame the loop shows him in (60 a second on screen; J.f0 is the first, J.nf how many) and each bone, how the bone has moved
+// from the bind pose (place, then turn), in the page's metres, as 16-bit numbers: a place is the number / 2000, a turn the number / 32767. Each bone's place in the world is written straight from it; between two frames it is blended.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -18,7 +18,7 @@ const WALKERS = [{ d: 'w1', k: 1, x: 0.45, kit: { outfit_short: '#f2f2ee', outfi
 
 export async function makeCast(scene, far = 'now') {
   const url = (n) => new URL('../../mh/' + n, import.meta.url).href, L = new GLTFLoader();
-  const data = async (d) => { const [a, b] = await Promise.all([fetch(url(d + '/run.json')), fetch(url(d + '/run.bin'))]); if (!a.ok || !b.ok) throw new Error('no ' + d); return { J: await a.json(), run: new Float32Array(await b.arrayBuffer()) }; };
+  const data = async (d) => { const [a, b] = await Promise.all([fetch(url(d + '/run.json')), fetch(url(d + '/run.i16'))]); if (!a.ok || !b.ok) throw new Error('no ' + d); return { J: await a.json(), run: new Int16Array(await b.arrayBuffer()) }; };
   const [gltf, shoes, d1, d2] = await Promise.all([L.loadAsync(url('player.glb')), L.loadAsync(url('shoes.glb')), data('p1'), data(far)]);
   const UP = new THREE.Vector3(0, 1, 0), v = () => new THREE.Vector3();
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), p2 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
@@ -37,9 +37,10 @@ export async function makeCast(scene, far = 'now') {
       const o = n.clone(true); o.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; c.frustumCulled = false; } }); o.matrixAutoUpdate = false; root.add(o);
       parts.push({ o, i: ix[bn], ref: new THREE.Matrix4().compose(new THREE.Vector3(r[0], r[1], r[2]), new THREE.Quaternion(r[3], r[4], r[5], r[6]), one) }); }
     let o0 = 0, o1 = 0, u = 0, bag = null;
-    const at = (i) => { const a = o0 + i * 7, b = o1 + i * 7; p.set(run[a], run[a + 1], run[a + 2]); q.set(run[a + 3], run[a + 4], run[a + 5], run[a + 6]);
-      if (u > 0) { p.lerp(p2.set(run[b], run[b + 1], run[b + 2]), u); q.slerp(q2.set(run[b + 3], run[b + 4], run[b + 5], run[b + 6]), u); } return m.compose(p, q, one); };
-    const frames = (fr) => { const f = Math.max(0, Math.min(J.n - 1, fr)), f0 = Math.floor(f), f1 = Math.min(J.n - 1, f0 + 1); u = f - f0; o0 = f0 * NB * 7; o1 = f1 * NB * 7; return [f0, f1]; };
+    const at = (i) => { const a = o0 + i * 7, b = o1 + i * 7; p.set(run[a], run[a + 1], run[a + 2]).multiplyScalar(1 / 2000); q.set(run[a + 3], run[a + 4], run[a + 5], run[a + 6]).normalize();
+      if (u > 0) { p.lerp(p2.set(run[b], run[b + 1], run[b + 2]).multiplyScalar(1 / 2000), u); q.slerp(q2.set(run[b + 3], run[b + 4], run[b + 5], run[b + 6]).normalize(), u); } return m.compose(p, q, one); };
+    const A = J.f0 || 0, Z = A + (J.nf || J.n) - 1;
+    const frames = (fr) => { const f = Math.max(A, Math.min(Z, fr)), f0 = Math.floor(f), f1 = Math.min(Z, f0 + 1); u = f - f0; o0 = (f0 - A) * NB * 7; o1 = (f1 - A) * NB * 7; return [f0, f1]; };
     return { root, J, B,
       pose(fr) { frames(fr);
         for (let i = 0; i < NB; i++) if (bones[i]) { const w = bones[i].matrixWorld.multiplyMatrices(at(i), rest[i]); if (place) w.premultiply(place); }
