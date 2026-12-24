@@ -59,7 +59,7 @@
         let w = null, P = null; try { w = f.contentWindow; P = w.__paint; } catch (e) {}
         const now = performance.now();
         if (P && P.ready && P.clock) { up = up || now; const pl = P.player, op = P.opp;
-          if ((pl && pl.ready !== false && op && op.ready !== false && P.player) || now - up > 4000) { clearInterval(iv); setTimeout(() => ok(P.clock), 120); return; } }
+          if ((pl && pl.ready !== false && op && op.ready !== false && P.mhState !== 'loading') || now - up > 8000) { clearInterval(iv); setTimeout(() => ok(P.clock), 120); return; } }
         if (now - t0 > WAIT * 1000) { clearInterval(iv); no(new Error('the loop did not come up')); }
       }, 50);
     });

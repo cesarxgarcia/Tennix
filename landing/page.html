@@ -3,7 +3,7 @@
 <!-- The landing: the loop plays LIVE, full window, from its first frame. After the bounce the page keeps pulling back: the picture
      turns out to be the screen in the Cable card, and the home comes into view around it.
      The home is the mock's (/planb/index.html), read as it is each time; its film of the bounce is swapped for the whole loop:
-     the film with the Unreal players (/film/film.mp4, on this Mac only), or with ?live the loop page itself (court.html). -->
+     the loop page itself, live (court.html), with the film's players in it; or with ?film the film (/film/film.mp4, on this Mac only). -->
 <script>
 (() => {
   const x = new XMLHttpRequest(); x.open('GET', '/planb/index.html', false); x.send();
@@ -12,11 +12,11 @@
   const cut = h.lastIndexOf('<script>'); // the mock's own player (the film from the bounce): this page brings its own
   if (h.indexOf('Plan B: the loop plays', cut) < 0 || !/<video id="court"[^>]*><\/video>/.test(h)) { document.write('<p style="font:14px system-ui;padding:24px">The home mock (/planb/) has changed shape: landing/page.html needs a look.</p>'); return; }
   h = h.slice(0, cut) + '<script src="/landing/landing.js"><\/script></body></html>';
-  const LIVE = new URLSearchParams(location.search).has('live'); // ?live: the loop page itself (its own players). Without it: the film, the latest loop with the Unreal players
+  const LIVE = !new URLSearchParams(location.search).has('film'); // the loop page itself, live, with the film's players in it. ?film: the film instead
   h = h.replace(/<video id="court"[^>]*><\/video>/, LIVE ? '<iframe id="court" src="/landing/court.html?paint&court=new&bare" tabindex="-1" scrolling="no"></iframe>'
     : '<video id="court" muted playsinline preload="auto" disablepictureinpicture tabindex="-1" style="object-fit:cover"></video>');
   h = h.replace(/<head>/i, (m) => m + '<base href="/planb/">').replace('</head>',
-    '<style>.screen{background-image:url(/landing/' + (LIVE ? 'first.jpg' : 'film-first.jpg') + ')}.screen.still{background-image:url(' + (LIVE ? 'court.jpg' : '/landing/film-last.jpg') + ')}' +
+    '<style>.screen{background-image:url(/landing/' + 'film-first.jpg' + ')}.screen.still{background-image:url(' + (LIVE ? 'court.jpg' : '/landing/film-last.jpg') + ')}' +
     '#court{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;opacity:0}#court.on{opacity:1}.screen.still #court{visibility:hidden}' +
     'html.intro:not(.set){background:#1a1c1b}</style></head>');
   document.open(); document.write(h); document.close();
