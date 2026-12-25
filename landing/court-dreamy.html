@@ -10,9 +10,14 @@
   const F = window.fetch; window.fetch = (u, o) => (o && o.method && o.method !== 'GET' ? Promise.resolve(new Response(null, { status: 204 })) : F(u, o));
   // Asked for now, well before the loop's code is in (that code would only ask about 1.5 s from here): the dream world's files, kept by address for
   // dream.js to take (v2/dream/preload_r5.json lists them), and the players' files, which only warm the browser's own cache for the loop's code.
-  const Q = new URLSearchParams(location.search), PRE = window.__dreamPre = {}, at = (f) => new URL('/v2/dream/' + f, location.href).href, buf = (u) => F(u).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
-  if (!Q.has('dream')) { PRE['@' + at('manifest_r5.json')] = F(at('manifest_r5.json')).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    F(at('preload_r5.json')).then((r) => (r.ok ? r.json() : null)).then((L) => { if (!L) return; for (const f of L.dream) PRE[at(f)] = buf(at(f));
+  // The world comes cut to what this loop's camera ever shows (manifest_r5_seen.json: v2/dream/build/ship/seen.mjs and cull.py; made again whenever the
+  // loop's camera or timing changes). With the tools up on this machine (?tune), where the last shot can be moved, it is the whole world; &world=full or
+  // &world=seen on the page's own address says which, whatever else.
+  const Q = new URLSearchParams(location.search), PQ = (() => { try { return new URLSearchParams(parent.location.search); } catch (e) { return Q; } })(), local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const whole = PQ.get('world') === 'full' || (PQ.get('world') !== 'seen' && local && PQ.has('tune')), MAN = window.__dreamManifest = whole ? 'manifest_r5.json' : 'manifest_r5_seen.json', LIST = whole ? 'preload_r5.json' : 'preload_r5_seen.json';
+  const PRE = window.__dreamPre = {}, at = (f) => new URL('/v2/dream/' + f, location.href).href, buf = (u) => F(u).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  if (!Q.has('dream')) { PRE['@' + at(MAN)] = F(at(MAN)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    F(at(LIST)).then((r) => (r.ok ? r.json() : null)).then((L) => { if (!L) return; for (const f of L.dream) PRE[at(f)] = buf(at(f));
       const mh = Q.get('mh') || 'sprint'; if (mh !== '0') for (const u of L.also.concat(/^[a-z0-9]+$/i.test(mh) ? ['/v2/mh/' + mh + '/run.json', '/v2/mh/' + mh + '/run.i16'] : [])) buf(u); }).catch(() => {}); }
   const raf = window.requestAnimationFrame.bind(window); let held = [];
   window.requestAnimationFrame = (f) => (window.__still ? (held.push(f), 0) : raf(f));

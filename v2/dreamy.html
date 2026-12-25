@@ -115,7 +115,7 @@
 // The dreamy court, on its own address: the loop page as it is, plus the dream world (js/paint/dream.js, dream/manifest_r5.json).
 // Nothing in paint.js is touched; this waits for the page and adds the world to it.
 const iv = setInterval(async () => { const P = window.__paint; if (!P || !P.scene || !P.renderer || !P.cam) return; clearInterval(iv);
-  const M = await import('./js/paint/dream.js'); const man = new URLSearchParams(location.search).get('dream') || 'manifest_r5.json';
+  const M = await import('./js/paint/dream.js'); const man = new URLSearchParams(location.search).get('dream') || window.__dreamManifest /* the landing's cut of the world: landing/court-dreamy.html */ || 'manifest_r5.json';
   P.dream = await M.makeDream({ scene: P.scene, renderer: P.renderer, cam: P.cam, sun: P.sun, base: new URL('dream/', document.baseURI).href, manifest: man, time: () => (P.clock ? P.clock.s : 0) }); }, 30);
 // The people who walk outside the fence are out of the dreamy court for now (his call 12-25); &walkers in the address brings them back.
 if (!new URLSearchParams(location.search).has('walkers')) setInterval(() => { let mh = null; try { mh = window.__paint && window.__paint.mh; } catch (e) { return; } // (the page's own names are not ready in its first moments)

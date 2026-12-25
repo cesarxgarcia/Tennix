@@ -25,3 +25,4 @@ v2/dream/build/**/*.jpg
 v2/dream/build/**/prof*/
 v2/dream/build/ship/*.json
 v2/dream/build/ship/*.list
+v2/dream/build/ship/*.npz
