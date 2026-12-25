@@ -22,6 +22,7 @@ import { Home, HOME_DEFAULTS } from './home.js';
 import { makeLens, LOOKS } from './lens.js';
 import { Props } from './props.js';
 import * as C3 from './court3.js';
+import { makeMore, MORE_DEFAULTS } from './more.js';
 let ballThread = null; try { if (C3.NEW) ballThread = new Worker(new URL('./ballwork.js', import.meta.url), { type: 'module' }); } catch (e) { console.warn('ball', e); } // started first: the ball is worked out while the rest is fetched
 
 const T = window.__tennix;
@@ -1068,10 +1069,11 @@ function applyAll() {
 
 // ---------- loop clock ----------
 let t = T.range()[0], s = 0; // t: loop time (the wireframe's clock). s: seconds on screen, the video's own clock
+let more = null, moreX = null, g = 0; // ?more: the additions tuned on /landing/tune.html (more.js), set at the foot of this file. g: seconds on screen with them in; s stays the loop's own second, which all of the loop's own is set by
 function setPlaying(v) { UI.playing = v; keepUI(); playBtn.textContent = v ? 'Pause' : 'Play'; }
 playBtn.addEventListener('click', () => setPlaying(!UI.playing));
 window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); setPlaying(!UI.playing); } });
-scrub.addEventListener('input', () => { s = clock().L * scrub.value / 1000; setPlaying(false); }); // the scrubber is the video: even in screen seconds, the slow-mo and the hold at their true lengths
+scrub.addEventListener('input', () => { if (more) g = more.L * scrub.value / 1000; else s = clock().L * scrub.value / 1000; setPlaying(false); }); // the scrubber is the video: even in screen seconds, the slow-mo and the hold at their true lengths
 
 const EDGE = new URLSearchParams(location.search).has('bare') ? 0 : 24; // ?bare: the picture to the very edge, for a page that shows the loop inside itself (landing/)
 function layout() {
@@ -1178,7 +1180,8 @@ window.__paintTick = (dt) => {
   if (HOMEONLY) t = b; // the still bird's-eye: the loop never plays
   const C = clock();
   if (!HOMEONLY) { // the video plays at its one speed; at its end it goes round again, or stays (Loop off)
-    if (UI.playing) { s += dt; if (s >= C.L) s = P.home.on || UI.loop === false ? C.L : s - C.L; }
+    if (more) { const Lm = more.L; if (UI.playing) { g += dt; if (g >= Lm) g = UI.loop === false ? Lm : g - Lm; } s = more.sOf(g); } // the additions stretch and carry on the loop's own second
+    else if (UI.playing) { s += dt; if (s >= C.L) s = P.home.on || UI.loop === false ? C.L : s - C.L; }
     t = clockAt(s).t;
   }
   if (P.home.on) { // the home: the loop lands on the bird's-eye and stays; boom, everything happens there
@@ -1188,9 +1191,10 @@ window.__paintTick = (dt) => {
   } else if (homeLanded) { homeLanded = false; home.reset(); }
   homeLayout();
   t = Math.min(b, Math.max(a, t));
-  camAt(t);
+  camAt(t); if (more) more.leadCam(g, cam, ball.position); // the camera starts further back along its own first line
   if (endCam) { const x = Math.max(0, Math.min(1, (s - endA) / (endB - endA))), w = x * x * (3 - 2 * x);
     if (w > 0) { cam.position.z += endCam.move * w; cam.rotateX(endCam.tilt * w * Math.PI / 180); cam.translateZ(-endCam.zoom * w); } }
+  if (more && more.ball(clockAt(s).tx, ball.position, ball.quaternion)) setBall(); // past its first bounce the ball is the added one: two more strokes, the fence, the roll
   props.update(homeLanded ? C.L + homeClock : s, cam); // the passers-by: where they are is set by the video's own time
   const rk = T.racket, show = P.racket.show && T.S.racket.show;
   racketGroup.visible = show;
@@ -1205,7 +1209,7 @@ window.__paintTick = (dt) => {
     player.root.visible = false; opp.root.visible = false; mh.near.root.visible = n; mh.far.root.visible = f;
     if (n) { mh.near.pose(fr); mh.near.racket(fr, racketGroup); } racketGroup.visible = racketGroup.visible && n; // his racket rides his hand as the film has it, and leaves the picture with him
     if (f) { mh.far.pose(fr); mh.far.racket(fr, oppRacket); } }
-  over = s >= C.L - 1e-6 ? (UI.playing ? over + dt : over) : 0; // seconds since the loop reached its last frame (Loop off): the people outside the fence walk on
+  over = (more ? g >= more.L - 1e-6 : s >= C.L - 1e-6) ? (UI.playing ? over + dt : over) : 0; // seconds since the loop reached its last frame (Loop off): the people outside the fence walk on
   if (mh && mh.walkers.length === props.walkers.length) { const on = fr2w(s); let seen = 0; for (const W of props.walkers) W.g.visible = false; // and the film's people outside the fence stand in for the page's own
     for (const w of mh.walkers) { w.root.visible = on; if (on) { w.pose((s + over) * 60); w.hip(hipV).project(cam); if (Math.abs(hipV.x) < 1.15 && Math.abs(hipV.y) < 1.15 && hipV.z < 1) seen++; } }
     walkDone = over > 0 && (seen === 0 || over > 40); } // they have all walked out of the picture (or 40 s have gone by)
@@ -1217,8 +1221,8 @@ window.__paintTick = (dt) => {
   CU.uScan.value = detailTex.value && scanNor.value ? (P.clay.scan ?? 0) : 0;
   { const k = P.grass.sheen ?? 0; GU.uStripe.value = 0.09 * k * P.grass.stripes; GU.uSheen.value = 0.35 * k; GU.uThatch.value = 0.35 * k * grassShare(); }
   const gs = grassShare(); if (!BLADES) blades.fade(0); else { if (gs > 0) { buildBlades(); blades.at(tx); } else if (blades.built && UI.loop === false && tx > grassEnd()) blades.free(); blades.fade(gs); } // Loop off (as on the site): past the grass the blades are let go for good. Loop on keeps them, so each round doesn't stall half a second rebuilding them
-  tRead.textContent = stamp(s);
-  if (UI.playing) scrub.value = Math.round(s / C.L * 1000);
+  tRead.textContent = stamp(more ? g : s);
+  if (UI.playing) scrub.value = Math.round(more ? g / more.L * 1000 : s / C.L * 1000);
   home.update(homeLanded ? dt : 0, sun.position.clone().sub(sun.target.position).normalize());
   home.backdrop();
   if (lens) { lens.render({ dt, cut: lensS == null || Math.abs(s - lensS) > 0.1, close: closeW(t), focus: cam.position.distanceTo(ball.position) }); lensS = s; }
@@ -1230,6 +1234,15 @@ window.__paint.apply = applyAll; // after changing a value in __paint.P by hand
 window.__paint.runOn = (pl, rk, t) => pl.runPose({ ...P.opp, show: true }, P.player, rk, t, oppPath, T.ballAt); // the far player's run, at loop time t, on any player (the catalog shows it on the near one)
 window.__paint.oppPath = oppPath;
 showGroup();
+if (new URLSearchParams(location.search).has('more')) { // the loop with the additions in: the values are the ones saved by /landing/tune.html
+  const m = makeMore({ T, loopRate: P.loopRate, S1: () => clock().S1, clockOf, slowStart: () => slowWin().ts });
+  moreX = { ...MORE_DEFAULTS }; try { const r = await fetch('/landing/more.json', { cache: 'no-store' }); if (r.ok) moreX = { ...moreX, ...(await r.json()) }; } catch {}
+  m.set(moreX); g = 0; more = m;
+  Object.defineProperties(window.__paint.clock, { L: { get: () => more.L }, S1: { get: () => more.gOf(clock().S1) }, s: { get: () => g, set: (v) => { g = Math.max(0, Math.min(more.L, +v || 0)); setPlaying(false); } },
+    bounceS: { get: () => more.gOf(clockOf(bounceInfo().t)) }, fade: { get: () => moreX.fade }, marks: { get: () => more.info.marks } }); // for the page around the loop (landing/): its seconds are the ones with the additions in
+  window.__paint.clock.again = () => { g = 0; setPlaying(true); };
+  Object.defineProperties(window.__paint, { more: { get: () => moreX, set: (v) => { moreX = { ...MORE_DEFAULTS, ...(v || {}) }; more.set(moreX); } }, moreInfo: { get: () => more.info } });
+}
 if (ballDressed) await ballDressed;
 setPlaying(UI.playing);
 layout();

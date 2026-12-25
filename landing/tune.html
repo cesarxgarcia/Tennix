@@ -1,0 +1,190 @@
+<!doctype html>
+<meta charset="utf-8"><title>Tennix · timing</title><meta name="robots" content="noindex">
+<!-- The timing tools, on this Mac only (http://localhost:4197/landing/tune.html): the court from above on the left, the landing itself as wireframes
+     on the right (page.html?wire, shown smaller and drawn at that size), the playhead along the bottom. One job at a time, picked at the top:
+     1 the camera's start, 2 contact to net, 3 the two more strokes, 4 the fence, the roll and the rest.
+     The values go to the loop in the page (its __paint.more, worked out in v2/js/paint/more.js) and are saved to /landing/more.json. -->
+<style>
+  :root{color-scheme:light dark;--bg:#f3f4f6;--pane:#fff;--ink:#16181d;--mut:#6b7280;--line:#d5d8de;--acc:#1f6fe0;--hot:#d2451e;--ball:#7f9e00;--court:#30343b}
+  @media (prefers-color-scheme:dark){:root{--bg:#0c0d10;--pane:#15171b;--ink:#eceef2;--mut:#8b92a0;--line:#2a2e36;--acc:#6f9ae8;--hot:#ff7a52;--ball:#cfe94a;--court:#d9dce2}}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:12px/1.3 ui-monospace,"IBM Plex Mono",Menlo,monospace}
+  #bar{position:fixed;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:6px;padding:0 10px;box-sizing:border-box;border-bottom:1px solid var(--line);background:var(--pane)}
+  #bar button.m{font:inherit;height:28px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);cursor:pointer}
+  #bar button.m b{color:var(--mut);font-weight:400;margin-right:6px}
+  #bar button.m.on{background:var(--acc);border-color:var(--acc);color:#fff}#bar button.m.on b{color:#fff}
+  #bar .sp{flex:1}#bar label{display:flex;gap:5px;align-items:center;color:var(--mut)}#bar button.x{font:inherit;padding:3px 9px}#bar #saved{color:var(--mut);min-width:70px;text-align:right}
+  #map{position:fixed;left:0;top:40px;touch-action:none}
+  #vid{position:fixed;overflow:hidden;background:var(--pane);border-left:1px solid var(--line)}
+  #pg{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none}
+  #ctl{position:fixed;box-sizing:border-box;padding:10px 16px;border-left:1px solid var(--line);border-top:1px solid var(--line);background:var(--pane);overflow:auto}
+  #ctl .g{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+  #ctl .r{display:grid;grid-template-columns:120px 1fr 62px;gap:8px;align-items:center;height:24px}#ctl .r input{width:100%;margin:0}#ctl .r output{text-align:right}
+  #ctl p{margin:8px 0 0;color:var(--mut)}#ctl p.err{color:var(--hot)}#ctl button{font:inherit;padding:3px 9px;margin:8px 8px 0 0}#ctl label{display:flex;gap:6px;align-items:center;height:24px}
+  #scrub{position:fixed;left:0;right:0;bottom:0;height:70px;box-sizing:border-box;padding:8px 12px 0;border-top:1px solid var(--line);background:var(--pane);display:grid;grid-template-columns:auto 1fr 130px;gap:10px;align-items:start}
+  #scrub button{font:inherit;padding:3px 0;width:64px}#scrub input{width:100%;margin:3px 0 0}#scrub output{text-align:right;padding-top:3px}
+  #scrub i{position:absolute;left:0;right:0;top:20px;height:40px;pointer-events:none;font-style:normal}
+  #scrub i b{position:absolute;font-weight:400;font-size:10px;color:var(--mut);white-space:nowrap;border-left:1px solid var(--mut);padding-left:4px;line-height:11px}
+  #scrub .tl{position:relative}#wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--mut)}
+</style>
+<div id="bar"></div><canvas id="map"></canvas><div id="vid"><iframe id="pg" src="/landing/page.html?wire&tune" tabindex="-1" scrolling="no"></iframe></div><div id="ctl"></div>
+<div id="scrub"><button id="pb">Play</button><div class="tl"><input id="sr" type="range" min="0" max="1000" value="0"><i id="sm"></i></div><output id="so"></output></div><div id="wait">Loading the loop…</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id), pg = $('pg'), map = $('map'), ctl = $('ctl'), bar = $('bar'), vid = $('vid');
+  const RW = 9.145, RL = 18.285, HALF = 11.885, W2 = 5.485, WS = 4.115, SVC = 6.4, PULL = [0.2, 2.2]; // the court, m; and when the page pulls back, s after the bounce (landing.js)
+  const JOBS = [['Camera pull', 'Camera start'], ['Contact to net', 'Contact to net'], ['Two more strokes', 'Two more strokes'], ['Fence, roll, rest', 'Fence, roll, rest']];
+  const keep = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let mode = Math.max(1, Math.min(4, +keep('tnxTuneMode', 1) || 1)), auto = keep('tnxTuneAuto', '1') === '1', loopOn = keep('tnxTuneLoop', '0') === '1', pad = Math.max(0, Math.min(5, +keep('tnxTunePad', 0.4) || 0)), inPart = false;
+  let Lw = null, P = null, X = null, I = {}, PATH = null, dirty = false, saveT = 0, vec = null, drag = null, sc = 1, want = null, ver = 0, drawn = '';
+  const NOSAVE = new URLSearchParams(location.search).has('nosave'); // for checks: nothing is written to more.json
+  let sharp = keep('tnxTuneSharp', '0') === '1'; const res = () => sc * (sharp ? Math.min(devicePixelRatio || 1, 2) : 0.8); // the picture is drawn at the size it is shown; Sharp draws it at the screen's full density, slower
+  let TONE = {}; const tones = () => { const s = getComputedStyle(document.documentElement); for (const n of ['court', 'mut', 'acc', 'hot', 'ball', 'ink']) TONE[n] = s.getPropertyValue('--' + n).trim(); ver++; }; tones(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tones);
+  const css = (n) => TONE[n.slice(2)];
+
+  // ---------- the bar: which job ----------
+  const mb = JOBS.map(([n], i) => { const b = document.createElement('button'); b.className = 'm'; b.innerHTML = '<b>' + (i + 1) + '</b>' + n; b.onclick = () => setMode(i + 1); bar.appendChild(b); return b; });
+  { const s = document.createElement('span'); s.className = 'sp'; bar.appendChild(s);
+    { const l1 = document.createElement('label'), c1 = document.createElement('input'); c1.type = 'checkbox'; c1.checked = loopOn; l1.append(c1, 'Loop the part'); bar.appendChild(l1); c1.onchange = () => { loopOn = c1.checked; put('tnxTuneLoop', loopOn ? '1' : '0'); if (loopOn) playPart(); };
+      const l3 = document.createElement('label'), n3 = document.createElement('input'); n3.type = 'number'; n3.min = 0; n3.max = 5; n3.step = 0.1; n3.value = pad; n3.style.cssText = 'width:52px;font:inherit'; l3.append('Padding', n3, 's'); bar.appendChild(l3);
+      n3.oninput = () => { pad = Math.max(0, Math.min(5, +n3.value || 0)); put('tnxTunePad', pad); ver++; marks(); }; }
+    const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = auto; l.append(c, 'Play the part on release'); bar.appendChild(l); c.onchange = () => { auto = c.checked; put('tnxTuneAuto', auto ? '1' : '0'); };
+    { const l2 = document.createElement('label'), c2 = document.createElement('input'); c2.type = 'checkbox'; c2.checked = sharp; l2.append(c2, 'Sharp'); bar.appendChild(l2); c2.onchange = () => { sharp = c2.checked; put('tnxTuneSharp', sharp ? '1' : '0'); if (P) P.scale = res(); }; }
+    const b = document.createElement('button'); b.className = 'x'; b.textContent = 'All back to the loop'; b.onclick = () => { if (!P) return; X = { ...P.moreDefaults }; apply(); buildCtl(); }; bar.appendChild(b);
+    const sv = document.createElement('span'); sv.id = 'saved'; bar.appendChild(sv); }
+  function setMode(m) { mode = m; ver++; if (Lw) { inPart = false; want = () => part()[0]; marks(); } put('tnxTuneMode', m); mb.forEach((b, i) => b.classList.toggle('on', i + 1 === m)); buildCtl(); }
+
+  // ---------- the layout: top view left, the page right, this job's controls under it ----------
+  function layout() {
+    const W = innerWidth, H = innerHeight, Hm = H - 110, LW = Math.round(Math.min(Hm * 0.62, W * 0.36)), RWd = W - LW; sc = Math.min(RWd / W, (Hm - 170) / H);
+    const vh = Math.round(H * sc), d = Math.min(devicePixelRatio || 1, 2);
+    map.style.width = LW + 'px'; map.style.height = Hm + 'px'; map.width = LW * d; map.height = Hm * d;
+    vid.style.cssText = 'left:' + LW + 'px;top:40px;width:' + RWd + 'px;height:' + vh + 'px'; pg.style.width = W + 'px'; pg.style.height = H + 'px'; pg.style.transform = 'translateX(' + Math.round((RWd - W * sc) / 2) + 'px) scale(' + sc + ')';
+    ctl.style.cssText = 'left:' + LW + 'px;top:' + (40 + vh) + 'px;width:' + RWd + 'px;height:' + (Hm - vh) + 'px';
+    if (P) P.scale = res(); ver++;
+  }
+  addEventListener('resize', layout); layout();
+
+  // ---------- this job's controls ----------
+  let rows = [], notes = () => {};
+  const m3 = (k) => (I.marks3 && I.marks3[k]) || null, mark = (n) => { const m = (I.marks || []).find((x) => x[1] === n); return m ? m[0] : 0; };
+  const netY = () => { try { return pg.contentWindow.document.getElementById('court').contentWindow.__tennix.S.ball.netY; } catch (e) { return 1.8; } }; // the first shot's own height over the net
+  function part() { // this job's stretch of the whole thing, with the padding added at both edges
+    const T = Lw.total, [a, b] = mode === 1 ? [0, mark('contact')] : mode === 2 ? [mark('turn'), mark('net')] : mode === 3 ? [mark('bounce'), mark('far bounce')] : [mark('far bounce'), mark('rest')];
+    return [Math.max(0, a - pad), Math.max(a + 0.1, Math.min(T - 0.05, b + pad))]; }
+  function playPart() { if (!Lw) return; const [a] = part(); want = null; Lw.seek(a); Lw.play(a); inPart = true; }
+  function buildCtl() {
+    ctl.innerHTML = ''; rows = []; if (!X) return;
+    const g = document.createElement('div'); g.className = 'g'; ctl.appendChild(g);
+    const row = (name, lo, hi, step, unit, get, set, at) => { // lo, hi: numbers, or functions of what the loop reports. at: the moment to show while it is dragged
+      const r = document.createElement('div'); r.className = 'r'; const l = document.createElement('span'); l.textContent = name; const i = document.createElement('input'); i.type = 'range'; i.step = step; const o = document.createElement('output'); r.append(l, i, o); g.appendChild(r);
+      const show = () => { const a = typeof lo === 'function' ? lo() : lo, b = typeof hi === 'function' ? hi() : hi; i.min = a; i.max = Math.max(a + step, b); const v = get(); if (document.activeElement !== i || !drag) i.value = v; o.textContent = (+v).toFixed(2) + unit; };
+      i.oninput = () => { drag = 'slider'; set(+i.value); apply(); if (at) { inPart = false; want = at; Lw.peek = true; } }; i.onchange = () => { drag = null; Lw.peek = false; if (auto || loopOn) playPart(); }; rows.push(show); };
+    const note = (cls) => { const e = document.createElement('p'); if (cls) e.className = cls; ctl.appendChild(e); return e; };
+    const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; ctl.appendChild(b); };
+    const hRow = (k, name) => row(name, 0.15, 2.5, 0.01, ' m', () => (m3(k) ? m3(k)[1] : 0), (v) => { const m = m3(k); if (m) X[k] = [m[0], v, m[2]]; });
+    if (mode === 1) {
+      row('Camera back', 0, () => I.backMax || 0, 0.01, ' m', () => Math.min(X.back, I.backMax || 0), (v) => (X.back = v), () => 0);
+      row('Dissolve', 0, 3, 0.01, ' s', () => X.fade, (v) => (X.fade = v));
+      const n = note(); notes = () => { n.textContent = 'Drag the camera on the top view, or the slider. The fence is ' + (I.backMax || 0).toFixed(2) + ' m back. Contact at ' + (I.contact || 0).toFixed(2) + ' s. The times of the start are on /landing/start.html (and in job 2 here).'; };
+      btn('This job back to the loop', () => { X.back = 0; X.fade = P.moreDefaults.fade; apply(); });
+    } else if (mode === 2) {
+      const S = () => I.seg || { nat: [0, 0, 0], speed: [1, 1, 1] }, tRow = (i, name) => row(name, () => S().nat[i], () => S().nat[i] + 2, 0.01, ' s', () => X['t' + (i + 1)] ?? S().nat[i], (v) => (X['t' + (i + 1)] = v - S().nat[i] < 0.005 ? null : v));
+      tRow(0, 'Camera in'); tRow(1, 'The turn'); tRow(2, 'Contact to slow-mo'); // the three stretches of the start, as on /landing/start.html
+      const n = note(); notes = () => { const s = S(); n.textContent = 'Seconds on screen: the camera in until it turns, the turn up to the contact, the contact to the slow-mo. In the loop: ' + s.nat.map((v) => v.toFixed(2)).join(', ') + ' s. Scene speed now: ' + s.speed.map((v) => Math.round(v * 100) + '%').join(', ') + '.'; };
+      btn('This job back to the loop', () => { X.t1 = X.t2 = X.t3 = null; apply(); });
+    } else if (mode === 3) {
+      { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; l.append(c, 'Two more strokes on'); g.appendChild(l); c.onchange = () => { X.strokes = c.checked; apply(); }; rows.push(() => (c.checked = X.strokes)); g.appendChild(document.createElement('span')); }
+      hRow('farC', 'Far contact h'); hRow('nearC', 'Near contact h');
+      const over = (f, set) => (I[f] ? (set ?? netY()) - I[f].clear : 0.94); // the sliders read the ball's height above the net (his call 12-25); the value kept is its height above the ground, and this is the difference where that flight crosses
+      row('F to N takes', 0.5, 6, 0.01, ' s', () => X.dur2 ?? (I.flight0 || 0), (v) => (X.dur2 = v)); row('F to N over net', 0.05, 3, 0.01, ' m', () => (I.f2 ? I.f2.clear : 0), (v) => (X.net2 = v + over('f2', X.net2)));
+      row('N to F takes', 0.5, 6, 0.01, ' s', () => X.dur3 ?? (I.flight0 || 0), (v) => (X.dur3 = v)); row('N to F over net', 0.05, 3, 0.01, ' m', () => (I.f3 ? I.f3.clear : 0), (v) => (X.net3 = v + over('f3', X.net3)));
+      const n = note(), e = note('err'); notes = () => { n.textContent = 'Drag the four dots on the top view. Takes: contact to bounce, on screen. The first flight in the loop takes ' + (I.flight0 || 0).toFixed(2) + ' s and clears the net by ' + (I.clear0 || 0).toFixed(2) + ' m. Over net: from the top of the net up to the ball. ' + (I.f2 && I.f3 ? 'Off the racket at ' + Math.round(I.f2.kmh) + ' and ' + Math.round(I.f3.kmh) + ' km/h.' : ''); e.textContent = I.err || ''; };
+      btn('This job back to start', () => { for (const k of ['farC', 'nearB', 'nearC', 'farB', 'net2', 'net3', 'dur2', 'dur3']) X[k] = null; X.strokes = true; apply(); });
+    } else {
+      row('Fence height', 0.05, 3, 0.01, ' m', () => (m3('fence') ? m3('fence')[1] : 0), (v) => { const m = m3('fence'); if (m) X.fence = [m[0], v]; });
+      row('Roll takes', 0.5, 12, 0.05, ' s', () => X.roll, (v) => (X.roll = v));
+      row('Soft stop', 1.5, 4, 0.05, '', () => X.ease ?? 2.4, (v) => (X.ease = v));
+      const n = note(); notes = () => { n.textContent = 'Drag the rest dot on the top view. The ball meets the fence straight on from its bounce. The whole thing: ' + (I.L || 0).toFixed(2) + ' s.'; };
+      btn('This job back to start', () => { X.fence = null; X.rest = null; X.roll = P.moreDefaults.roll; X.ease = P.moreDefaults.ease; apply(); });
+    }
+    btn('Play this part', playPart); showCtl();
+  }
+  function showCtl() { for (const f of rows) f(); notes(); }
+  function apply() { dirty = true; }
+  function push() { // once a frame at most
+    dirty = false; ver++; P.more = X; I = P.moreInfo || {}; Lw.redraw(); PATH = P.path(0.08); showCtl(); marks();
+    clearTimeout(saveT); if (!NOSAVE) saveT = setTimeout(() => fetch('/landing/more.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(X, null, 2) })
+      .then((r) => { $('saved').textContent = r.ok ? 'Saved' : 'Not saved'; }).catch(() => { $('saved').textContent = 'Not saved'; }), 400);
+  }
+
+  // ---------- the playhead ----------
+  const sr = $('sr'), so = $('so'), pb = $('pb'), sm = $('sm');
+  function marks() { if (!Lw) return; const [pa, pz] = part(); sm.innerHTML = ''; const b = mark('bounce'); // the playhead is this job's part and no more (his call 12-25)
+    [...(I.marks || []), ...(X.fade > 0 ? [[X.fade, 'clear']] : []), [b + PULL[0], 'pull-back'], [b + PULL[1], 'page']].filter((x) => x[0] >= pa - 1e-3 && x[0] <= pz + 1e-3).sort((x, y) => x[0] - y[0]).forEach(([t, n], i) => { const m = document.createElement('b'); m.textContent = n; m.style.top = (i % 3) * 12 + 'px'; m.style.left = 'calc(8px + (100% - 16px) * ' + (t - pa) / (pz - pa) + ')'; sm.appendChild(m); }); }
+  sr.oninput = () => { if (!Lw) return; inPart = false; const [a, b] = part(); want = a + sr.value / 1000 * (b - a); }; // taken up once a frame: the mouse reports faster than the picture is drawn
+  const playing = () => Lw && !Lw.paused && !Lw.landed;
+  function toggle() { if (!Lw) return; if (playing()) { inPart = false; Lw.pause(); return; } const [a, b] = part(), el = Lw.el; if (Lw.landed || el < a - 1e-3 || el >= b - 0.02) playPart(); else { Lw.play(el); inPart = true; } } // Play stays inside the part: on from the playhead, or from the part's start
+  pb.onclick = toggle;
+  addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return; if (e.key >= '1' && e.key <= '4') setMode(+e.key); else if (e.key === ' ') { e.preventDefault(); toggle(); } });
+
+  // ---------- the court from above: far end at the top, as the card shows it ----------
+  const DOTS = { farC: 'far contact', nearB: 'near bounce', nearC: 'near contact', farB: 'far bounce', fence: 'fence', rest: 'rest' }, JOB = { farC: 3, nearB: 3, nearC: 3, farB: 3, fence: 4, rest: 4 };
+  const dotAt = (k) => { const m = m3(k); if (!m) return null; return k === 'fence' ? [m[0], -(RL - 0.12)] : m.length === 3 ? [m[0], m[2]] : m; };
+  let V = { k: 1, ox: 0, oz: 0, x0: 0, z0: 0 };
+  function fit() { const d = map.width / map.clientWidth, w = map.clientWidth, h = map.clientHeight, x0 = -RW - 0.7, x1 = RW + 0.7, z0 = mode <= 2 ? -2.5 : -RL - 0.7, z1 = RL + 0.7; // jobs 1 and 2 happen on the near half: shown larger
+    const k = Math.min(w / (x1 - x0), h / (z1 - z0)); V = { k, x0, z0, ox: (w - (x1 - x0) * k) / 2, oz: (h - (z1 - z0) * k) / 2, d }; }
+  const PX = (x) => V.ox + (x - V.x0) * V.k, PZ = (z) => V.oz + (z - V.z0) * V.k;
+  function draw() {
+    fit(); const g = map.getContext('2d'); g.setTransform(V.d, 0, 0, V.d, 0, 0); g.clearRect(0, 0, map.clientWidth, map.clientHeight);
+    const ink = css('--court'), mut = css('--mut'), acc = css('--acc'), hot = css('--hot'), bc = css('--ball');
+    const ln = (x0, z0, x1, z1) => { g.beginPath(); g.moveTo(PX(x0), PZ(z0)); g.lineTo(PX(x1), PZ(z1)); g.stroke(); };
+    g.lineWidth = 1; g.setLineDash([]); g.strokeStyle = mut; g.strokeRect(PX(-RW), PZ(-RL), 2 * RW * V.k, 2 * RL * V.k);
+    g.strokeStyle = ink; g.lineWidth = 1.5; g.strokeRect(PX(-W2), PZ(-HALF), 2 * W2 * V.k, 2 * HALF * V.k); ln(-WS, -HALF, -WS, HALF); ln(WS, -HALF, WS, HALF); ln(-WS, -SVC, WS, -SVC); ln(-WS, SVC, WS, SVC); ln(0, -SVC, 0, SVC);
+    g.lineWidth = 3; ln(-W2 - 0.9, 0, W2 + 0.9, 0); g.lineWidth = 1;
+    if (!P || !PATH) return;
+    const gNow = Lw.el, [pa, pb2] = part();
+    const run = (ix, col, a, b, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); let on = false; for (let i = 0; i < PATH.length; i += 5) { const q = PATH[i]; if (q < a || q > b) { on = false; continue; } const x = PX(PATH[i + ix]), y = PZ(PATH[i + ix + 1]); if (on) g.lineTo(x, y); else { g.moveTo(x, y); on = true; } } g.stroke(); };
+    g.globalAlpha = 0.35; run(3, bc, 0, 1e9, 1); run(1, acc, 0, 1e9, 1); g.globalAlpha = 1; run(3, bc, pa, pb2, 2); run(1, acc, pa, pb2, 2); // the ball's and the camera's way: all of it faint, this job's part strong
+    if (I.line) { const [lx, lz, dx, dz] = I.line, bm = I.backMax || 0; g.strokeStyle = acc; g.setLineDash([4, 4]); ln(lx, lz, lx + dx * bm, lz + dz * bm); g.setLineDash([]); // the camera's first line, back to the fence
+      if (mode === 1) { const b = Math.min(X.back, bm), x = PX(lx + dx * b), y = PZ(lz + dz * b); g.fillStyle = drag === 'cam' ? hot : acc; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.fillStyle = css('--ink'); g.font = '11px ui-monospace,Menlo,monospace'; g.textBaseline = 'middle'; g.fillText('camera start  ' + b.toFixed(2) + ' m back', x + 12, y); } }
+    g.font = '10px ui-monospace,Menlo,monospace'; g.textBaseline = 'middle';
+    const b1 = m3('bounce1'); if (b1) { g.strokeStyle = mut; g.beginPath(); g.arc(PX(b1[0]), PZ(b1[1]), 4, 0, 7); g.stroke(); }
+    if (X.strokes) for (const k in DOTS) { const p = dotAt(k); if (!p) continue; const x = PX(p[0]), y = PZ(p[1]), mine = JOB[k] === mode; g.fillStyle = k === drag ? hot : mine ? acc : mut; g.beginPath(); g.arc(x, y, mine ? 6 : 3, 0, 7); g.fill();
+      if (mine) { g.fillStyle = css('--ink'); const w = g.measureText(DOTS[k]).width; g.fillText(DOTS[k], x + 10 + w > map.clientWidth ? x - 10 - w : x + 10, y); } }
+    // now: the players, the camera with what it sees, the ball
+    const mh = P.mh; if (mh && vec) { g.strokeStyle = mut; g.lineWidth = 1.5; for (const [pl, n] of [[mh.near, 'P1'], [mh.far, 'P2']]) { if (!pl.root.visible) continue; pl.hip(vec); const x = PX(vec.x), y = PZ(vec.z); g.beginPath(); g.arc(x, y, 0.3 * V.k, 0, 7); g.stroke(); g.fillStyle = mut; g.fillText(n, x + 0.3 * V.k + 4, y); } g.lineWidth = 1; }
+    const c = P.cam, q = c.quaternion, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)), a0 = Math.atan2(fz, fx), hf = Math.atan(Math.tan(c.fov * Math.PI / 360) * 16 / 9), cx = PX(c.position.x), cy = PZ(c.position.z), far = 7 * V.k;
+    g.fillStyle = acc; g.globalAlpha = 0.14; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, far, a0 - hf, a0 + hf); g.closePath(); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
+    const bp = P.ball; g.fillStyle = bc; g.strokeStyle = ink; g.beginPath(); g.arc(PX(bp.x), PZ(bp.z), 4.5, 0, 7); g.fill(); g.stroke();
+    void gNow;
+  }
+  const at = (e) => { const r = map.getBoundingClientRect(); return [(e.clientX - r.left - V.ox) / V.k + V.x0, (e.clientY - r.top - V.oz) / V.k + V.z0]; };
+  const hit = (x, z) => { let best = 14 / V.k, k = null; if (mode === 1 && I.line) { const [lx, lz, dx, dz] = I.line, b = Math.min(X.back, I.backMax || 0); if (Math.hypot(lx + dx * b - x, lz + dz * b - z) < 18 / V.k) return 'cam'; }
+    if (X.strokes) for (const d in DOTS) { if (JOB[d] !== mode || d === 'fence') continue; const p = dotAt(d); /* the fence point is where the straight line meets the fence: not dragged */ if (!p) continue; const s = Math.hypot(p[0] - x, p[1] - z); if (s < best) { best = s; k = d; } } return k; };
+  map.onpointerdown = (e) => { if (!X) return; const [x, z] = at(e); drag = hit(x, z); if (drag) { map.setPointerCapture(e.pointerId); inPart = false; if (drag === 'cam') { want = 0; Lw.peek = true; } } };
+  map.onpointermove = (e) => { if (!X) return; let [x, z] = at(e); if (!drag || drag === 'slider') { map.style.cursor = hit(x, z) ? 'grab' : ''; return; }
+    if (drag === 'cam') { const [lx, lz, dx, dz] = I.line; X.back = Math.max(0, Math.min(I.backMax || 0, ((x - lx) * dx + (z - lz) * dz) / (dx * dx + dz * dz))); apply(); return; }
+    x = Math.max(-RW + 0.3, Math.min(RW - 0.3, x)); const m = m3(drag);
+    if (drag === 'farC') { const [bx, bz, dx, dz] = I.line1, u = Math.max(0.5, (x - bx) * dx + (z - bz) * dz); X.farC = [bx + dx * u, m[1], Math.max(-RL + 0.5, bz + dz * u)]; } // along the first ball's own line
+    else if (drag === 'nearC') { const f = m3('farC'), b = m3('nearB'); z = Math.max(b[1] + 0.3, Math.min(RL - 0.5, z)); X.nearC = [x, m[1], z]; X.nearB = [f[0] + (x - f[0]) * (b[1] - f[2]) / (z - f[2]), b[1]]; } // the bounce slides sideways with it: far contact, bounce and near contact stay one straight line
+    else if (drag === 'nearB') X.nearB = [x, Math.max(0.3, Math.min(RL - 0.5, z))];
+    else if (drag === 'farB') X.farB = [x, Math.max(-RL + 0.5, Math.min(-0.3, z))];
+    else X.rest = [x, Math.max(-RL + 0.3, Math.min(RL - 0.3, z))];
+    apply(); };
+  map.onpointerup = map.onpointercancel = () => { const was = drag; drag = null; if (Lw) Lw.peek = false; if (was && was !== 'slider' && (auto || loopOn)) playPart(); };
+
+  // ---------- a frame ----------
+  function frame() {
+    requestAnimationFrame(frame); if (!Lw) return;
+    if (dirty) push();
+    if (want != null) { Lw.seek(typeof want === 'function' ? want() : want); want = null; } // after the values are in, so the moment shown is the new one
+    if (inPart && (Lw.landed || (playing() && Lw.el >= part()[1]))) { if (loopOn) playPart(); else { if (!Lw.landed) Lw.pause(); inPart = false; } } // the part's end: round again, or stop there
+    const el = Lw.el, [pa, pz] = part(), u = Math.max(0, Math.min(1, (el - pa) / (pz - pa))); if (document.activeElement !== sr || playing()) sr.value = Math.round(u * 1000); so.textContent = (u * (pz - pa)).toFixed(2) + ' / ' + (pz - pa).toFixed(2) + ' s'; pb.textContent = playing() ? 'Pause' : 'Play';
+    const key = el.toFixed(3) + '|' + ver + '|' + drag + '|' + playing(); if (key !== drawn) { drawn = key; draw(); } // the top view is drawn again only when something on it has moved
+  }
+  requestAnimationFrame(frame);
+  const iv = setInterval(() => { let l = null, p = null; try { l = pg.contentWindow.__landing; p = l && l.paint(); } catch (e) {} if (!l || !l.clock || !p || !p.ready || !p.wire) return; clearInterval(iv);
+    Lw = l; P = p; X = { ...P.moreDefaults, ...P.more }; I = P.moreInfo || {}; vec = P.cam.position.clone(); P.scale = res(); PATH = P.path(0.05); $('wait').remove(); setMode(mode); }, 100);
+  setMode(mode);
+})();
+</script>

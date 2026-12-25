@@ -11,16 +11,21 @@
   let h = x.responseText;
   const cut = h.lastIndexOf('<script>'); // the mock's own player (the film from the bounce): this page brings its own
   if (h.indexOf('Plan B: the loop plays', cut) < 0 || !/<video id="court"[^>]*><\/video>/.test(h)) { document.write('<p style="font:14px system-ui;padding:24px">The home mock (/planb/) has changed shape: landing/page.html needs a look.</p>'); return; }
-  h = h.slice(0, cut) + '<script src="/landing/landing.js"><\/script></body></html>';
+  const MORE = !new URLSearchParams(location.search).has('nomore'); // the loop as he finished it 12-25: the camera starting further back under the dissolve, his three times for the start, two more strokes, the fence and the roll (v2/js/paint/more.js, values in landing/more.json). ?nomore: the loop without them
+  const WIRE = new URLSearchParams(location.search).has('wire'); // ?wire: the loop and the home as wireframes (only the ball is real), for tuning its timing, on this Mac. It is shown inside /landing/tune.html, which brings the tools
+  h = h.slice(0, cut) + '<script src="/landing/landing.js"><\/script>' + '' + '</body></html>';
   const LIVE = !new URLSearchParams(location.search).has('film'); // the loop page itself, live, with the film's players in it. ?film: the film instead
-  h = h.replace(/<video id="court"[^>]*><\/video>/, LIVE ? '<iframe id="court" src="/landing/court.html?paint&court=new&bare" tabindex="-1" scrolling="no"></iframe>'
+  h = h.replace(/<video id="court"[^>]*><\/video>/, LIVE ? '<iframe id="court" src="/landing/court.html?paint&court=new&bare' + (WIRE ? '&wire' : MORE ? '&more' : '') + '" tabindex="-1" scrolling="no"></iframe>'
     : '<video id="court" muted playsinline preload="auto" disablepictureinpicture tabindex="-1" style="object-fit:cover"></video>');
   h = h.replace(/<head>/i, (m) => m + '<base href="/planb/">').replace('</head>',
     '<style>.screen{background-image:' + (LIVE ? 'none' : 'url(/landing/film-first.jpg)') + '}.screen.still{background-image:url(' + (LIVE ? 'court.jpg' : '/landing/film-last.jpg') + ')}' +
     '#court{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;opacity:0}#court.on{opacity:1}.screen.still #court{visibility:hidden}' +
     'html.intro:not(.set){background:#fff}' +
+    (WIRE ? '#head,#endcam,#replay,#surf{display:none!important}.cph{content-visibility:hidden;background:none!important;box-shadow:none!important;outline:1.5px solid var(--mut,#8a919c);outline-offset:-1px}img.me{content:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E");outline:1.5px solid var(--mut,#8a919c);outline-offset:-1px;background:none!important}.screen{box-shadow:none!important;outline:1.5px solid var(--mut,#8a919c);outline-offset:-1px}.pj .stage{background:none!important;box-shadow:none!important;outline:1px dashed var(--mut,#8a919c);outline-offset:-1px}' : '') +
     '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]).intro:not(.set),:root:not([data-theme="light"]) #veil{background:#000}}:root[data-theme="dark"].intro:not(.set),:root[data-theme="dark"] #veil{background:#000}' + // on dark the loop comes in from black
     '#veil{position:fixed;inset:0;background:#fff;z-index:60;pointer-events:none;opacity:1}#veil.off{opacity:0;transition:opacity .5s ease}' +
+    (WIRE ? '#veil{background:#000!important}*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}' : '') + // on the wireframes the dissolve is the black one, whatever the system's light or dark (his call 12-25)
+
     '#endcam{position:fixed;left:12px;bottom:12px;z-index:70;font:11px/1.2 ui-monospace,"IBM Plex Mono",Menlo,monospace;color:#222;background:rgba(255,255,255,.86);border:1px solid rgba(0,0,0,.12);border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:auto 150px 52px;gap:4px 8px;align-items:center}' +
     '#endcam b{grid-column:1/-1;font-weight:600}#endcam input{width:150px;margin:0}#endcam output{text-align:right}#endcam button{grid-column:1/-1;justify-self:start;font:inherit;padding:2px 8px}</style></head>');
   document.open(); document.write(h); document.close();

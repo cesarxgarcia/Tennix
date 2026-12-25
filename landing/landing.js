@@ -100,48 +100,55 @@
 
   // The playhead (bottom middle, scaffolding for tuning): the whole thing on one line, the loop and then the pull-back onto the page.
   // Drag it to any moment and the picture stays there, loop or page; the button plays on from that moment, or from the start once it has landed.
-  let el = 0, paused = false; const total = () => K.bounceS + PULL.at + PULL.len;
+  // A loop that says how long its own fade is (K.fade: the wireframe page, ?wire) plays while the black clears: no held first frame before it.
+  // And one that runs on after the page has landed (two more strokes) keeps the playhead going to its own end.
+  let el = 0, paused = false; const total = () => Math.max(K.bounceS + PULL.at + PULL.len, K.L || 0), pre = () => (K && K.fade != null ? 0 : FADE);
   const head = document.createElement('div'); head.id = 'head';
   head.innerHTML = '<style>#head{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:10px;font:11px/1.2 ui-monospace,"IBM Plex Mono",Menlo,monospace;color:#222;background:rgba(255,255,255,.86);border:1px solid rgba(0,0,0,.12);border-radius:8px;padding:8px 12px 20px}' +
     '#head button{font:inherit;padding:2px 0;width:52px}#head .tl{position:relative;width:min(560px,44vw)}#head input{display:block;width:100%;margin:0}#head i{position:absolute;left:0;right:0;top:100%;font-style:normal}' +
-    '#head i b{position:absolute;top:2px;height:11px;font:400 9px/11px inherit;font-family:inherit;white-space:nowrap;color:#555;padding-left:4px;border-left:1px solid #888}#head i b.l{transform:translateX(-100%);padding:0 4px 0 0;border-left:0;border-right:1px solid #888}#head output{min-width:92px;text-align:right}</style>' +
+    '#head i b{position:absolute;top:2px;height:11px;font:400 9px/11px inherit;font-family:inherit;white-space:nowrap;color:#555;padding-left:4px;border-left:1px solid #888}#head i b.l{transform:translateX(-100%);padding:0 4px 0 0;border-left:0;border-right:1px solid #888}#head.two{padding-bottom:42px}#head.two .tl{width:min(760px,48vw)}#head output{min-width:92px;text-align:right}</style>' +
     '<button type="button">Pause</button><div class="tl"><input type="range" min="0" max="1000" step="1" value="0"><i></i></div><output>0.00 s</output>';
   const hb = head.querySelector('button'), hr = head.querySelector('input'), ho = head.querySelector('output'), hm = head.querySelector('i'); document.body.appendChild(head);
-  const white = () => { veil.style.transition = 'none'; veil.style.opacity = el >= 0 ? 0 : ease(Math.min(1, -el / FADE)); }; // the white intro: el runs from -FADE (all white) to 0 (the loop's first frame, clear), and only then does the loop start
-  function headUI() { const T = K ? total() + FADE : 0; hr.value = T ? Math.round((el + FADE) / T * 1000) : 0; ho.textContent = (el + FADE).toFixed(2) + ' / ' + T.toFixed(2) + ' s'; hb.textContent = paused || landed ? 'Play' : 'Pause'; }
-  function marks() { const T = total() + FADE; hm.innerHTML = ''; // where the white has cleared and the loop starts, where the ball bounces, where the pull-back starts, where the loop ends
-    for (const [t, name, left] of [[0, 'loop starts', 0], [K.bounceS, 'bounce', 1], [K.bounceS + PULL.at, 'pull-back', 0], [K.L, 'loop ends', 0]]) { const m = document.createElement('b'); m.textContent = name; if (left) m.className = 'l'; m.style.left = 'calc(8px + (100% - 16px) * ' + (t + FADE) / T + ')'; hm.appendChild(m); } headUI(); }
+  let peek = false; const BLACK = 0; // no wait in black: the action starts on load, under the black, and the dissolve shows it as the camera comes in (his call 12-25; it was 0.4 s of black first)
+  // peek: the timing page lifts the dissolve while a control is dragged, to show the frame under it. BLACK: seconds of full black before a loop with its own fade starts, as the site is black while it loads
+  const white = () => { veil.style.transition = 'none'; veil.style.opacity = K && K.fade != null ? (K.fade > 0 && !peek ? 1 - ease(Math.max(0, Math.min(1, el / K.fade))) : 0) : el >= 0 ? 0 : ease(Math.min(1, -el / FADE)); };
+  function headUI() { const T = K ? total() + pre() : 0; hr.value = T ? Math.round((el + pre()) / T * 1000) : 0; ho.textContent = (el + pre()).toFixed(2) + ' / ' + T.toFixed(2) + ' s'; hb.textContent = paused || landed ? 'Play' : 'Pause'; }
+  function marks() { const T = total() + pre(); hm.innerHTML = ''; const own = K.marks ? [...K.marks.map(([t, n]) => [t, n, 0]), [K.bounceS + PULL.at, 'pull-back', 0], [K.bounceS + PULL.at + PULL.len, 'page', 0]].sort((a, b) => a[0] - b[0]) : null; head.classList.toggle('two', !!own); // where the white has cleared and the loop starts, where the ball bounces, where the pull-back starts, where the loop ends
+    (own || [[0, 'loop starts', 0], [K.bounceS, 'bounce', 1], [K.bounceS + PULL.at, 'pull-back', 0], [K.L, 'loop ends', 0]]).forEach(([t, name, left], i) => { const m = document.createElement('b'); m.textContent = name; if (left) m.className = 'l'; if (own) m.style.top = 2 + (i % 3) * 11 + 'px'; m.style.left = 'calc(8px + (100% - 16px) * ' + (t + pre()) / T + ')'; hm.appendChild(m); }); headUI(); }
   function seek(v) { // to a moment of the whole thing, and stay there
     if (!K) return; run++; paused = true; landed = false; clearTimeout(waking); hold(false);
-    const T = total(), t0 = K.bounceS + PULL.at; el = Math.max(-FADE, Math.min(T, v - FADE));
+    const T = total(), t0 = K.bounceS + PULL.at; el = Math.max(-pre(), Math.min(T, v - pre()));
     K.s = Math.max(0, Math.min(el, K.L)); K.over = Math.max(0, el - K.L); // the loop's own clock, and past its last frame the seconds the people outside have walked on
     const p = Math.max(0, Math.min(1, (el - t0) / PULL.len)); screen.classList.remove('still'); white(); f.classList.add('on');
     if (p >= 1) { landed = true; place(1); phones(true); root.classList.remove('intro'); root.classList.add('set', 'ready'); }
     else { loopSurf(); root.classList.remove('ready'); root.classList.add('intro', 'set'); place(ease(p)); phones(p > 0.45); }
     headUI();
   }
-  hr.oninput = () => seek(hr.value / 1000 * (K ? total() + FADE : 0));
+  hr.oninput = () => seek(hr.value / 1000 * (K ? total() + pre() : 0));
   hb.onclick = () => { if (!K) return; if (paused) play(el); else if (landed) play(); else { run++; paused = true; if (K.play) K.play(false); headUI(); } };
 
   function play(from) { // from the start; or, given a moment, on from there
     const me = ++run, on = typeof from === 'number' && from < total() - 1e-3; landed = false; paused = false; hold(false); loopSurf();
     root.classList.remove('ready'); root.classList.add('intro', 'set'); screen.classList.remove('still'); measure();
     const t0 = K.bounceS + PULL.at; let last = performance.now();
-    if (on) { el = from; K.s = Math.max(0, Math.min(el, K.L)); K.over = Math.max(0, el - K.L); if (el >= 0 && K.play) K.play(true); }
-    else { el = -FADE; phones(false); place(0); try { K.s = 0; } catch (e) {} } // from the white, the loop held on its first frame
+    let black = K.fade > 0 && (!on || from <= 1e-3) ? BLACK : 0; // from the very start: pitch black first, then the dissolve over the moving scene
+    if (on) { el = from; K.s = Math.max(0, Math.min(el, K.L)); K.over = Math.max(0, el - K.L); if (el >= 0 && K.play) K.play(!black); }
+    else { el = -pre(); phones(false); place(0); try { K.s = 0; } catch (e) {} if (el >= 0 && !black) K.again(); } // from the white, the loop held on its first frame (or, with its own fade, playing under it)
     let started = el >= 0;
     const frame = (now) => {
       if (me !== run) return;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+      if (black > 0) { black -= dt; el = 0; white(); if (black <= 0) K.again(); requestAnimationFrame(frame); return; }
       if (!started) { el += dt; if (el >= 0) { el = 0; started = true; K.again(); } } // the white clears first: none of the loop's own time
       else el = K.s < K.L - 1e-3 ? K.s : el + dt; // by the loop's own clock, so a slow window can't pull them apart; past its last frame, by the wall clock
       const p = Math.max(0, Math.min(1, (el - t0) / PULL.len));
       place(ease(p)); phones(p > 0.45); white(); headUI();
-      if (p >= 1) { land(); return; }
+      if (p >= 1 && !root.classList.contains('ready')) { root.classList.remove('intro'); root.classList.add('set', 'ready'); } // the page is there; a loop that runs on keeps playing in its card
+      if (el >= total() - 1e-3) { land(); return; }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
-    setTimeout(() => { if (me === run && !landed) land(); }, (t0 + PULL.len - el + 4) * 1000); // always ends on the home
+    setTimeout(() => { if (me === run && !landed) land(); }, (total() - el + 4) * 1000); // always ends on the home
   }
 
   async function film() { // the film: fetched whole (the local server can't send it in pieces, which Safari asks for), then a clock like the loop's
@@ -156,7 +163,7 @@
       const iv = setInterval(() => {
         let w = null, P = null; try { w = f.contentWindow; P = w.__paint; } catch (e) {}
         const now = performance.now();
-        if (P && P.ready && P.clock) { up = up || now; const pl = P.player, op = P.opp;
+        if (P && P.ready && P.clock && (P.moreInfo || !/[?&]more\b/.test(f.src))) { up = up || now; /* with the additions asked for, not before their values are in */ const pl = P.player, op = P.opp;
           if ((pl && pl.ready !== false && op && op.ready !== false && P.mhState !== 'loading') || now - up > 8000) { clearInterval(iv); setTimeout(() => ok(P.clock), 120); return; } }
         if (now - t0 > WAIT * 1000) { clearInterval(iv); no(new Error('the loop did not come up')); }
       }, 50);
@@ -171,5 +178,7 @@
   })().catch(() => { screen.classList.add('still'); land(); }); // whatever goes wrong, the home shows
   addEventListener('resize', () => { measure(); if (paused && K) seek(el); else if (!landed) { if (!K || K.s <= 0) place(0); } else wake(); });
   if (!TUNE) { root.classList.add('plain'); for (const e of document.body.children) if (e !== veil && e.tagName !== 'SCRIPT') e.inert = true; }
-  window.__landing = { play, land, get clock() { return K; }, get S() { return S; } };
+  window.__landing = { play, land, seek, paint, get clock() { return K; }, get S() { return S; }, get el() { return el + pre(); }, get paused() { return paused; }, get landed() { return landed; }, get total() { return K ? total() + pre() : 0; }, get peek() { return peek; }, set peek(v) { peek = !!v; if (K) white(); },
+    pause() { if (!K || paused || landed) return; run++; paused = true; if (K.play) K.play(false); headUI(); },
+    redraw() { if (!K) return; marks(); if (paused || landed) seek(Math.min(el, total()) + pre()); } }; // after the loop's timing has changed (more-ui.js)
 })();

@@ -1792,6 +1792,6 @@ function tick(now) {
   markView();
   updateTransport();
   layout();
-  if (PAINT) await import('./paint/paint.js');
+  if (PAINT) await import(new URLSearchParams(location.search).has('wire') ? './paint/wire.js' : './paint/paint.js'); // ?paint&wire: the loop as wireframes, for tuning its timing (wire.js)
   requestAnimationFrame(tick);
 })();

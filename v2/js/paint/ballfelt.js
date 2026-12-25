@@ -49,11 +49,11 @@ export function paintFelt(out, o, m = feltMaps(o, letters(o))) { // m: maps alre
   out.col.cgDirs = cgDirs();
 }
 export function cgDirs() { const { u, v } = seamModel(); return [(u + 0.5) % 1].map((uu) => { const ph = uu * Math.PI * 2, th = v * Math.PI; return [-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)]; }); }
-export function letters(o) { // the CG alone: how much ink, point by point
+export function letters(o) { // the CXG alone (his call 12-25; it was CG, at 184 px): how much ink, point by point
   const { u, v } = seamModel(), lc = document.createElement('canvas'); lc.width = W; lc.height = H;
-  const lg = lc.getContext('2d'); lg.fillStyle = '#fff'; lg.font = '800 184px Geist, Inter, Helvetica, Arial, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.filter = `blur(${1 + o.bleed * 2.5}px)`; // ink bleeds a touch into the felt
+  const lg = lc.getContext('2d'); lg.fillStyle = '#fff'; lg.font = '800 144px Geist, Inter, Helvetica, Arial, sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.filter = `blur(${1 + o.bleed * 2.5}px)`; // ink bleeds a touch into the felt
   const ul = (u + 0.5) % 1; // the far-side patch: the logo that shows in the close-up
-  for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); if (o.flip) lg.rotate(Math.PI); lg.fillText('CG', 0, 0); lg.restore(); } // one logo; turned over (flip) when the spin would bring it to the camera upside down
+  for (const x of [ul * W - W, ul * W, ul * W + W]) { lg.save(); lg.translate(x, v * H); if (o.flip) lg.rotate(Math.PI); lg.fillText('CXG', 0, 0); lg.restore(); } // one logo; turned over (flip) when the spin would bring it to the camera upside down
   return lg.getImageData(0, 0, W, H).data;
 }
 // the sums alone, with nothing of the page in them
