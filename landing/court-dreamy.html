@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8"><title>Tennix · landing, the dreamy court</title>
+<!-- court.html for the dreamy court: the loop page with the dream world round it (/v2/dreamy.html), nothing around the picture, for the
+     screen in landing/dreamy.html. The page around it is told the loop is ready only once the world is in, so the white never clears on a bare court. -->
+<script>
+(() => {
+  const get = Storage.prototype.getItem;
+  Storage.prototype.setItem = function () {};
+  Storage.prototype.getItem = function (k) { return /^tennix\.(v2\.|paint\.)?ui$/.test(k) ? '{"playing":false,"loop":false}' : /^tennix/i.test(k) ? null : get.call(this, k); };
+  const F = window.fetch; window.fetch = (u, o) => (o && o.method && o.method !== 'GET' ? Promise.resolve(new Response(null, { status: 204 })) : F(u, o));
+  const raf = window.requestAnimationFrame.bind(window); let held = [];
+  window.requestAnimationFrame = (f) => (window.__still ? (held.push(f), 0) : raf(f));
+  window.__hold = (v) => { window.__still = v; if (!v) { const h = held; held = []; h.forEach((f) => raf(f)); } };
+  // "ready" waits for the world (or 12 s, so a world that fails to load never leaves the page white)
+  let P = null; const t0 = performance.now();
+  Object.defineProperty(window, '__paint', { configurable: true, get() { return P; }, set(v) { P = v; if (v && typeof v === 'object') { let r = !!v.ready;
+    Object.defineProperty(v, 'ready', { configurable: true, enumerable: true, get() { return r && ((v.dream && v.dream.state === 'in') || performance.now() - t0 > 12000); }, set(x) { r = x; } }); } } });
+  let x = null; for (let k = 0; k < 6; k++) { try { x = new XMLHttpRequest(); x.open('GET', '/v2/dreamy.html', false); x.send(); if (x.status === 200) break; } catch (e) {} }
+  const add = '<base href="/v2/"><style>#paint .pbar{display:none!important}html.paint #paint{grid-template-rows:minmax(0,1fr)!important}html,body{overflow:hidden;background:#050607}</style>';
+  document.open(); document.write(x.responseText.replace(/<head>/i, (m) => m + add)); document.close();
+})();
+</script>

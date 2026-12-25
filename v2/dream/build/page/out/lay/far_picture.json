@@ -1,0 +1,54 @@
+{
+ "name": "far_picture",
+ "file": "far_picture.dpk",
+ "bytes": 23727,
+ "raw": 54676,
+ "tris": 2184,
+ "verts": 4360,
+ "draws": 6,
+ "materials": [
+  {
+   "name": "far_ridge A west shore_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "far_ridge C far massif_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "far_ridge D north-east_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "far_ridge B east shore_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "far_village_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "far_hamlet_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 23727,
+ "size": [
+  16286.7344,
+  2045.1134,
+  24987.5898
+ ],
+ "box": {
+  "min": [
+   -6873.365,
+   -27.622,
+   -12493.795
+  ],
+  "max": [
+   8143.367,
+   2045.113,
+   953.037
+  ]
+ }
+}

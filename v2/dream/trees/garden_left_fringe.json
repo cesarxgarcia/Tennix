@@ -1,0 +1,34 @@
+{
+ "name": "garden_left_fringe",
+ "file": "garden_left_fringe.dpk",
+ "bytes": 1750198,
+ "raw": 2583232,
+ "tris": 59430,
+ "verts": 155802,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "fringe_v",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 1750198,
+ "size": [
+  80.8496,
+  18.259,
+  87.3724
+ ],
+ "box": {
+  "min": [
+   -40.425,
+   3.982,
+   -43.686
+  ],
+  "max": [
+   -20.242,
+   18.259,
+   22.336
+  ]
+ }
+}

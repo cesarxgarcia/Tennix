@@ -1,0 +1,124 @@
+{
+ "note": "hard, round 2. All four files are built where they stand (one copy at the origin), except shelf_set, placed on the lower lawn shelf. Page metres.",
+ "replaces": [
+  "fence_bay",
+  "fence_span",
+  "fence_post",
+  "fence_corner",
+  "fence_gate",
+  "fence_gate_l",
+  "paths",
+  "pots"
+ ],
+ "assets": [
+  {
+   "id": "fence_run",
+   "file": "fence_run.dpk",
+   "phase": 0,
+   "cast": false,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "note": "posts, gate frames, mesh and wires of the whole fence; its shade is the decal fence_shade.webp, so it casts nothing live"
+  },
+  {
+   "id": "paths",
+   "file": "paths.dpk",
+   "phase": 0,
+   "cast": false,
+   "receive": true,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "pots",
+   "file": "pots.dpk",
+   "phase": 0,
+   "cast": true,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "shelf_set",
+   "file": "shelf_set.dpk",
+   "phase": 0,
+   "cast": false,
+   "instances": [
+    [
+     19.2,
+     -1.0,
+     -8.3,
+     0,
+     1
+    ]
+   ],
+   "note": "two parasols, two loungers, a table; +x toward the lake; its shade is the decal shelf_shade.webp"
+  },
+  {
+   "id": "bench_left",
+   "file": "../dpk/bench_stone.dpk",
+   "phase": 1,
+   "cast": true,
+   "instances": [
+    [
+     -13.15,
+     0,
+     -6.0,
+     90,
+     1
+    ]
+   ],
+   "note": "unchanged from round 1"
+  }
+ ],
+ "decals": [
+  {
+   "file": "fence_shade.webp",
+   "at": [
+    0,
+    0.04,
+    0
+   ],
+   "size": 40,
+   "heading": 0,
+   "dark": 0.55,
+   "note": "post shades, the mesh veil; lies on the court surround, the paths and the far strip"
+  },
+  {
+   "file": "shelf_shade.webp",
+   "at": [
+    19.2,
+    -0.98,
+    -8.3
+   ],
+   "size": 9,
+   "heading": 0,
+   "dark": 0.5
+  }
+ ],
+ "totals": {
+  "draws": 9,
+  "tris": 48177,
+  "bytes": 691721
+ }
+}

@@ -1,0 +1,1172 @@
+{
+ "terrace": {
+  "name": "terrace",
+  "file": "terrace.dpk",
+  "bytes": 1702,
+  "raw": 3626,
+  "tris": 159,
+  "verts": 258,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "ground_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 1702,
+  "size": [
+   44.98,
+   0.3,
+   80.0
+  ],
+  "box": {
+   "min": [
+    -13.6,
+    -6.0,
+    -30.5
+   ],
+   "max": [
+    22.49,
+    0.3,
+    40.0
+   ]
+  }
+ },
+ "far_strip": {
+  "name": "far_strip",
+  "file": "far_strip.dpk",
+  "bytes": 352,
+  "raw": 628,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 352,
+  "size": [
+   27.2,
+   0.02,
+   38.8
+  ],
+  "box": {
+   "min": [
+    -13.6,
+    0.0,
+    -19.4
+   ],
+   "max": [
+    8.4,
+    0.02,
+    -18.305
+   ]
+  }
+ },
+ "path_right": {
+  "name": "path_right",
+  "file": "path_right.dpk",
+  "bytes": 351,
+  "raw": 624,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "path_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 351,
+  "size": [
+   23.1,
+   0.03,
+   80.0
+  ],
+  "box": {
+   "min": [
+    9.45,
+    0.0,
+    -17.0
+   ],
+   "max": [
+    11.55,
+    0.03,
+    40.0
+   ]
+  }
+ },
+ "path_right_to_cedar": {
+  "name": "path_right_to_cedar",
+  "file": "path_right_to_cedar.dpk",
+  "bytes": 359,
+  "raw": 636,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "path_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 359,
+  "size": [
+   23.1,
+   0.03,
+   59.0
+  ],
+  "box": {
+   "min": [
+    9.45,
+    0.0,
+    -29.5
+   ],
+   "max": [
+    11.55,
+    0.03,
+    -17.0
+   ]
+  }
+ },
+ "path_left": {
+  "name": "path_left",
+  "file": "path_left.dpk",
+  "bytes": 344,
+  "raw": 624,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "path_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 344,
+  "size": [
+   22.9,
+   0.03,
+   120.0
+  ],
+  "box": {
+   "min": [
+    -11.45,
+    0.0,
+    -60.0
+   ],
+   "max": [
+    -9.45,
+    0.03,
+    40.0
+   ]
+  }
+ },
+ "back_lawn": {
+  "name": "back_lawn",
+  "file": "back_lawn.dpk",
+  "bytes": 356,
+  "raw": 628,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "ground_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 356,
+  "size": [
+   18.8,
+   0.02,
+   80.0
+  ],
+  "box": {
+   "min": [
+    -9.4,
+    0.0,
+    18.585
+   ],
+   "max": [
+    9.4,
+    0.02,
+    40.0
+   ]
+  }
+ },
+ "edge_right": {
+  "name": "edge_right",
+  "file": "edge_right.dpk",
+  "bytes": 364,
+  "raw": 636,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 364,
+  "size": [
+   26.0,
+   0.05,
+   80.0
+  ],
+  "box": {
+   "min": [
+    12.65,
+    -6.0,
+    -15.77
+   ],
+   "max": [
+    13.0,
+    0.05,
+    40.0
+   ]
+  }
+ },
+ "bed_left": {
+  "name": "bed_left",
+  "file": "bed_left.dpk",
+  "bytes": 353,
+  "raw": 624,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "plant_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 353,
+  "size": [
+   27.2,
+   0.25,
+   44.0
+  ],
+  "box": {
+   "min": [
+    -13.6,
+    0.0,
+    -19.0
+   ],
+   "max": [
+    -11.45,
+    0.25,
+    22.0
+   ]
+  }
+ },
+ "retaining_far": {
+  "name": "retaining_far",
+  "file": "retaining_far.dpk",
+  "bytes": 404,
+  "raw": 720,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 404,
+  "size": [
+   27.2,
+   0.0,
+   39.8
+  ],
+  "box": {
+   "min": [
+    -13.6,
+    -6.0,
+    -19.9
+   ],
+   "max": [
+    8.4,
+    0.0,
+    -19.4
+   ]
+  }
+ },
+ "lower_terrace": {
+  "name": "lower_terrace",
+  "file": "lower_terrace.dpk",
+  "bytes": 463,
+  "raw": 820,
+  "tris": 16,
+  "verts": 30,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "ground_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 463,
+  "size": [
+   68.0,
+   -6.0,
+   120.0
+  ],
+  "box": {
+   "min": [
+    13.0,
+    -12.0,
+    -23.0
+   ],
+   "max": [
+    34.0,
+    -6.0,
+    60.0
+   ]
+  }
+ },
+ "slope": {
+  "name": "slope",
+  "file": "slope.dpk",
+  "bytes": 576,
+  "raw": 940,
+  "tris": 20,
+  "verts": 38,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "ground_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 576,
+  "size": [
+   84.0,
+   -6.0,
+   146.0
+  ],
+  "box": {
+   "min": [
+    -31.0,
+    -18.5,
+    -73.0
+   ],
+   "max": [
+    42.0,
+    -6.0,
+    60.0
+   ]
+  }
+ },
+ "path_left_shelf": {
+  "name": "path_left_shelf",
+  "file": "path_left_shelf.dpk",
+  "bytes": 401,
+  "raw": 724,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "ground_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 401,
+  "size": [
+   27.2,
+   0.0,
+   120.0
+  ],
+  "box": {
+   "min": [
+    -13.6,
+    -6.0,
+    -60.0
+   ],
+   "max": [
+    -9.0,
+    0.0,
+    -19.4
+   ]
+  }
+ },
+ "wall_left_back": {
+  "name": "wall_left_back",
+  "file": "wall_left_back.dpk",
+  "bytes": 402,
+  "raw": 720,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 402,
+  "size": [
+   32.2,
+   4.0,
+   80.0
+  ],
+  "box": {
+   "min": [
+    -16.1,
+    0.0,
+    6.0
+   ],
+   "max": [
+    -13.6,
+    4.0,
+    40.0
+   ]
+  }
+ },
+ "upper_land": {
+  "name": "upper_land",
+  "file": "upper_land.dpk",
+  "bytes": 402,
+  "raw": 720,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "ground_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 402,
+  "size": [
+   300.0,
+   8.0,
+   120.0
+  ],
+  "box": {
+   "min": [
+    -150.0,
+    0.0,
+    -22.0
+   ],
+   "max": [
+    -16.1,
+    8.0,
+    60.0
+   ]
+  }
+ },
+ "hedge_back": {
+  "name": "hedge_back",
+  "file": "hedge_back.dpk",
+  "bytes": 394,
+  "raw": 704,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "plant_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 394,
+  "size": [
+   18.0,
+   1.2,
+   42.6
+  ],
+  "box": {
+   "min": [
+    -9.0,
+    0.0,
+    20.3
+   ],
+   "max": [
+    9.0,
+    1.2,
+    21.3
+   ]
+  }
+ },
+ "cedar_bench": {
+  "name": "cedar_bench",
+  "file": "cedar_bench.dpk",
+  "bytes": 405,
+  "raw": 720,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 405,
+  "size": [
+   36.8,
+   0.45,
+   54.8
+  ],
+  "box": {
+   "min": [
+    16.6,
+    0.0,
+    -27.4
+   ],
+   "max": [
+    18.4,
+    0.45,
+    -26.9
+   ]
+  }
+ },
+ "bench_left": {
+  "name": "bench_left",
+  "file": "bench_left.dpk",
+  "bytes": 405,
+  "raw": 720,
+  "tris": 12,
+  "verts": 24,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 405,
+  "size": [
+   26.8,
+   0.45,
+   13.8
+  ],
+  "box": {
+   "min": [
+    -13.4,
+    0.0,
+    -6.9
+   ],
+   "max": [
+    -12.9,
+    0.45,
+    -5.1
+   ]
+  }
+ },
+ "cliff": {
+  "name": "cliff",
+  "file": "cliff.dpk",
+  "bytes": 775,
+  "raw": 1448,
+  "tris": 38,
+  "verts": 72,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "rock_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 775,
+  "size": [
+   107.8,
+   15.0,
+   44.0
+  ],
+  "box": {
+   "min": [
+    -53.9,
+    -8.0,
+    -22.0
+   ],
+   "max": [
+    -13.4,
+    15.0,
+    6.0
+   ]
+  }
+ },
+ "cliff_spur": {
+  "name": "cliff_spur",
+  "file": "cliff_spur.dpk",
+  "bytes": 761,
+  "raw": 1456,
+  "tris": 38,
+  "verts": 72,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "rock_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 761,
+  "size": [
+   182.0,
+   15.0,
+   144.0
+  ],
+  "box": {
+   "min": [
+    -91.0,
+    -26.0,
+    -72.0
+   ],
+   "max": [
+    -13.8,
+    15.0,
+    -22.0
+   ]
+  }
+ },
+ "hedge": {
+  "name": "hedge",
+  "file": "hedge.dpk",
+  "bytes": 19279,
+  "raw": 40628,
+  "tris": 3048,
+  "verts": 1830,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "plant_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 19279,
+  "size": [
+   25.3,
+   1.1,
+   42.665
+  ],
+  "box": {
+   "min": [
+    11.65,
+    0.0,
+    -15.238
+   ],
+   "max": [
+    12.65,
+    1.1,
+    21.333
+   ]
+  }
+ },
+ "villa_roof": {
+  "name": "villa_roof",
+  "file": "villa_roof.dpk",
+  "bytes": 577,
+  "raw": 1244,
+  "tris": 20,
+  "verts": 42,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "roof_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "pale_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 577,
+  "size": [
+   59.0,
+   2.4,
+   27.0
+  ],
+  "box": {
+   "min": [
+    20.5,
+    -6.0,
+    5.5
+   ],
+   "max": [
+    29.5,
+    2.4,
+    13.5
+   ]
+  }
+ },
+ "umbrellas": {
+  "name": "umbrellas",
+  "file": "umbrellas.dpk",
+  "bytes": 3243,
+  "raw": 7332,
+  "tris": 440,
+  "verts": 336,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "orange_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "white_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 3243,
+  "size": [
+   45.5,
+   -3.5,
+   22.1
+  ],
+  "box": {
+   "min": [
+    15.15,
+    -6.0,
+    -11.05
+   ],
+   "max": [
+    22.75,
+    -3.5,
+    0.75
+   ]
+  }
+ },
+ "cedar": {
+  "name": "cedar",
+  "file": "cedar.dpk",
+  "bytes": 21107,
+  "raw": 33144,
+  "tris": 2692,
+  "verts": 1360,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "wood_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "dark_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 21107,
+  "size": [
+   46.188,
+   21.3,
+   62.9338
+  ],
+  "box": {
+   "min": [
+    5.826,
+    0.0,
+    -31.467
+   ],
+   "max": [
+    23.094,
+    21.3,
+    -13.882
+   ]
+  }
+ },
+ "bed_trees": {
+  "name": "bed_trees",
+  "file": "bed_trees.dpk",
+  "bytes": 11105,
+  "raw": 17504,
+  "tris": 1392,
+  "verts": 708,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "wood_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "plant_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 11105,
+  "size": [
+   30.62,
+   7.8,
+   36.22
+  ],
+  "box": {
+   "min": [
+    -15.31,
+    0.0,
+    -18.11
+   ],
+   "max": [
+    -10.09,
+    7.8,
+    0.21
+   ]
+  }
+ },
+ "pines_top": {
+  "name": "pines_top",
+  "file": "pines_top.dpk",
+  "bytes": 16643,
+  "raw": 28752,
+  "tris": 2320,
+  "verts": 1180,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "wood_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "dark_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 16643,
+  "size": [
+   52.62,
+   21.0,
+   55.62
+  ],
+  "box": {
+   "min": [
+    -26.31,
+    6.0,
+    -27.81
+   ],
+   "max": [
+    -14.19,
+    21.0,
+    8.11
+   ]
+  }
+ },
+ "pots_right": {
+  "name": "pots_right",
+  "file": "pots_right.dpk",
+  "bytes": 16878,
+  "raw": 34944,
+  "tris": 2832,
+  "verts": 1440,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "roof_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "plant_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 16878,
+  "size": [
+   23.3,
+   0.95,
+   37.15
+  ],
+  "box": {
+   "min": [
+    11.07,
+    0.0,
+    -12.48
+   ],
+   "max": [
+    11.65,
+    0.95,
+    18.575
+   ]
+  }
+ },
+ "pots_left": {
+  "name": "pots_left",
+  "file": "pots_left.dpk",
+  "bytes": 9074,
+  "raw": 17788,
+  "tris": 1416,
+  "verts": 720,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "roof_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "plant_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 9074,
+  "size": [
+   24.02,
+   0.95,
+   24.98
+  ],
+  "box": {
+   "min": [
+    -12.01,
+    0.0,
+    -12.49
+   ],
+   "max": [
+    -11.43,
+    0.95,
+    3.29
+   ]
+  }
+ },
+ "fence_frame": {
+  "name": "fence_frame",
+  "file": "fence_frame.dpk",
+  "bytes": 6283,
+  "raw": 19164,
+  "tris": 832,
+  "verts": 1536,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "steel_std",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 6283,
+  "size": [
+   18.36,
+   3.03,
+   36.63
+  ],
+  "box": {
+   "min": [
+    -9.18,
+    0.0,
+    -18.315
+   ],
+   "max": [
+    9.18,
+    3.03,
+    18.315
+   ]
+  }
+ },
+ "climbers": {
+  "name": "climbers",
+  "file": "climbers.dpk",
+  "bytes": 19210,
+  "raw": 31908,
+  "tris": 2616,
+  "verts": 1320,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "plant_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 19210,
+  "size": [
+   19.41,
+   3.0,
+   37.69
+  ],
+  "box": {
+   "min": [
+    -9.605,
+    0.0,
+    -18.845
+   ],
+   "max": [
+    9.705,
+    3.0,
+    0.41
+   ]
+  }
+ },
+ "lake": {
+  "name": "lake",
+  "file": "lake.dpk",
+  "bytes": 1347,
+  "raw": 3504,
+  "tris": 380,
+  "verts": 97,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "water_water",
+    "kind": "water"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 1347,
+  "size": [
+   40000.0,
+   -18.0,
+   40000.0
+  ],
+  "box": {
+   "min": [
+    -20000.0,
+    -18.0,
+    -20000.0
+   ],
+   "max": [
+    20000.0,
+    -18.0,
+    20000.0
+   ]
+  }
+ },
+ "far_picture": {
+  "name": "far_picture",
+  "file": "far_picture.dpk",
+  "bytes": 23727,
+  "raw": 54676,
+  "tris": 2184,
+  "verts": 4360,
+  "draws": 6,
+  "materials": [
+   {
+    "name": "far_ridge A west shore_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "far_ridge C far massif_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "far_ridge D north-east_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "far_ridge B east shore_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "far_village_baked",
+    "kind": "baked"
+   },
+   {
+    "name": "far_hamlet_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 23727,
+  "size": [
+   16286.7344,
+   2045.1134,
+   24987.5898
+  ],
+  "box": {
+   "min": [
+    -6873.365,
+    -27.622,
+    -12493.795
+   ],
+   "max": [
+    8143.367,
+    2045.113,
+    953.037
+   ]
+  }
+ },
+ "cypress_pair": {
+  "name": "cypress_pair",
+  "file": "cypress_pair.dpk",
+  "bytes": 1032,
+  "raw": 1536,
+  "tris": 96,
+  "verts": 50,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "dark_baked",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 1032,
+  "size": [
+   2.0,
+   10.0,
+   1.9021
+  ],
+  "box": {
+   "min": [
+    -1.0,
+    0.3,
+    -0.951
+   ],
+   "max": [
+    1.0,
+    10.0,
+    0.951
+   ]
+  }
+ },
+ "fence": {
+  "name": "fence",
+  "file": "fence.dpk",
+  "bytes": 283,
+  "raw": 420,
+  "tris": 2,
+  "verts": 4,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "steel_chain",
+    "kind": "chain"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 283,
+  "size": [
+   3.0475,
+   3.0,
+   0.0
+  ],
+  "box": {
+   "min": [
+    -1.524,
+    0.05,
+    0.0
+   ],
+   "max": [
+    1.524,
+    3.0,
+    0.0
+   ]
+  }
+ }
+}

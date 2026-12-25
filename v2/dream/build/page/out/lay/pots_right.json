@@ -1,0 +1,38 @@
+{
+ "name": "pots_right",
+ "file": "pots_right.dpk",
+ "bytes": 16878,
+ "raw": 34944,
+ "tris": 2832,
+ "verts": 1440,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "roof_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "plant_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 16878,
+ "size": [
+  23.3,
+  0.95,
+  37.15
+ ],
+ "box": {
+  "min": [
+   11.07,
+   0.0,
+   -12.48
+  ],
+  "max": [
+   11.65,
+   0.95,
+   18.575
+  ]
+ }
+}

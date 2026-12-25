@@ -1,0 +1,42 @@
+{
+ "name": "fence_run",
+ "file": "fence_run.dpk",
+ "bytes": 118601,
+ "raw": 315108,
+ "tris": 13459,
+ "verts": 14563,
+ "draws": 3,
+ "materials": [
+  {
+   "name": "hard_paint",
+   "kind": "std"
+  },
+  {
+   "name": "hard_chain",
+   "kind": "chain"
+  },
+  {
+   "name": "hard_wire",
+   "kind": "chain"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 118601,
+ "size": [
+  18.8595,
+  3.1494,
+  37.0196
+ ],
+ "box": {
+  "min": [
+   -9.43,
+   -0.0,
+   -18.479
+  ],
+  "max": [
+   9.43,
+   3.149,
+   18.51
+  ]
+ }
+}

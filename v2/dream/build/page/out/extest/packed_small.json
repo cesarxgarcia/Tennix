@@ -1,0 +1,43 @@
+{
+ "name": "packed_small",
+ "file": "packed_small.dpk",
+ "bytes": 267,
+ "raw": 452,
+ "tris": 2,
+ "verts": 4,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "packed_small",
+   "kind": "std"
+  }
+ ],
+ "textures": [
+  {
+   "file": "packed_small_small_alpha.webp",
+   "size": [
+    256,
+    256
+   ],
+   "bytes": 54654
+  }
+ ],
+ "bytes_all": 54921,
+ "size": [
+  2.0,
+  0.0,
+  2.0
+ ],
+ "box": {
+  "min": [
+   -1.0,
+   0.0,
+   -1.0
+  ],
+  "max": [
+   1.0,
+   0.0,
+   1.0
+  ]
+ }
+}

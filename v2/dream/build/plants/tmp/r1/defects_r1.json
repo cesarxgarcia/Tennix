@@ -1,0 +1,202 @@
+[
+ {
+  "id": "H1",
+  "asset": "hedge_run",
+  "severity": "major",
+  "frames": "sheet v000; loop f000 f010",
+  "region": "face",
+  "what": "lit top over dark face is 2.3 to 1 in my stand-in light (top #79876f, face #333a2f); the rubric (H4, L2) asks 6 or more and an olive top #8b915b to #a8b272: mine is greyer and bluer",
+  "likely_cause": "the stand-in sky fill is strong and blue; the baked shade stops at 0.15",
+  "suggested_fix": "judge on the page; if still flat, darken the baked face again and add a contact strip on the ground"
+ },
+ {
+  "id": "H2",
+  "asset": "hedge_run",
+  "severity": "major",
+  "frames": "layout",
+  "region": "whole",
+  "what": "scallops are 2.86 to 3.23 m long and crests 0.98 to 1.15 m: rubric H1 and H2 ask crests 2.1 to 2.6 m and neighbours 10% apart in length",
+  "likely_cause": "the layout fixes the dips at the posts and keeps the hedge low for the lake",
+  "suggested_fix": "none unless the layout frees the dips from the posts; hedge_tall_a/b exist for a tall hedge elsewhere"
+ },
+ {
+  "id": "H3",
+  "asset": "hedge_run",
+  "severity": "minor",
+  "frames": "loop f000 at page pixels",
+  "region": "top edge",
+  "what": "shoots along the top are sprays 15 to 30 cm tall: a little coarse for a clipped hedge 13 m away",
+  "likely_cause": "one twig tile for every use (6 cm leaves)",
+  "suggested_fix": "a smaller-leaved tile in the broadleaf atlas"
+ },
+ {
+  "id": "H4",
+  "asset": "hedge_run",
+  "severity": "minor",
+  "frames": "top",
+  "region": "back face",
+  "what": "the face turned from the court carries 40% of the sprays: thin if a pulled-back end looks down on it",
+  "likely_cause": "triangle saving",
+  "suggested_fix": "back=1.0 adds about 1,000 triangles"
+ },
+ {
+  "id": "H6",
+  "asset": "hedge_run",
+  "severity": "minor",
+  "frames": "design",
+  "region": "skin",
+  "what": "the skin is 3,200 triangles of cut-out sprays over the solid loaf; the live agent rates cut-outs fragile within 12 m of a camera (the hedge is 13 m and further)",
+  "likely_cause": "recipe",
+  "suggested_fix": "if it shimmers on the page: halve the sprays and give the loaf the leaf picture at full strength"
+ },
+ {
+  "id": "H5",
+  "asset": "hedge_low_a",
+  "severity": "minor",
+  "frames": "not rendered",
+  "region": "joins",
+  "what": "modules were never rendered side by side",
+  "likely_cause": "not checked",
+  "suggested_fix": "render six in a row before using"
+ },
+ {
+  "id": "P1",
+  "asset": "pine_hero",
+  "severity": "major",
+  "frames": "loop f000 and f031 at page pixels",
+  "region": "crown",
+  "what": "the clumps are too alike and too round: a row of balls, where r4 has ragged plates with holes",
+  "likely_cause": "15 lumps of similar size on two rings",
+  "suggested_fix": "unequal clumps, two or three gaps of sky, flatter outer clumps"
+ },
+ {
+  "id": "P2",
+  "asset": "pine_hero",
+  "severity": "major",
+  "frames": "loop f031 at page pixels",
+  "region": "crown underside",
+  "what": "the tufts read as paint dabs on a smooth dark ball; no twigs under the clumps",
+  "likely_cause": "tuft cards lie on the hull",
+  "suggested_fix": "cards standing off the hull at the rim; a few twig cards hanging under each clump"
+ },
+ {
+  "id": "P3",
+  "asset": "pine_hero",
+  "severity": "minor",
+  "frames": "sheet",
+  "region": "trunk",
+  "what": "trunk and limbs are straight and a flat pinkish brown",
+  "likely_cause": "tubes of 5 to 7 points; bark tile under the stand-in sky",
+  "suggested_fix": "kink the limbs; darken the bark tile by a third"
+ },
+ {
+  "id": "P4",
+  "asset": "pine_hero",
+  "severity": "minor",
+  "frames": "numbers",
+  "region": "cost",
+  "what": "10,126 triangles, 24,131 vertices: the dearest plant (235 KB as .dpk)",
+  "likely_cause": "hull triangles do not share vertices",
+  "suggested_fix": "index the hulls"
+ },
+ {
+  "id": "P5",
+  "asset": "pine_small_a",
+  "severity": "minor",
+  "frames": "sheet v000",
+  "region": "crown",
+  "what": "a flat cap from the side: one layer of clumps",
+  "likely_cause": "5 lumps on one ring",
+  "suggested_fix": "one more, higher clump off centre"
+ },
+ {
+  "id": "C1",
+  "asset": "cypress",
+  "severity": "major",
+  "frames": "sheet; loop f000",
+  "region": "whole",
+  "what": "grooves are not dark enough: lit #495e46 over #29382d is 1.7 to 1 (rubric T3: sun near #4f583c, shade near #10150a)",
+  "likely_cause": "core colour stops at 0.30",
+  "suggested_fix": "darken the core and the groove sprays by half"
+ },
+ {
+  "id": "C2",
+  "asset": "cypress",
+  "severity": "minor",
+  "frames": "loop f000 at page pixels",
+  "region": "skin",
+  "what": "sprays read as flat dabs; no fine upright grain",
+  "likely_cause": "cards of 0.5 to 0.95 m",
+  "suggested_fix": "finer tile, narrower cards"
+ },
+ {
+  "id": "C3",
+  "asset": "cypress_far",
+  "severity": "minor",
+  "frames": "sheet v000",
+  "region": "skin",
+  "what": "sparse: single sprays show against the core",
+  "likely_cause": "270 cards",
+  "suggested_fix": "use only beyond 25 m"
+ },
+ {
+  "id": "B1",
+  "asset": "bed_tree",
+  "severity": "major",
+  "frames": "sheet; loop f040 f080",
+  "region": "crown",
+  "what": "a ball on a stick with spiky shoots",
+  "likely_cause": "5 lumps almost merged; 4-point stem",
+  "suggested_fix": "a flatter, wider head of unequal lumps; a leaning stem"
+ },
+ {
+  "id": "K1",
+  "asset": "climber_post",
+  "severity": "minor",
+  "frames": "loop f031",
+  "region": "whole",
+  "what": "reads as a small tree standing at the post",
+  "likely_cause": "round top bunch, bare stems",
+  "suggested_fix": "spread the top bunch 0.5 m along the rail each way"
+ },
+ {
+  "id": "K2",
+  "asset": "climber_rail",
+  "severity": "major",
+  "frames": "sheet; loop f031 f080",
+  "region": "hanging shoots",
+  "what": "a bead curtain: shoots of one kind hanging straight and evenly; thin cut-outs against the sky, which the live agent rates fragile",
+  "likely_cause": "one shoot tile, straight cards",
+  "suggested_fix": "drop; or fewer, clumped, curved shoots"
+ },
+ {
+  "id": "K3",
+  "asset": "climber_wall",
+  "severity": "minor",
+  "frames": "sheet v000",
+  "region": "lower edge",
+  "what": "the same bead-curtain shoots at the lower edge",
+  "likely_cause": "as K2",
+  "suggested_fix": "as K2"
+ },
+ {
+  "id": "W1",
+  "asset": "woodland_far",
+  "severity": "major",
+  "frames": "sheet v000 far040",
+  "region": "whole",
+  "what": "a pile of balls over a smooth dark wall when nearer than about 60 m",
+  "likely_cause": "few round lumps",
+  "suggested_fix": "more, smaller, flattened lumps; never nearer than 60 m"
+ },
+ {
+  "id": "D1",
+  "asset": "cedar",
+  "severity": "blocker",
+  "frames": "sheets/_hero_cedar_vs_pine.jpg, f000 and f031",
+  "region": "crown",
+  "what": "flat paper cut-outs on discs: sprays are 1.5 to 3 m (30 to 60 px at frame 0; rubric T2 allows 16 px) and lie in the plate plane; from below at frame 31 the dark lenses show",
+  "likely_cause": "few big flat cards per plate",
+  "suggested_fix": "three times the cards at half the size, most hanging: about 20,000 triangles of cut-outs against the sky, the very thing the engine does worst"
+ }
+]

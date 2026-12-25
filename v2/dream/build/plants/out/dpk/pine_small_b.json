@@ -1,0 +1,43 @@
+{
+ "name": "pine_small_b",
+ "file": "pine_small_b.dpk",
+ "bytes": 38482,
+ "raw": 56056,
+ "tris": 1756,
+ "verts": 2809,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "pine_small_b_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "pine_small_b_atlas_pine.webp",
+   "size": [
+    512,
+    512
+   ],
+   "bytes": 36238
+  }
+ ],
+ "bytes_all": 74720,
+ "size": [
+  6.5629,
+  7.2055,
+  7.7452
+ ],
+ "box": {
+  "min": [
+   -3.281,
+   -0.087,
+   -1.897
+  ],
+  "max": [
+   3.131,
+   7.205,
+   3.873
+  ]
+ }
+}

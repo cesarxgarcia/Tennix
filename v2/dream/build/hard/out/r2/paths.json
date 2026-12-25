@@ -1,0 +1,51 @@
+{
+ "name": "paths",
+ "file": "paths.dpk",
+ "bytes": 138617,
+ "raw": 267628,
+ "tris": 11380,
+ "verts": 12426,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hard_path",
+   "kind": "std"
+  }
+ ],
+ "textures": [
+  {
+   "file": "path_col.webp",
+   "size": [
+    1024,
+    512
+   ],
+   "bytes": 106700
+  },
+  {
+   "file": "path_n.webp",
+   "size": [
+    512,
+    256
+   ],
+   "bytes": 29632
+  }
+ ],
+ "bytes_all": 274949,
+ "size": [
+  23.4204,
+  0.0537,
+  120.0
+ ],
+ "box": {
+  "min": [
+   -11.606,
+   0.0,
+   -60.0
+  ],
+  "max": [
+   11.71,
+   0.054,
+   40.0
+  ]
+ }
+}

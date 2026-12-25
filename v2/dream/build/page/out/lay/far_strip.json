@@ -1,0 +1,34 @@
+{
+ "name": "far_strip",
+ "file": "far_strip.dpk",
+ "bytes": 352,
+ "raw": 628,
+ "tris": 12,
+ "verts": 24,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "stone_std",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 352,
+ "size": [
+  27.2,
+  0.02,
+  38.8
+ ],
+ "box": {
+  "min": [
+   -13.6,
+   0.0,
+   -19.4
+  ],
+  "max": [
+   8.4,
+   0.02,
+   -18.305
+  ]
+ }
+}

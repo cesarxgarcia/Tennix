@@ -1,0 +1,43 @@
+{
+ "name": "dock",
+ "file": "dock.dpk",
+ "bytes": 186202,
+ "raw": 320952,
+ "tris": 14296,
+ "verts": 18050,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "dock_t",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "dock_dock_atlas.webp",
+   "size": [
+    2048,
+    2048
+   ],
+   "bytes": 153540
+  }
+ ],
+ "bytes_all": 339742,
+ "size": [
+  19.609,
+  1.4811,
+  119.4
+ ],
+ "box": {
+  "min": [
+   -9.804,
+   -1.902,
+   -59.7
+  ],
+  "max": [
+   -3.198,
+   1.481,
+   -19.43
+  ]
+ }
+}

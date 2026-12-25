@@ -1,0 +1,34 @@
+{
+ "name": "bench_left",
+ "file": "bench_left.dpk",
+ "bytes": 405,
+ "raw": 720,
+ "tris": 12,
+ "verts": 24,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "stone_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 405,
+ "size": [
+  26.8,
+  0.45,
+  13.8
+ ],
+ "box": {
+  "min": [
+   -13.4,
+   0.0,
+   -6.9
+  ],
+  "max": [
+   -12.9,
+   0.45,
+   -5.1
+  ]
+ }
+}

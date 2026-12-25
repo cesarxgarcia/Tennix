@@ -1,0 +1,47 @@
+{
+ "name": "bed_tree_b",
+ "glb_bytes": 1268988,
+ "geometry_bytes": 151232,
+ "texture_png_bytes": 1115620,
+ "triangles": 2361,
+ "vertices": 5711,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 56,
+  "limb": 165,
+  "lump": 1280,
+  "card": 860
+ },
+ "bbox_min_m": [
+  -2.149,
+  -2.98,
+  -0.101
+ ],
+ "bbox_max_m": [
+  2.538,
+  2.453,
+  5.399
+ ],
+ "height_m": 5.5,
+ "footprint_m": [
+  4.69,
+  5.43
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.8,
+ "species": "small multi-stemmed tree (bay / holm oak standard)",
+ "atlas_shared_with": "hedge, climbers",
+ "budget_class": "repeated tree, small (about 1500 triangles)",
+ "front": "any side; turn and scale 0.9 to 1.2",
+ "origin": "centre of the stem at ground level",
+ "layout": "bed_trees: three in the left bed, the two shapes mixed",
+ "blend_bytes": 1339100
+}

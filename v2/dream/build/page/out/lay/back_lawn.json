@@ -1,0 +1,34 @@
+{
+ "name": "back_lawn",
+ "file": "back_lawn.dpk",
+ "bytes": 356,
+ "raw": 628,
+ "tris": 12,
+ "verts": 24,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "ground_std",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 356,
+ "size": [
+  18.8,
+  0.02,
+  80.0
+ ],
+ "box": {
+  "min": [
+   -9.4,
+   0.0,
+   18.585
+  ],
+  "max": [
+   9.4,
+   0.02,
+   40.0
+  ]
+ }
+}

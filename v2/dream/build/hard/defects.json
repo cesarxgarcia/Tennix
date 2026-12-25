@@ -1,0 +1,73 @@
+{
+ "round": 2,
+ "judged": "real page, frames 0, 10, 40, 205, E1",
+ "defects": [
+  {
+   "id": "R2-01",
+   "severity": "major",
+   "owner": "live with hard",
+   "what": "Post shades and the mesh veil (fence_shade.webp) do not show on the court surface itself in my page shots; they show on paths and terrace",
+   "fix": "bake into shade.webp or let decals draw over the court"
+  },
+  {
+   "id": "R2-02",
+   "severity": "minor",
+   "owner": "live",
+   "what": "Decals are drawn black: the blue-grey in my shade pictures is not used",
+   "fix": "decal colour white when the picture has its own colour"
+  },
+  {
+   "id": "R2-03",
+   "severity": "minor",
+   "owner": "hard",
+   "frames": "F010 1150-1330,470-560",
+   "what": "Pot shrubs are lumpy solids with sprigs; close up they still read as modelled, not leafy",
+   "fix": "leaf cards from the plants atlas on the outline (one more draw)"
+  },
+  {
+   "id": "R2-04",
+   "severity": "minor",
+   "owner": "hard",
+   "frames": "E1 left path",
+   "what": "Edging setts are flat-coloured blocks; on the right they sit under the hedge and are not seen",
+   "fix": "stone picture, or accept"
+  },
+  {
+   "id": "R2-05",
+   "severity": "minor",
+   "owner": "hard",
+   "frames": "F000, F010 far fence",
+   "what": "Top wire continuous but faint where the lens is soft; middle wire very faint",
+   "fix": "wire width 8 mm if wanted (one number: WIREW in build2.py)"
+  },
+  {
+   "id": "R2-06",
+   "severity": "minor",
+   "owner": "land with hard",
+   "frames": "F205, E1",
+   "what": "A thin green fringe still stands along the fence foot in the hard-court frames",
+   "fix": "find whose it is (not my geometry)"
+  },
+  {
+   "id": "R2-07",
+   "severity": "minor",
+   "owner": "hard",
+   "what": "Path display colour #b0a490: lighter than clay would be; patchiness 9.1% at the top of the 4 to 9 band",
+   "fix": "T0 in build2.py down another 8%"
+  },
+  {
+   "id": "R2-08",
+   "severity": "minor",
+   "owner": "hard",
+   "what": "From straight above the sag between the parasol ribs is slight",
+   "fix": "sag .07 -> .11"
+  },
+  {
+   "id": "R2-09",
+   "severity": "minor",
+   "owner": "hard",
+   "what": "Leaves are flat rhombi; right gate never seen; movement not judged",
+   "fix": "-"
+  }
+ ]
+}

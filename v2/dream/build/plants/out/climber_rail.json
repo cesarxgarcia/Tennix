@@ -1,0 +1,48 @@
+{
+ "name": "climber_rail",
+ "glb_bytes": 1154512,
+ "geometry_bytes": 36552,
+ "texture_png_bytes": 1115620,
+ "triangles": 812,
+ "vertices": 1320,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "stem": 272,
+  "lump": 60,
+  "card": 222,
+  "sprig": 68,
+  "shoot": 190
+ },
+ "bbox_min_m": [
+  -1.803,
+  -0.208,
+  -1.64
+ ],
+ "bbox_max_m": [
+  1.829,
+  0.647,
+  0.817
+ ],
+ "height_m": 2.46,
+ "footprint_m": [
+  3.63,
+  0.86
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.75,
+ "species": "climber (jasmine / wisteria-leaf look)",
+ "budget_class": "repeated module (<= 1500 triangles)",
+ "atlas_shared_with": "hedge, woodland",
+ "front": "-y (Blender) = +z (glTF) is the court side: growth stays within 0.16 m of the fence plane on that side and bulges up to 0.6 m on the other",
+ "origin": "middle of a 3.0475 m bay, ON the rail (z = 0 is the rail, x along it); shoots hang to about -1.3 m",
+ "tiles": "end to end along x; mirror or turn 180 degrees about z is not allowed (court side), so vary with scale x by -1",
+ "blend_bytes": 1245627
+}

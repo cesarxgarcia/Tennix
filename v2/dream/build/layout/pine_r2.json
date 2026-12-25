@@ -1,0 +1,45 @@
+{
+ "about": "Round 2: where the stone pine stands and how tall it is. Worked out by dream/page/tools/pine_place.py from the loop's cameras (layout/cams.json) and the players' head positions read from the running page (live/out/heads.json).",
+ "at_page_xz": [
+  21.0,
+  -21.2
+ ],
+ "ground_y": 0,
+ "height_m": 15.0,
+ "crown_width_max_m": 13.0,
+ "crown_foot_m": 10.2,
+ "heading_deg": 200,
+ "for_plants": "Final height 15.0 m, trunk foot at y 0. The crown no wider than 13 m (today's model is 0.51 of its height in radius: 15.3 m wide at 15 m). Crown foot at 10.2 m (0.68 of the height) or higher. The page scales the file to the height in the manifest, so the file's own height is free.",
+ "why_here": "1.24 m inside the bastion's rim (the bastion is a circle of 7.5 m round (15, -23); the asked (22, -21) is 0.22 m from the rim).",
+ "frames_0_to_26": {
+  "trunk_behind_near_players_head": [
+   13,
+   14
+  ],
+  "trunk_behind_far_player": [],
+  "crown_frame_0_x": [
+   557,
+   809
+  ],
+  "crown_top_y_frames_0_to_10": 119,
+  "crown_foot_over_far_skyline_deg": 8.0,
+  "screen": "1400 x 787; picture centre x 700",
+  "note": "The trunk stands behind the near player's head in frames 13 and 14 (33 ms, mid-swing). The crown is in the sky but round the middle of the picture (x 557 to 809 at frame 0), not right of centre."
+ },
+ "what_cannot_be_had_on_the_bastion": "No spot on the court terrace keeps the trunk off his head for all of frames 0 to 26: his head crosses the whole far view as the camera swings (screen x 827 at frame 0, 652 at 17, out of the left side by 23), and every trunk on the bastion starts left of it and moves right. On the bastion the crossing is 2 to 3 frames long, between frames 12 and 14.",
+ "other_choice": {
+  "at_page_xz": [
+   30.0,
+   -13.0
+  ],
+  "ground_y": -6,
+  "height_m": 19.0,
+  "what": "On the lower terrace, 11.3 m from the asked spot, beside the cypress pair: the trunk is right of his head from frame 0 (67 px clear at frame 0, growing) and never behind either player; crown x 727 to 1121 at frame 0, right of centre, its foot 1.3 degrees over the far skyline, so its lower right part stands against the east hill and it touches the cypress tops; out of the picture by frame 23. 2008 spots pass the same test: all on the lower terrace, the nearest 8.9 m from (22, -21)."
+ },
+ "pictures": {
+  "both, frames 0, 10, 13": "/Users/cgair/Claude/Portfolio/Tennix/v2/dream/build/page/out/pine_ab_1.jpg",
+  "both, frames 17, 26, 31": "/Users/cgair/Claude/Portfolio/Tennix/v2/dream/build/page/out/pine_ab_2.jpg",
+  "note": "left column: on the bastion at (22, -21), 15 m; right column: the other choice. Round 1's model, scaled."
+ },
+ "shadow": "Both spots are outside the page's sun shadow box (it reaches 24 m from the court's middle across the sun's direction; (21, -21.2) is at 28.8): the tree neither casts nor takes live shadow, its ground shade is the picture (decal) from plants, to be baked again for the new crown."
+}

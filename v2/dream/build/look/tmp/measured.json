@@ -1,0 +1,1669 @@
+{
+ "sky": [
+  {
+   "sample": "r1 zenith (clear, deep)",
+   "crop": "r1.jpg px 1410,94-3290,376",
+   "n": 530160,
+   "colour": "#4d779a",
+   "deep": "#487195",
+   "bright": "#527d9f",
+   "lum_p5_p50_p95": [
+    0.1551,
+    0.1706,
+    0.1867
+   ]
+  },
+  {
+   "sample": "r1 mid",
+   "crop": "r1.jpg px 1410,940-3290,1222",
+   "n": 530160,
+   "colour": "#618bab",
+   "deep": "#5a85a6",
+   "bright": "#6790af",
+   "lum_p5_p50_p95": [
+    0.2177,
+    0.2393,
+    0.2596
+   ]
+  },
+  {
+   "sample": "r1 just over the ridge",
+   "crop": "r1.jpg px 2632,1856-3008,1998",
+   "n": 53392,
+   "colour": "#7b9db3",
+   "deep": "#7799b0",
+   "bright": "#7fa0b6",
+   "lum_p5_p50_p95": [
+    0.3017,
+    0.3169,
+    0.3315
+   ]
+  },
+  {
+   "sample": "r2 blue high",
+   "crop": "r2.jpg px 910,21-1081,78",
+   "n": 9747,
+   "colour": "#a7cce4",
+   "deep": "#a6cae2",
+   "bright": "#a8cee5",
+   "lum_p5_p50_p95": [
+    0.5573,
+    0.5711,
+    0.5812
+   ]
+  },
+  {
+   "sample": "r2 blue low",
+   "crop": "r2.jpg px 1636,341-1806,391",
+   "n": 8500,
+   "colour": "#adcde4",
+   "deep": "#a5cbe2",
+   "bright": "#e8ebef",
+   "lum_p5_p50_p95": [
+    0.5611,
+    0.5802,
+    0.8132
+   ]
+  },
+  {
+   "sample": "r2 pale at horizon",
+   "crop": "r2.jpg px 1515,569-1600,626",
+   "n": 4845,
+   "colour": "#c5dae7",
+   "deep": "#c0d7e5",
+   "bright": "#c9dce8",
+   "lum_p5_p50_p95": [
+    0.6546,
+    0.6811,
+    0.6957
+   ]
+  },
+  {
+   "sample": "r3 top",
+   "crop": "r3.jpg px 594,59-1386,198",
+   "n": 110088,
+   "colour": "#929ac0",
+   "deep": "#7f8bb2",
+   "bright": "#a5a8cd",
+   "lum_p5_p50_p95": [
+    0.2667,
+    0.3322,
+    0.4005
+   ]
+  },
+  {
+   "sample": "r3 low over the sea",
+   "crop": "r3.jpg px 594,762-1188,812",
+   "n": 29700,
+   "colour": "#b4b1d1",
+   "deep": "#a3a4c5",
+   "bright": "#c5bedc",
+   "lum_p5_p50_p95": [
+    0.39,
+    0.4584,
+    0.5336
+   ]
+  },
+  {
+   "sample": "r4 top",
+   "crop": "r4.jpg px 2062,43-2489,171",
+   "n": 54656,
+   "colour": "#639cda",
+   "deep": "#5493d5",
+   "bright": "#71a5df",
+   "lum_p5_p50_p95": [
+    0.2761,
+    0.3149,
+    0.3575
+   ]
+  },
+  {
+   "sample": "r4 at the sea horizon",
+   "crop": "r4.jpg px 2347,711-2546,796",
+   "n": 16915,
+   "colour": "#cee5f8",
+   "deep": "#c5e1f9",
+   "bright": "#d7e8f8",
+   "lum_p5_p50_p95": [
+    0.7256,
+    0.7588,
+    0.7909
+   ]
+  }
+ ],
+ "clouds": [
+  {
+   "sample": "r2 cumulus",
+   "crop": "r2.jpg px 1365,242-1579,384",
+   "n": 30388,
+   "sun": "#e3e8eb",
+   "shade": "#c6d4df",
+   "sun_share": 0.21,
+   "deep": "#b1c8d8",
+   "bright": "#eff0f1",
+   "lum_p5_p50_p95": [
+    0.5585,
+    0.6613,
+    0.8544
+   ]
+  },
+  {
+   "sample": "r2 cloud underside",
+   "crop": "r2.jpg px 996,476-1280,548",
+   "n": 20448,
+   "colour": "#d3dbe1",
+   "deep": "#c3d0da",
+   "bright": "#ecedee",
+   "lum_p5_p50_p95": [
+    0.6201,
+    0.6986,
+    0.8302
+   ]
+  },
+  {
+   "sample": "r3 pink stratus",
+   "crop": "r3.jpg px 990,356-1584,455",
+   "n": 58806,
+   "colour": "#d5c5e2",
+   "deep": "#bab3d4",
+   "bright": "#f9d9f1",
+   "lum_p5_p50_p95": [
+    0.4806,
+    0.5938,
+    0.7545
+   ]
+  }
+ ],
+ "cedar": [
+  {
+   "sample": "r1 crown",
+   "crop": "r1.jpg px 705,1786-1974,3008",
+   "n": 1038965,
+   "sun": "#585e48",
+   "shade": "#0c1009",
+   "sun_share": 0.19,
+   "deep": "#000000",
+   "bright": "#676f56",
+   "lum_p5_p50_p95": [
+    0.0,
+    0.0099,
+    0.138
+   ]
+  },
+  {
+   "sample": "r1 trunk",
+   "crop": "r1.jpg px 1095,3008-1180,3713",
+   "n": 59925,
+   "sun": "#6a5e50",
+   "shade": "#443b2f",
+   "sun_share": 0.3,
+   "deep": "#010101",
+   "bright": "#7e7061",
+   "lum_p5_p50_p95": [
+    0.0008,
+    0.0614,
+    0.1591
+   ]
+  },
+  {
+   "sample": "r2 crown (backlit, lower dense part)",
+   "crop": "r2.jpg px 43,796-284,996",
+   "n": 36115,
+   "sun": "#6c6858",
+   "shade": "#132018",
+   "sun_share": 0.04,
+   "deep": "#050f0b",
+   "bright": "#4f5547",
+   "lum_p5_p50_p95": [
+    0.0043,
+    0.0127,
+    0.072
+   ]
+  }
+ ],
+ "cypress_proxy_dark_conifer": [
+  {
+   "sample": "r1 second cedar, shade side",
+   "crop": "r1.jpg px 94,2632-517,3290",
+   "n": 231796,
+   "sun": "#4f583c",
+   "shade": "#10150a",
+   "sun_share": 0.25,
+   "deep": "#000000",
+   "bright": "#5f6a4e",
+   "lum_p5_p50_p95": [
+    0.0,
+    0.0155,
+    0.1254
+   ]
+  }
+ ],
+ "palm": [
+  {
+   "sample": "r3 fronds",
+   "crop": "r3.jpg px 59,396-495,832",
+   "n": 100731,
+   "sun": "#a49b82",
+   "shade": "#4d4c2c",
+   "sun_share": 0.25,
+   "deep": "#1f1f0c",
+   "bright": "#c2b49f",
+   "lum_p5_p50_p95": [
+    0.0146,
+    0.104,
+    0.4422
+   ]
+  },
+  {
+   "sample": "r3 lower fronds, warm sun",
+   "crop": "r3.jpg px 337,1129-752,1386",
+   "n": 82363,
+   "sun": "#cfba85",
+   "shade": "#655c2b",
+   "sun_share": 0.23,
+   "deep": "#26220a",
+   "bright": "#f6daaa",
+   "lum_p5_p50_p95": [
+    0.0182,
+    0.1548,
+    0.6871
+   ]
+  },
+  {
+   "sample": "r3 trunk",
+   "crop": "r3.jpg px 168,1426-248,1980",
+   "n": 44320,
+   "sun": "#fcd4ad",
+   "shade": "#52321a",
+   "sun_share": 0.26,
+   "deep": "#1e0804",
+   "bright": "#fff8de",
+   "lum_p5_p50_p95": [
+    0.0054,
+    0.0778,
+    0.9073
+   ]
+  },
+  {
+   "sample": "r2 fan palms",
+   "crop": "r2.jpg px 1636,853-1849,967",
+   "n": 23692,
+   "sun": "#98a360",
+   "shade": "#2c3a18",
+   "sun_share": 0.21,
+   "deep": "#051005",
+   "bright": "#b7bf7a",
+   "lum_p5_p50_p95": [
+    0.0047,
+    0.0595,
+    0.4506
+   ]
+  },
+  {
+   "sample": "r1 fan palms below terrace",
+   "crop": "r1.jpg px 3290,3972-3666,4254",
+   "n": 98384,
+   "sun": "#717344",
+   "shade": "#272e18",
+   "sun_share": 0.12,
+   "deep": "#020501",
+   "bright": "#7c7e4a",
+   "lum_p5_p50_p95": [
+    0.0015,
+    0.0297,
+    0.1764
+   ]
+  }
+ ],
+ "magnolia": [
+  {
+   "sample": "r2 leaves",
+   "crop": "r2.jpg px 2062,213-2489,924",
+   "n": 272533,
+   "sun": "#9ead73",
+   "shade": "#2e3a0d",
+   "sun_share": 0.2,
+   "deep": "#050e02",
+   "bright": "#bec69e",
+   "lum_p5_p50_p95": [
+    0.004,
+    0.0648,
+    0.4959
+   ]
+  },
+  {
+   "sample": "r2 leaf undersides and stems (brown felt)",
+   "crop": "r2.jpg px 2062,213-2489,924",
+   "n": 43893,
+   "colour": "#45370a",
+   "deep": "#0f0900",
+   "bright": "#b9a072",
+   "lum_p5_p50_p95": [
+    0.0036,
+    0.0407,
+    0.324
+   ]
+  }
+ ],
+ "woodland": [
+  {
+   "sample": "r2 near (60-150 m)",
+   "crop": "r2.jpg px 1422,668-1920,910",
+   "n": 106727,
+   "sun": "#778a4f",
+   "shade": "#324420",
+   "sun_share": 0.32,
+   "deep": "#051207",
+   "bright": "#9aa86a",
+   "lum_p5_p50_p95": [
+    0.0057,
+    0.0983,
+    0.3338
+   ]
+  },
+  {
+   "sample": "r1 broadleaf (40 m)",
+   "crop": "r1.jpg px 2256,3196-2914,3666",
+   "n": 295571,
+   "sun": "#6e7541",
+   "shade": "#272c0d",
+   "sun_share": 0.09,
+   "deep": "#030601",
+   "bright": "#727944",
+   "lum_p5_p50_p95": [
+    0.0019,
+    0.0268,
+    0.1591
+   ]
+  },
+  {
+   "sample": "r3 slope (50-200 m)",
+   "crop": "r3.jpg px 792,931-1386,1267",
+   "n": 152921,
+   "sun": "#8c8645",
+   "shade": "#35331b",
+   "sun_share": 0.21,
+   "deep": "#17150a",
+   "bright": "#a59c54",
+   "lum_p5_p50_p95": [
+    0.0082,
+    0.0483,
+    0.3027
+   ]
+  },
+  {
+   "sample": "r4 pines on the cliff top",
+   "crop": "r4.jpg px 1493,28-1778,171",
+   "n": 33405,
+   "sun": "#5d6249",
+   "shade": "#272c17",
+   "sun_share": 0.2,
+   "deep": "#020400",
+   "bright": "#73735d",
+   "lum_p5_p50_p95": [
+    0.0014,
+    0.0354,
+    0.1518
+   ]
+  },
+  {
+   "sample": "r4 tamarisks by the sea",
+   "crop": "r4.jpg px 1707,1052-2020,1166",
+   "n": 33798,
+   "sun": "#68764e",
+   "shade": "#263213",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#111b06",
+   "bright": "#b6b2a4",
+   "lum_p5_p50_p95": [
+    0.0113,
+    0.0823,
+    0.364
+   ]
+  },
+  {
+   "sample": "r1 olive below the terrace",
+   "crop": "r1.jpg px 3314,3760-3619,3948",
+   "n": 50560,
+   "sun": "#747858",
+   "shade": "#374134",
+   "sun_share": 0.28,
+   "deep": "#1a2a1c",
+   "bright": "#8b906e",
+   "lum_p5_p50_p95": [
+    0.0215,
+    0.0751,
+    0.2497
+   ]
+  }
+ ],
+ "mountain": [
+  {
+   "sample": "r1 wooded slope (1.5-2.5 km)",
+   "crop": "r1.jpg px 2820,2256-4230,2820",
+   "n": 795240,
+   "sun": "#3e4b43",
+   "shade": "#202e2f",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#162529",
+   "bright": "#515b4d",
+   "lum_p5_p50_p95": [
+    0.0178,
+    0.0409,
+    0.0907
+   ]
+  },
+  {
+   "sample": "r1 upper slope (2.5-3.5 km)",
+   "crop": "r1.jpg px 4136,1786-4700,2209",
+   "n": 238572,
+   "sun": "#3b4945",
+   "shade": "#223135",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#1a2a31",
+   "bright": "#48544c",
+   "lum_p5_p50_p95": [
+    0.022,
+    0.0429,
+    0.0779
+   ]
+  },
+  {
+   "sample": "r1 second ridge through the cedars",
+   "crop": "r1.jpg px 440,2620-560,2670",
+   "n": 3422,
+   "colour": "#54707e",
+   "deep": "#2c3a41",
+   "bright": "#627e8a",
+   "lum_p5_p50_p95": [
+    0.0415,
+    0.1498,
+    0.1903
+   ]
+  },
+  {
+   "sample": "r1 last ridge through the cedars",
+   "crop": "r1.jpg px 585,2500-640,2520",
+   "n": 208,
+   "colour": "#627a80",
+   "deep": "#324347",
+   "bright": "#798a8f",
+   "lum_p5_p50_p95": [
+    0.0552,
+    0.1814,
+    0.2393
+   ]
+  },
+  {
+   "sample": "r2 left flank (3-5 km)",
+   "crop": "r2.jpg px 427,668-796,910",
+   "n": 89298,
+   "sun": "#63869d",
+   "shade": "#496e85",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#3e5144",
+   "bright": "#7491a4",
+   "lum_p5_p50_p95": [
+    0.104,
+    0.1805,
+    0.258
+   ]
+  },
+  {
+   "sample": "r2 far ridge (8-12 km)",
+   "crop": "r2.jpg px 853,626-1422,796",
+   "n": 96730,
+   "sun": "#6c97b1",
+   "shade": "#5686a2",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#54819b",
+   "bright": "#799fb7",
+   "lum_p5_p50_p95": [
+    0.204,
+    0.2388,
+    0.3145
+   ]
+  },
+  {
+   "sample": "r2 far shore strip (4-6 km)",
+   "crop": "r2.jpg px 996,932-1138,956",
+   "n": 3408,
+   "colour": "#5e7b90",
+   "deep": "#486e87",
+   "bright": "#8499a9",
+   "lum_p5_p50_p95": [
+    0.1433,
+    0.1861,
+    0.2951
+   ]
+  }
+ ],
+ "village": [
+  {
+   "sample": "r1 walls and roofs across the lake",
+   "crop": "r1.jpg px 1645,3078-2068,3243",
+   "n": 69795,
+   "sun": "#c5b7a7",
+   "shade": "#444a3d",
+   "sun_share": 0.16,
+   "deep": "#181b0e",
+   "bright": "#d4c7b9",
+   "lum_p5_p50_p95": [
+    0.0134,
+    0.0785,
+    0.5566
+   ]
+  },
+  {
+   "sample": "r1 roofs only (warm pixels)",
+   "crop": "r1.jpg px 1645,3078-2068,3243",
+   "n": 18080,
+   "colour": "#917364",
+   "deep": "#1c150c",
+   "bright": "#dfc3b1",
+   "lum_p5_p50_p95": [
+    0.0111,
+    0.1951,
+    0.5586
+   ]
+  },
+  {
+   "sample": "r2 roof tiles (near villa)",
+   "crop": "r2.jpg px 498,1027-768,1074",
+   "n": 10406,
+   "sun": "#c0a086",
+   "shade": "#927359",
+   "sun_share": 0.49,
+   "deep": "#412a19",
+   "bright": "#ddbfa5",
+   "lum_p5_p50_p95": [
+    0.0389,
+    0.2852,
+    0.5328
+   ]
+  },
+  {
+   "sample": "r2 red wall",
+   "crop": "r2.jpg px 491,1088-569,1109",
+   "n": 1544,
+   "colour": "#331711",
+   "deep": "#210c06",
+   "bright": "#634535",
+   "lum_p5_p50_p95": [
+    0.0065,
+    0.0137,
+    0.0635
+   ]
+  },
+  {
+   "sample": "r2 cream wall",
+   "crop": "r2.jpg px 996,1084-1052,1112",
+   "n": 1568,
+   "colour": "#92755a",
+   "deep": "#3c2b18",
+   "bright": "#b4a992",
+   "lum_p5_p50_p95": [
+    0.0364,
+    0.1946,
+    0.3948
+   ]
+  }
+ ],
+ "lake": [
+  {
+   "sample": "r1 mid",
+   "crop": "r1.jpg px 3290,3384-4465,3666",
+   "n": 331350,
+   "colour": "#263734",
+   "deep": "#192b29",
+   "bright": "#354747",
+   "lum_p5_p50_p95": [
+    0.0216,
+    0.0336,
+    0.055
+   ]
+  },
+  {
+   "sample": "r1 near shore",
+   "crop": "r1.jpg px 3290,3760-4465,3901",
+   "n": 165675,
+   "colour": "#233633",
+   "deep": "#152825",
+   "bright": "#727658",
+   "lum_p5_p50_p95": [
+    0.0185,
+    0.0324,
+    0.1544
+   ]
+  },
+  {
+   "sample": "r2 near",
+   "crop": "r2.jpg px 284,996-398,1081",
+   "n": 9690,
+   "colour": "#a9b8c1",
+   "deep": "#142420",
+   "bright": "#b7c5cd",
+   "lum_p5_p50_p95": [
+    0.0186,
+    0.4674,
+    0.5391
+   ]
+  },
+  {
+   "sample": "r2 mid",
+   "crop": "r2.jpg px 796,981-981,1017",
+   "n": 6660,
+   "colour": "#aebdc7",
+   "deep": "#94a8b3",
+   "bright": "#bbc7cd",
+   "lum_p5_p50_p95": [
+    0.3829,
+    0.4968,
+    0.5531
+   ]
+  }
+ ],
+ "sea": [
+  {
+   "sample": "r3",
+   "crop": "r3.jpg px 495,851-891,931",
+   "n": 31680,
+   "colour": "#7282a6",
+   "deep": "#5f7195",
+   "bright": "#8493b6",
+   "lum_p5_p50_p95": [
+    0.1672,
+    0.2231,
+    0.2856
+   ]
+  },
+  {
+   "sample": "r4 far",
+   "crop": "r4.jpg px 2347,853-2546,967",
+   "n": 22686,
+   "colour": "#85b3db",
+   "deep": "#6899c4",
+   "bright": "#98c2e7",
+   "lum_p5_p50_p95": [
+    0.3058,
+    0.4237,
+    0.5057
+   ]
+  },
+  {
+   "sample": "r4 near the rocks",
+   "crop": "r4.jpg px 2247,1209-2503,1323",
+   "n": 29184,
+   "sun": "#3c6b90",
+   "shade": "#184764",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#0c3b57",
+   "bright": "#46769b",
+   "lum_p5_p50_p95": [
+    0.0415,
+    0.0926,
+    0.1608
+   ]
+  }
+ ],
+ "hedge": [
+  {
+   "sample": "r2 scalloped hedge",
+   "crop": "r2.jpg px 1060,1155-1195,1234",
+   "n": 10482,
+   "sun": "#959a63",
+   "shade": "#222511",
+   "sun_share": 0.06,
+   "deep": "#0b1000",
+   "bright": "#8b915b",
+   "lum_p5_p50_p95": [
+    0.0049,
+    0.0179,
+    0.2282
+   ]
+  },
+  {
+   "sample": "r2 scalloped hedge, second hump",
+   "crop": "r2.jpg px 1226,1112-1326,1203",
+   "n": 9094,
+   "sun": "#96a063",
+   "shade": "#1d2410",
+   "sun_share": 0.15,
+   "deep": "#081002",
+   "bright": "#a8b272",
+   "lum_p5_p50_p95": [
+    0.0046,
+    0.0194,
+    0.3817
+   ]
+  },
+  {
+   "sample": "r2 hedge face in shade",
+   "crop": "r2.jpg px 768,1252-910,1365",
+   "n": 16046,
+   "colour": "#111d0f",
+   "deep": "#030d03",
+   "bright": "#333d2b",
+   "lum_p5_p50_p95": [
+    0.0035,
+    0.0102,
+    0.0377
+   ]
+  },
+  {
+   "sample": "r2 topiary blocks at the end",
+   "crop": "r2.jpg px 1820,1024-1906,1109",
+   "n": 7309,
+   "sun": "#707a53",
+   "shade": "#141c0c",
+   "sun_share": 0.06,
+   "deep": "#040d00",
+   "bright": "#66704b",
+   "lum_p5_p50_p95": [
+    0.0035,
+    0.0107,
+    0.1259
+   ]
+  },
+  {
+   "sample": "r4 flowering hedge by the kerb",
+   "crop": "r4.jpg px 747,1401-796,1479",
+   "n": 3784,
+   "sun": "#75844d",
+   "shade": "#2c4118",
+   "sun_share": 0.27,
+   "deep": "#020c01",
+   "bright": "#919e66",
+   "lum_p5_p50_p95": [
+    0.0036,
+    0.075,
+    0.2962
+   ]
+  }
+ ],
+ "climbers": [
+  {
+   "sample": "r2 jasmine on the fence",
+   "crop": "r2.jpg px 469,1408-910,1636",
+   "n": 85710,
+   "sun": "#aba567",
+   "shade": "#2d3813",
+   "sun_share": 0.11,
+   "deep": "#060c05",
+   "bright": "#b6b070",
+   "lum_p5_p50_p95": [
+    0.0035,
+    0.041,
+    0.3783
+   ]
+  },
+  {
+   "sample": "r4 creeper on the cliff",
+   "crop": "r4.jpg px 882,853-1138,1166",
+   "n": 78018,
+   "sun": "#b5a97a",
+   "shade": "#877c36",
+   "sun_share": 0.47,
+   "deep": "#4a4511",
+   "bright": "#d1c3a4",
+   "lum_p5_p50_p95": [
+    0.0687,
+    0.2894,
+    0.5316
+   ]
+  }
+ ],
+ "lawn": [
+  {
+   "sample": "r1",
+   "crop": "r1.jpg px 611,3910-1081,3995",
+   "n": 39950,
+   "sun": "#505f37",
+   "shade": "#3a4923",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#32421d",
+   "bright": "#58673e",
+   "lum_p5_p50_p95": [
+    0.0481,
+    0.078,
+    0.1187
+   ]
+  },
+  {
+   "sample": "r2 beyond the topiary",
+   "crop": "r2.jpg px 1647,1098-1692,1138",
+   "n": 1800,
+   "sun": "#8ca059",
+   "shade": "#142b17",
+   "sun_share": 0.29,
+   "deep": "#03160b",
+   "bright": "#9fb069",
+   "lum_p5_p50_p95": [
+    0.0066,
+    0.0365,
+    0.388
+   ]
+  },
+  {
+   "sample": "r4 (mown bands)",
+   "crop": "r4.jpg px 1906,1308-2105,1536",
+   "n": 45372,
+   "sun": "#6b832b",
+   "shade": "#516b13",
+   "note": "light and dark thirds, both in sun",
+   "deep": "#46600a",
+   "bright": "#738b33",
+   "lum_p5_p50_p95": [
+    0.1012,
+    0.1586,
+    0.2195
+   ]
+  }
+ ],
+ "clay": [
+  {
+   "sample": "r1 in sun",
+   "crop": "r1.jpg px 2350,5546-3290,6110",
+   "n": 530160,
+   "colour": "#c5764d",
+   "deep": "#bc6e46",
+   "bright": "#cd7d54",
+   "lum_p5_p50_p95": [
+    0.2251,
+    0.254,
+    0.2814
+   ]
+  },
+  {
+   "sample": "r1 in tree shade",
+   "crop": "r1.jpg px 141,5875-564,6580",
+   "n": 280009,
+   "colour": "#402519",
+   "deep": "#29180d",
+   "bright": "#4d3023",
+   "lum_p5_p50_p95": [
+    0.0128,
+    0.0249,
+    0.0377
+   ]
+  },
+  {
+   "sample": "r1 damp darker patches by the net",
+   "crop": "r1.jpg px 1927,4630-2632,4747",
+   "n": 82485,
+   "colour": "#c26e47",
+   "deep": "#8a482a",
+   "bright": "#d27f56",
+   "lum_p5_p50_p95": [
+    0.115,
+    0.2301,
+    0.2915
+   ]
+  },
+  {
+   "sample": "r2 in sun",
+   "crop": "r2.jpg px 1636,1365-2133,1422",
+   "n": 28127,
+   "colour": "#e58748",
+   "deep": "#db7e3e",
+   "bright": "#f09b59",
+   "lum_p5_p50_p95": [
+    0.3051,
+    0.3423,
+    0.4075
+   ]
+  },
+  {
+   "sample": "r2 in hedge shade",
+   "crop": "r2.jpg px 1252,1280-1365,1323",
+   "n": 4857,
+   "colour": "#311711",
+   "deep": "#1c100c",
+   "bright": "#cd7443",
+   "lum_p5_p50_p95": [
+    0.0068,
+    0.0125,
+    0.2562
+   ]
+  }
+ ],
+ "green_court": [
+  {
+   "sample": "r3 in sun",
+   "crop": "r3.jpg px 594,1743-1188,1901",
+   "n": 93852,
+   "colour": "#949e58",
+   "deep": "#6e7e43",
+   "bright": "#b1b267",
+   "lum_p5_p50_p95": [
+    0.1981,
+    0.3141,
+    0.4108
+   ]
+  },
+  {
+   "sample": "r4 in sun",
+   "crop": "r4.jpg px 1138,1351-1422,1636",
+   "n": 80940,
+   "colour": "#4db28d",
+   "deep": "#23785d",
+   "bright": "#9dc8b6",
+   "lum_p5_p50_p95": [
+    0.1552,
+    0.3556,
+    0.4276
+   ]
+  }
+ ],
+ "rock": [
+  {
+   "sample": "r3 boulders",
+   "crop": "r3.jpg px 79,2277-990,2871",
+   "n": 533739,
+   "sun": "#828153",
+   "shade": "#332b23",
+   "sun_share": 0.1,
+   "deep": "#180c09",
+   "bright": "#878653",
+   "lum_p5_p50_p95": [
+    0.0055,
+    0.0294,
+    0.2071
+   ]
+  },
+  {
+   "sample": "r3 pale block",
+   "crop": "r3.jpg px 485,2228-723,2426",
+   "n": 47124,
+   "sun": "#867768",
+   "shade": "#5a4a36",
+   "sun_share": 0.37,
+   "deep": "#2f2218",
+   "bright": "#a78e7b",
+   "lum_p5_p50_p95": [
+    0.0207,
+    0.1116,
+    0.2747
+   ]
+  },
+  {
+   "sample": "r4 cliff grey zone",
+   "crop": "r4.jpg px 142,284-711,711",
+   "n": 242963,
+   "sun": "#d3c6be",
+   "shade": "#aa9e94",
+   "sun_share": 0.55,
+   "deep": "#786e5c",
+   "bright": "#ede1da",
+   "lum_p5_p50_p95": [
+    0.1789,
+    0.4851,
+    0.7499
+   ]
+  },
+  {
+   "sample": "r4 cliff ochre zone",
+   "crop": "r4.jpg px 1564,427-1778,597",
+   "n": 36380,
+   "sun": "#e2cbbb",
+   "shade": "#9f8775",
+   "sun_share": 0.54,
+   "deep": "#5d493a",
+   "bright": "#f7e7dd",
+   "lum_p5_p50_p95": [
+    0.0886,
+    0.4748,
+    0.8051
+   ]
+  },
+  {
+   "sample": "r4 cliff whole",
+   "crop": "r4.jpg px 924,327-1778,683",
+   "n": 304024,
+   "sun": "#d0bcae",
+   "shade": "#807163",
+   "sun_share": 0.51,
+   "deep": "#362e26",
+   "bright": "#eeddd1",
+   "lum_p5_p50_p95": [
+    0.0342,
+    0.3648,
+    0.7234
+   ]
+  }
+ ],
+ "gravel": [
+  {
+   "sample": "r3 path",
+   "crop": "r3.jpg px 297,1711-376,1762",
+   "n": 4029,
+   "colour": "#ac8d6f",
+   "deep": "#927557",
+   "bright": "#c2a28b",
+   "lum_p5_p50_p95": [
+    0.2024,
+    0.2886,
+    0.3844
+   ]
+  },
+  {
+   "sample": "r4 lawn path",
+   "crop": "r4.jpg px 1815,1440-1875,1480",
+   "n": 785,
+   "colour": "#aba397",
+   "deep": "#484730",
+   "bright": "#d0c6bf",
+   "lum_p5_p50_p95": [
+    0.0742,
+    0.3718,
+    0.5681
+   ]
+  }
+ ],
+ "stone": [
+  {
+   "sample": "r4 sea edge paving",
+   "crop": "r4.jpg px 2240,1440-2320,1485",
+   "n": 1522,
+   "sun": "#beb2aa",
+   "shade": "#84807c",
+   "sun_share": 0.69,
+   "deep": "#48494b",
+   "bright": "#d6ccc3",
+   "lum_p5_p50_p95": [
+    0.074,
+    0.4029,
+    0.6015
+   ]
+  },
+  {
+   "sample": "r4 stepping stones",
+   "crop": "r4.jpg px 1650,1548-1870,1562",
+   "n": 2832,
+   "sun": "#b2a89e",
+   "shade": "#747759",
+   "sun_share": 0.92,
+   "deep": "#747759",
+   "bright": "#c1b9b1",
+   "lum_p5_p50_p95": [
+    0.2048,
+    0.3932,
+    0.4862
+   ]
+  },
+  {
+   "sample": "r4 kerb by the court",
+   "crop": "r4.jpg px 770,1400-840,1460",
+   "n": 994,
+   "colour": "#81824a",
+   "deep": "#1e1c0b",
+   "bright": "#dcd4c4",
+   "lum_p5_p50_p95": [
+    0.0144,
+    0.2109,
+    0.6465
+   ]
+  },
+  {
+   "sample": "r4 low wall at the far end",
+   "crop": "r4.jpg px 1000,1231-1300,1240",
+   "n": 2700,
+   "colour": "#97988c",
+   "deep": "#6b6b61",
+   "bright": "#bbbbb2",
+   "lum_p5_p50_p95": [
+    0.1543,
+    0.3079,
+    0.477
+   ]
+  },
+  {
+   "sample": "r3 boulders by the path",
+   "crop": "r3.jpg px 297,1651-438,1699",
+   "n": 6768,
+   "sun": "#f2bf9d",
+   "shade": "#7b6148",
+   "sun_share": 0.31,
+   "deep": "#3f2a1c",
+   "bright": "#ffdabe",
+   "lum_p5_p50_p95": [
+    0.0316,
+    0.1937,
+    0.7318
+   ]
+  }
+ ],
+ "fence": [
+  {
+   "sample": "r1 green post",
+   "crop": "r1.jpg px 3321,3950-3330,4300",
+   "n": 3150,
+   "colour": "#102013",
+   "deep": "#0b0b04",
+   "bright": "#16301f",
+   "lum_p5_p50_p95": [
+    0.0037,
+    0.0121,
+    0.0234
+   ]
+  },
+  {
+   "sample": "r2 post",
+   "crop": "r2.jpg px 1303,1500-1311,1680",
+   "n": 1440,
+   "colour": "#14160b",
+   "deep": "#050902",
+   "bright": "#626e40",
+   "lum_p5_p50_p95": [
+    0.0027,
+    0.0077,
+    0.1139
+   ]
+  },
+  {
+   "sample": "r3 timber post",
+   "crop": "r3.jpg px 1098,1370-1108,1560",
+   "n": 1900,
+   "colour": "#f8cb9f",
+   "deep": "#704423",
+   "bright": "#fff4cf",
+   "lum_p5_p50_p95": [
+    0.0817,
+    0.6583,
+    0.8953
+   ]
+  },
+  {
+   "sample": "r1 iron railing against foliage",
+   "crop": "r1.jpg px 3560,4300-3566,4460",
+   "n": 960,
+   "colour": "#272318",
+   "deep": "#040302",
+   "bright": "#82865c",
+   "lum_p5_p50_p95": [
+    0.0013,
+    0.0176,
+    0.2089
+   ]
+  }
+ ],
+ "umbrella": [
+  {
+   "sample": "r2 orange",
+   "crop": "r2.jpg px 704,1098-782,1118",
+   "n": 1560,
+   "sun": "#fdc776",
+   "shade": "#7c6016",
+   "sun_share": 0.62,
+   "deep": "#4f1409",
+   "bright": "#ffce82",
+   "lum_p5_p50_p95": [
+    0.0231,
+    0.581,
+    0.6664
+   ]
+  },
+  {
+   "sample": "r2 orange, underside and shaded gores",
+   "crop": "r2.jpg px 690,1128-800,1142",
+   "n": 1539,
+   "shade": "#852711",
+   "deep": "#6f1606",
+   "bright": "#fead4d",
+   "lum_p5_p50_p95": [
+    0.0415,
+    0.064,
+    0.5037
+   ]
+  },
+  {
+   "sample": "r2 white",
+   "crop": "r2.jpg px 868,1074-967,1106",
+   "n": 3168,
+   "sun": "#f5f5f3",
+   "shade": "#b0b0ab",
+   "sun_share": 0.6,
+   "deep": "#73745f",
+   "bright": "#fcfcfb",
+   "lum_p5_p50_p95": [
+    0.2408,
+    0.7902,
+    0.9734
+   ]
+  }
+ ],
+ "lounger": [
+  {
+   "sample": "r4 white slats",
+   "crop": "r4.jpg px 1640,1380-1700,1400",
+   "n": 1200,
+   "sun": "#e0e8da",
+   "shade": "#4d7014",
+   "note": "sun = brightest 5% (thin slats blur with what is behind)",
+   "deep": "#3d6007",
+   "bright": "#d2dec6",
+   "lum_p5_p50_p95": [
+    0.0983,
+    0.1672,
+    0.6653
+   ]
+  },
+  {
+   "sample": "r1 striped cabana",
+   "crop": "r1.jpg px 329,3807-799,4042",
+   "n": 110181,
+   "sun": "#cdbda3",
+   "shade": "#43512a",
+   "sun_share": 0.09,
+   "deep": "#0b1405",
+   "bright": "#cfc0a6",
+   "lum_p5_p50_p95": [
+    0.0078,
+    0.0766,
+    0.4697
+   ]
+  }
+ ],
+ "accents": [
+  {
+   "sample": "r2 red maple",
+   "crop": "r2.jpg px 946,1124-1052,1173",
+   "n": 5101,
+   "sun": "#9f5b3f",
+   "shade": "#682c1b",
+   "sun_share": 0.27,
+   "deep": "#2b0d04",
+   "bright": "#ac7451",
+   "lum_p5_p50_p95": [
+    0.0099,
+    0.0701,
+    0.204
+   ]
+  },
+  {
+   "sample": "r2 banana leaves",
+   "crop": "r2.jpg px 590,1124-668,1209",
+   "n": 6376,
+   "sun": "#a5bf55",
+   "shade": "#2c4315",
+   "sun_share": 0.21,
+   "deep": "#031004",
+   "bright": "#c3d761",
+   "lum_p5_p50_p95": [
+    0.0044,
+    0.0789,
+    0.5827
+   ]
+  },
+  {
+   "sample": "r1 hydrangea border (flowers)",
+   "crop": "r1.jpg px 846,3784-1551,3878",
+   "n": 66270,
+   "sun": "#ab9172",
+   "shade": "#343b26",
+   "sun_share": 0.1,
+   "deep": "#070c04",
+   "bright": "#b1997c",
+   "lum_p5_p50_p95": [
+    0.0042,
+    0.0451,
+    0.2958
+   ]
+  }
+ ],
+ "_haze": {
+  "r1": {
+   "sky_just_above_the_far_ridge": "#7c9db3",
+   "bands": [
+    {
+     "mean": "#3c4122",
+     "dark": "#020401",
+     "bright": "#8b8f5e",
+     "lum": 0.0482,
+     "contrast_michelson": 0.976,
+     "range_lin": 0.1571,
+     "blueness": 0.14,
+     "chroma": 19.6,
+     "hue_deg": 113.0,
+     "band": "near broadleaf",
+     "distance_m_estimate": 40,
+     "darks_lifted_toward_sky": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "contrast_kept": 1.0,
+     "range_kept": 1.0,
+     "lum_vs_sky_at_ridge": 0.15
+    },
+    {
+     "mean": "#383d1e",
+     "dark": "#010200",
+     "bright": "#888c50",
+     "lum": 0.043,
+     "contrast_michelson": 0.99,
+     "range_lin": 0.1689,
+     "blueness": 0.131,
+     "chroma": 20.2,
+     "hue_deg": 114.0,
+     "band": "shrubs below the terrace",
+     "distance_m_estimate": 45,
+     "darks_lifted_toward_sky": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean_moved_toward_sky_rgb": [
+      -0.041,
+      -0.018,
+      -0.007
+     ],
+     "contrast_kept": 1.01,
+     "range_kept": 1.08,
+     "lum_vs_sky_at_ridge": 0.14
+    },
+    {
+     "mean": "#35403b",
+     "dark": "#142328",
+     "bright": "#707161",
+     "lum": 0.0477,
+     "contrast_michelson": 0.672,
+     "range_lin": 0.0729,
+     "blueness": 0.335,
+     "chroma": 6.2,
+     "hue_deg": 165.0,
+     "band": "wooded slope across the lake",
+     "distance_m_estimate": 2000,
+     "darks_lifted_toward_sky": [
+      0.032,
+      0.046,
+      0.046
+     ],
+     "mean_moved_toward_sky_rgb": [
+      -0.065,
+      -0.002,
+      0.064
+     ],
+     "contrast_kept": 0.69,
+     "range_kept": 0.46,
+     "lum_vs_sky_at_ridge": 0.15
+    },
+    {
+     "mean": "#324040",
+     "dark": "#182830",
+     "bright": "#566667",
+     "lum": 0.0469,
+     "contrast_michelson": 0.559,
+     "range_lin": 0.0558,
+     "blueness": 0.382,
+     "chroma": 6.1,
+     "hue_deg": 198.0,
+     "band": "upper slope",
+     "distance_m_estimate": 3000,
+     "darks_lifted_toward_sky": [
+      0.042,
+      0.059,
+      0.065
+     ],
+     "mean_moved_toward_sky_rgb": [
+      -0.091,
+      -0.004,
+      0.081
+     ],
+     "contrast_kept": 0.57,
+     "range_kept": 0.36,
+     "lum_vs_sky_at_ridge": 0.15
+    },
+    {
+     "mean": "#516976",
+     "dark": "#2c383f",
+     "bright": "#65808c",
+     "lum": 0.1323,
+     "contrast_michelson": 0.642,
+     "range_lin": 0.1488,
+     "blueness": 0.445,
+     "chroma": 11.4,
+     "hue_deg": 239.0,
+     "band": "second ridge, through the cedars",
+     "distance_m_estimate": 7000,
+     "darks_lifted_toward_sky": [
+      0.124,
+      0.114,
+      0.109
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.236,
+      0.316,
+      0.376
+     ],
+     "contrast_kept": 0.66,
+     "range_kept": 0.95,
+     "lum_vs_sky_at_ridge": 0.42
+    },
+    {
+     "mean": "#617479",
+     "dark": "#333f43",
+     "bright": "#7d8d90",
+     "lum": 0.1645,
+     "contrast_michelson": 0.625,
+     "range_lin": 0.1842,
+     "blueness": 0.394,
+     "chroma": 7.7,
+     "hue_deg": 222.0,
+     "band": "last ridge, through the cedars",
+     "distance_m_estimate": 15000,
+     "darks_lifted_toward_sky": [
+      0.164,
+      0.145,
+      0.124
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.485,
+      0.43,
+      0.403
+     ],
+     "contrast_kept": 0.64,
+     "range_kept": 1.17,
+     "lum_vs_sky_at_ridge": 0.52
+    }
+   ]
+  },
+  "r2": {
+   "sky_just_above_the_far_ridge": "#c4dae7",
+   "bands": [
+    {
+     "mean": "#59683d",
+     "dark": "#040f06",
+     "bright": "#acb87f",
+     "lum": 0.1237,
+     "contrast_michelson": 0.967,
+     "range_lin": 0.3281,
+     "blueness": 0.164,
+     "chroma": 26.4,
+     "hue_deg": 122.0,
+     "band": "near woodland",
+     "distance_m_estimate": 100,
+     "darks_lifted_toward_sky": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "contrast_kept": 1.0,
+     "range_kept": 1.0,
+     "lum_vs_sky_at_ridge": 0.18
+    },
+    {
+     "mean": "#577a8f",
+     "dark": "#2e3e36",
+     "bright": "#7997a7",
+     "lum": 0.1796,
+     "contrast_michelson": 0.426,
+     "range_lin": 0.154,
+     "blueness": 0.487,
+     "chroma": 16.8,
+     "hue_deg": 246.0,
+     "band": "left flank",
+     "distance_m_estimate": 4000,
+     "darks_lifted_toward_sky": [
+      0.047,
+      0.062,
+      0.044
+     ],
+     "mean_moved_toward_sky_rgb": [
+      -0.007,
+      0.1,
+      0.304
+     ],
+     "contrast_kept": 0.44,
+     "range_kept": 0.47,
+     "lum_vs_sky_at_ridge": 0.27
+    },
+    {
+     "mean": "#637f93",
+     "dark": "#486d84",
+     "bright": "#8b9fae",
+     "lum": 0.1995,
+     "contrast_michelson": 0.346,
+     "range_lin": 0.1517,
+     "blueness": 0.464,
+     "chroma": 14.8,
+     "hue_deg": 250.0,
+     "band": "far shore strip",
+     "distance_m_estimate": 5000,
+     "darks_lifted_toward_sky": [
+      0.116,
+      0.212,
+      0.29
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.055,
+      0.132,
+      0.325
+     ],
+     "contrast_kept": 0.36,
+     "range_kept": 0.46,
+     "lum_vs_sky_at_ridge": 0.3
+    },
+    {
+     "mean": "#618ea9",
+     "dark": "#537f99",
+     "bright": "#7ea2b8",
+     "lum": 0.2472,
+     "contrast_michelson": 0.213,
+     "range_lin": 0.1105,
+     "blueness": 0.504,
+     "chroma": 20.6,
+     "hue_deg": 247.0,
+     "band": "far ridge",
+     "distance_m_estimate": 10000,
+     "darks_lifted_toward_sky": [
+      0.155,
+      0.299,
+      0.397
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.046,
+      0.234,
+      0.465
+     ],
+     "contrast_kept": 0.22,
+     "range_kept": 0.34,
+     "lum_vs_sky_at_ridge": 0.37
+    }
+   ]
+  },
+  "r3": {
+   "sky_just_above_the_far_ridge": "#b4b2d1",
+   "bands": [
+    {
+     "mean": "#5a5134",
+     "dark": "#1c190a",
+     "bright": "#cdb48a",
+     "lum": 0.0827,
+     "contrast_michelson": 0.893,
+     "range_lin": 0.2153,
+     "blueness": 0.157,
+     "chroma": 18.4,
+     "hue_deg": 93.0,
+     "band": "near bushes behind the fence",
+     "distance_m_estimate": 25,
+     "darks_lifted_toward_sky": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "contrast_kept": 1.0,
+     "range_kept": 1.0,
+     "lum_vs_sky_at_ridge": 0.18
+    },
+    {
+     "mean": "#5b562d",
+     "dark": "#141309",
+     "bright": "#b4a961",
+     "lum": 0.0914,
+     "contrast_michelson": 0.947,
+     "range_lin": 0.2945,
+     "blueness": 0.118,
+     "chroma": 24.9,
+     "hue_deg": 101.0,
+     "band": "slope",
+     "distance_m_estimate": 120,
+     "darks_lifted_toward_sky": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean_moved_toward_sky_rgb": [
+      0.006,
+      0.034,
+      -0.013
+     ],
+     "contrast_kept": 1.06,
+     "range_kept": 1.37,
+     "lum_vs_sky_at_ridge": 0.2
+    },
+    {
+     "mean": "#43422d",
+     "dark": "#131209",
+     "bright": "#939171",
+     "lum": 0.0529,
+     "contrast_michelson": 0.93,
+     "range_lin": 0.1953,
+     "blueness": 0.195,
+     "chroma": 13.3,
+     "hue_deg": 107.0,
+     "band": "headland",
+     "distance_m_estimate": 400,
+     "darks_lifted_toward_sky": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "mean_moved_toward_sky_rgb": [
+      -0.132,
+      -0.075,
+      -0.012
+     ],
+     "contrast_kept": 1.04,
+     "range_kept": 0.91,
+     "lum_vs_sky_at_ridge": 0.12
+    }
+   ]
+  }
+ }
+}

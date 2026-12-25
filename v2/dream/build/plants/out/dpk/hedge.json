@@ -1,0 +1,43 @@
+{
+ "name": "hedge",
+ "file": "hedge.dpk",
+ "bytes": 73882,
+ "raw": 123832,
+ "tris": 4190,
+ "verts": 6134,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hedge_run_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "hedge_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73976
+  }
+ ],
+ "bytes_all": 147858,
+ "size": [
+  25.9855,
+  1.1742,
+  42.9099
+ ],
+ "box": {
+  "min": [
+   11.283,
+   -0.095,
+   -15.237
+  ],
+  "max": [
+   12.993,
+   1.174,
+   21.455
+  ]
+ }
+}

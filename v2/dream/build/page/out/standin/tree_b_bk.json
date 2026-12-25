@@ -1,0 +1,33 @@
+{
+ "name": "tree_b_bk",
+ "file": "tree_b_bk.dpk",
+ "bytes": 1021,
+ "raw": 1712,
+ "tris": 36,
+ "verts": 44,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "tree_b_leaf.001",
+   "kind": "baked"
+  },
+  {
+   "name": "tree_b_bark.001",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 1021,
+ "box": {
+  "min": [
+   -2.074,
+   0.0,
+   -2.278
+  ],
+  "max": [
+   1.927,
+   6.481,
+   2.045
+  ]
+ }
+}

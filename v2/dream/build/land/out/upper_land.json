@@ -1,0 +1,43 @@
+{
+ "name": "upper_land",
+ "file": "upper_land.dpk",
+ "bytes": 14579,
+ "raw": 19496,
+ "tris": 1210,
+ "verts": 732,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "ground",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "ground_color.webp",
+   "size": [
+    2048,
+    2048
+   ],
+   "bytes": 198462
+  }
+ ],
+ "bytes_all": 213041,
+ "size": [
+  370.5016,
+  18.4927,
+  120.0
+ ],
+ "box": {
+  "min": [
+   -185.251,
+   -27.705,
+   -56.869
+  ],
+  "max": [
+   -24.658,
+   18.493,
+   60.0
+  ]
+ }
+}

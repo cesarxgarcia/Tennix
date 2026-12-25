@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8"><title>Tennix · landing, dreamy</title><meta name="robots" content="noindex">
+<!-- The landing (page.html, read as it is each time) with the dreamy court in its screen: the same loop, pull-back into the card and ball roll,
+     on the dream world. Only the court page it shows is swapped (court-dreamy.html). -->
+<script>
+(() => {
+  let x = null; for (let k = 0; k < 6; k++) { try { x = new XMLHttpRequest(); x.open('GET', '/landing/page.html', false); x.send(); if (x.status === 200) break; } catch (e) {} }
+  const t = x && x.status === 200 ? x.responseText : '';
+  if (t.indexOf('/landing/court.html?') < 0) { document.write('<p style="font:14px system-ui;padding:24px">landing/page.html has changed shape: landing/dreamy.html needs a look.</p>'); return; }
+  document.open(); var mh = new URLSearchParams(location.search).get('mh'); mh = mh && /^[a-z0-9]+$/.test(mh) ? 'mh=' + mh + '&' : '';   // ?mh=sprint tries another far-player run
+  document.write(t.split('/landing/court.html?').join('/landing/court-dreamy.html?' + mh)); document.close();
+})();
+</script>

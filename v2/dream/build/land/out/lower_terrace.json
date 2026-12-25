@@ -1,0 +1,43 @@
+{
+ "name": "lower_terrace",
+ "file": "lower_terrace.dpk",
+ "bytes": 384,
+ "raw": 580,
+ "tris": 4,
+ "verts": 6,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "ground",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "ground_color.webp",
+   "size": [
+    2048,
+    2048
+   ],
+   "bytes": 198462
+  }
+ ],
+ "bytes_all": 198846,
+ "size": [
+  68.0,
+  -6.0,
+  120.0
+ ],
+ "box": {
+  "min": [
+   13.0,
+   -6.0,
+   -23.0
+  ],
+  "max": [
+   34.0,
+   -6.0,
+   60.0
+  ]
+ }
+}

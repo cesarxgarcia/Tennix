@@ -1,0 +1,159 @@
+{
+ "bed_tree": {
+  "triangles": 1482,
+  "vertices": 3076,
+  "geometry_bytes": 82716,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 181756
+ },
+ "broadleaf_near": {
+  "triangles": 3928,
+  "vertices": 8188,
+  "geometry_bytes": 220080,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 319096
+ },
+ "cedar": {
+  "triangles": 10429,
+  "vertices": 18134,
+  "geometry_bytes": 497792,
+  "atlas": "atlas_cedar.webp",
+  "atlas_webp_bytes": 152900,
+  "web_glb_bytes": 652928
+ },
+ "climber_post": {
+  "triangles": 900,
+  "vertices": 1360,
+  "geometry_bytes": 38040,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 137164
+ },
+ "climber_rail": {
+  "triangles": 812,
+  "vertices": 1320,
+  "geometry_bytes": 36552,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 135820
+ },
+ "climber_wall": {
+  "triangles": 928,
+  "vertices": 1640,
+  "geometry_bytes": 44928,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 144256
+ },
+ "cypress": {
+  "triangles": 3626,
+  "vertices": 7737,
+  "geometry_bytes": 207444,
+  "atlas": "atlas_cypress.webp",
+  "atlas_webp_bytes": 90382,
+  "web_glb_bytes": 299956
+ },
+ "cypress_b": {
+  "triangles": 1786,
+  "vertices": 3777,
+  "geometry_bytes": 101364,
+  "atlas": "atlas_cypress.webp",
+  "atlas_webp_bytes": 90382,
+  "web_glb_bytes": 193904
+ },
+ "cypress_far": {
+  "triangles": 766,
+  "vertices": 1617,
+  "geometry_bytes": 43404,
+  "atlas": "atlas_cypress.webp",
+  "atlas_webp_bytes": 90382,
+  "web_glb_bytes": 135944
+ },
+ "hedge_low_a": {
+  "triangles": 1352,
+  "vertices": 3304,
+  "geometry_bytes": 87408,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 186760
+ },
+ "hedge_low_b": {
+  "triangles": 1368,
+  "vertices": 3336,
+  "geometry_bytes": 88272,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 187624
+ },
+ "hedge_run": {
+  "triangles": 7104,
+  "vertices": 17160,
+  "geometry_bytes": 454464,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 553980
+ },
+ "hedge_tall_a": {
+  "triangles": 1646,
+  "vertices": 3796,
+  "geometry_bytes": 100980,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 200260
+ },
+ "hedge_tall_b": {
+  "triangles": 1646,
+  "vertices": 3796,
+  "geometry_bytes": 100980,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 200260
+ },
+ "pine_hero": {
+  "triangles": 10126,
+  "vertices": 24131,
+  "geometry_bytes": 639900,
+  "atlas": "atlas_pine.webp",
+  "atlas_webp_bytes": 32390,
+  "web_glb_bytes": 674508
+ },
+ "pine_small_a": {
+  "triangles": 1064,
+  "vertices": 2304,
+  "geometry_bytes": 61680,
+  "atlas": "atlas_pine.webp",
+  "atlas_webp_bytes": 32390,
+  "web_glb_bytes": 96308
+ },
+ "pine_small_b": {
+  "triangles": 1188,
+  "vertices": 2604,
+  "geometry_bytes": 69624,
+  "atlas": "atlas_pine.webp",
+  "atlas_webp_bytes": 32390,
+  "web_glb_bytes": 104252
+ },
+ "woodland_far": {
+  "triangles": 1496,
+  "vertices": 3952,
+  "geometry_bytes": 103824,
+  "atlas": "atlas_broadleaf.webp",
+  "atlas_webp_bytes": 96854,
+  "web_glb_bytes": 202992
+ },
+ "_total": {
+  "assets": 18,
+  "geometry_bytes_all": 2979452,
+  "atlases": {
+   "atlas_broadleaf.webp": 96854,
+   "atlas_cedar.webp": 152900,
+   "atlas_cypress.webp": 90382,
+   "atlas_pine.webp": 32390
+  },
+  "atlas_bytes_all_once_each": 372526,
+  "download_if_every_asset_is_used_and_atlases_are_shared": 3351978,
+  "webp_quality": 82
+ }
+}

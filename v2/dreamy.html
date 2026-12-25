@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tennix · v2</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/tool.css">
+<link rel="stylesheet" href="css/paint.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <aside id="log"><section class="loghalf" id="logBall"></section><section class="loghalf" id="logCam"></section></aside>
+  <main>
+    <div id="views">
+      <section class="view" id="dirView">
+        <canvas id="dirCanvas"></canvas>
+        <div class="vbar">
+          <span class="vlabel">Director</span>
+          <button data-view="persp">Persp</button><button data-view="top">Top</button><button data-view="side">Side</button><button data-view="back">Back</button>
+          <button data-solo="dir" title="Fill the space">⤢</button>
+        </div>
+        <div class="selbar" id="selbar"></div>
+        <div class="showbar"><span class="vlabel">Show</span><button data-show="racket" title="Show or hide the racket in this view">Racket</button><button data-show="ball" title="Show or hide the ball, its flight line and marks in this view">Ball</button><button data-show="cam" title="Show or hide the camera, its line and frame in this view">Camera</button><button data-show="stops" title="Show or hide every dot (stops and marks) in this view">Stops</button></div>
+        <div class="tips">Click a dot to move it · ⌥-click court: bounce mark · drag: orbit · right-drag: pan</div>
+      </section>
+      <section class="view" id="shotView">
+        <div id="shotFrame"><canvas id="shotCanvas"></canvas><div class="hud" id="hudT"></div></div>
+        <div class="vbar"><span class="vlabel">Shot</span><button data-solo="shot" title="Fill the space">⤢</button><span class="vsep"></span><span class="vlabel dim">Track</span><span class="seg"><button data-track="ball" title="Keep the ball in the centre up to the bounce">Ball</button><button data-track="landing" title="Keep the landing mark (End) in the centre up to the bounce">Landing</button><button data-track="off" title="Aim with your shots">Off</button></span></div>
+        <div class="shotpad" id="shotpad"></div>
+      </section>
+    </div>
+    <div id="transport">
+      <button id="logBtn" class="panebtn"></button>
+      <button id="toStart" title="Start (Home)">⏮</button>
+      <button id="play">Play</button>
+      <label class="chk"><input type="checkbox" id="loop"> Loop</label>
+      <select id="rate"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option><option value="1.2">1.2×</option><option value="1.35">1.35×</option><option value="1.4">1.4×</option><option value="1.5">1.5×</option><option value="1.6">1.6×</option><option value="1.7">1.7×</option><option value="1.75">1.75×</option><option value="1.8">1.8×</option><option value="1.85">1.85×</option><option value="1.9">1.9×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <button id="copyT" title="Copy the playhead time">Copy time</button>
+      <span class="keys">Space play · ←/→ frame (Shift 0.1 s) · ⌘Z undo · drag bar ends and shots, Shift snaps</span>
+      <button id="panelBtn" class="panebtn"></button>
+    </div>
+    <canvas id="tl"></canvas>
+    <div id="curves"><canvas id="cvBall"></canvas><canvas id="cvCam"></canvas></div>
+  </main>
+  <aside id="panel"></aside>
+</div>
+<script>
+// The dreamy court opens as the whole thing: the painted loop, the new court, the picture to the edge, the new loop (more). Flags already in the address win.
+(function () { var q = new URLSearchParams(location.search), ch = false; [['paint', ''], ['court', 'new'], ['bare', ''], ['more', ''], ['mh', 'sprint']].forEach(function (p) { if (!q.has(p[0])) { q.set(p[0], p[1]); ch = true; } });
+  if (ch) history.replaceState(null, '', location.pathname + '?' + q.toString().replace(/=(&|$)/g, '$1')); })();
+</script>
+<script type="module" src="js/main.js"></script>
+<script type="module">
+// The dreamy court, on its own address: the loop page as it is, plus the dream world (js/paint/dream.js, dream/manifest_r5.json).
+// Nothing in paint.js is touched; this waits for the page and adds the world to it.
+const iv = setInterval(async () => { const P = window.__paint; if (!P || !P.scene || !P.renderer || !P.cam) return; clearInterval(iv);
+  const M = await import('./js/paint/dream.js'); const man = new URLSearchParams(location.search).get('dream') || 'manifest_r5.json';
+  P.dream = await M.makeDream({ scene: P.scene, renderer: P.renderer, cam: P.cam, sun: P.sun, base: new URL('dream/', document.baseURI).href, manifest: man, time: () => (P.clock ? P.clock.s : 0) }); }, 30);
+// The people who walk outside the fence are out of the dreamy court for now (his call 12-25); &walkers in the address brings them back.
+if (!new URLSearchParams(location.search).has('walkers')) setInterval(() => { let mh = null; try { mh = window.__paint && window.__paint.mh; } catch (e) { return; } // (the page's own names are not ready in its first moments)
+  if (mh) for (const w of mh.walkers) if (w.root.parent) w.root.parent.remove(w.root); }, 200); // they are loaded one by one after the players, so this keeps looking
+</script>
+
+</body>
+</html>

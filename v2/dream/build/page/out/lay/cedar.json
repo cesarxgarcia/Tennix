@@ -1,0 +1,38 @@
+{
+ "name": "cedar",
+ "file": "cedar.dpk",
+ "bytes": 21107,
+ "raw": 33144,
+ "tris": 2692,
+ "verts": 1360,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "wood_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "dark_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 21107,
+ "size": [
+  46.188,
+  21.3,
+  62.9338
+ ],
+ "box": {
+  "min": [
+   5.826,
+   0.0,
+   -31.467
+  ],
+  "max": [
+   23.094,
+   21.3,
+   -13.882
+  ]
+ }
+}

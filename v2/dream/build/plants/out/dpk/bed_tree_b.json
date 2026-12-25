@@ -1,0 +1,43 @@
+{
+ "name": "bed_tree_b",
+ "file": "bed_tree_b.dpk",
+ "bytes": 48162,
+ "raw": 77454,
+ "tris": 2361,
+ "verts": 3921,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "bed_tree_b_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "bed_tree_b_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73976
+  }
+ ],
+ "bytes_all": 122138,
+ "size": [
+  5.0753,
+  5.3988,
+  5.9599
+ ],
+ "box": {
+  "min": [
+   -2.149,
+   -0.101,
+   -2.453
+  ],
+  "max": [
+   2.538,
+   5.399,
+   2.98
+  ]
+ }
+}

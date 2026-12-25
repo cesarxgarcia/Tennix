@@ -1,0 +1,43 @@
+{
+ "name": "sentinel",
+ "file": "sentinel.dpk",
+ "bytes": 55142,
+ "raw": 79760,
+ "tris": 2146,
+ "verts": 4146,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "cypress_b_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "sentinel_atlas_cypress.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73552
+  }
+ ],
+ "bytes_all": 128694,
+ "size": [
+  2.6076,
+  9.873,
+  2.4808
+ ],
+ "box": {
+  "min": [
+   -1.304,
+   -0.127,
+   -1.24
+  ],
+  "max": [
+   1.251,
+   9.873,
+   1.204
+  ]
+ }
+}

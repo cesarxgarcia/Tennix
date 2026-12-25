@@ -1,0 +1,34 @@
+{
+ "name": "lake",
+ "file": "lake.dpk",
+ "bytes": 15255,
+ "raw": 35124,
+ "tris": 2786,
+ "verts": 1498,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "water",
+   "kind": "water"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 15255,
+ "size": [
+  40000.0,
+  -3.0,
+  40000.0
+ ],
+ "box": {
+  "min": [
+   -20000.0,
+   -3.0,
+   -20000.0
+  ],
+  "max": [
+   20000.0,
+   -3.0,
+   20000.0
+  ]
+ }
+}

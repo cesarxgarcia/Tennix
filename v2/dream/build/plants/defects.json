@@ -1,0 +1,102 @@
+{
+ "round": 2,
+ "by": "plants",
+ "defects": [
+  {
+   "id": "P1",
+   "asset": "pine_hero",
+   "severity": "minor",
+   "frames": "frame 0 at page pixels",
+   "what": "needle tufts are 8 to 11 px: they read as soft clumps, not needles (they cannot at 45 m); nearer than 25 m the tuft cards would show as cards",
+   "suggested_fix": "keep it beyond 25 m; a 1024 px atlas if a camera ever comes close"
+  },
+  {
+   "id": "P2",
+   "asset": "pine_hero",
+   "severity": "minor",
+   "frames": "whole",
+   "what": "limbs are round tubes of 6 to 8 sides: fine at 45 m, plain if seen from under the crown",
+   "suggested_fix": "none needed in this loop"
+  },
+  {
+   "id": "P3",
+   "asset": "pine_small_a",
+   "severity": "minor",
+   "frames": "nearer than 20 m",
+   "what": "tufts of 0.46 to 0.70 m read as flakes",
+   "suggested_fix": "keep beyond 20 m"
+  },
+  {
+   "id": "C1",
+   "asset": "cypress",
+   "severity": "minor",
+   "frames": "outline",
+   "what": "still a few sprays standing clear of the column",
+   "suggested_fix": "none planned"
+  },
+  {
+   "id": "H1",
+   "asset": "hedge_run",
+   "severity": "major",
+   "frames": "frames 10 to 19, the nearest scallops",
+   "what": "the loaf is smooth: no leaf relief on the surface (colour picture only, no normal picture), so within 8 m it reads as foam, not leaves",
+   "suggested_fix": "a tiling leaf normal picture on the loaf (needs the leaf shader to take one), or a 2 cm shell of small cut-outs on the nearest three scallops"
+  },
+  {
+   "id": "H2",
+   "asset": "hedge_run",
+   "severity": "minor",
+   "frames": "layout",
+   "what": "crest 1.1 m (r2 has 2.1 to 2.6 m): the layout keeps it low for the lake view",
+   "suggested_fix": "the director's call"
+  },
+  {
+   "id": "B1",
+   "asset": "bed_tree",
+   "severity": "major",
+   "frames": "frames 31 to 40",
+   "what": "the crown masses are still smooth rounded lumps under a thin fringe: softer than round 1, not yet leafy",
+   "suggested_fix": "more, smaller masses (8 to 10 of 0.6 to 1 m) or a second ring of cut-outs at the outline: about +800 triangles"
+  },
+  {
+   "id": "M1",
+   "asset": "bank_mass_b",
+   "severity": "major",
+   "frames": "frames 27 to 56, masses nearer than 15 m",
+   "what": "light and dark sit in soft broad patches and the fringe is thin: at 10 to 15 m a mass reads as a painted mound",
+   "suggested_fix": "keep the big ones 18 m and further (as planted); nearer the wall use bank_mass_a and the bed trees"
+  },
+  {
+   "id": "K1",
+   "asset": "climber_corner",
+   "severity": "minor",
+   "frames": "frames 0 to 40",
+   "what": "against the sky it is a dark shape: its green shows only with the sky fill on",
+   "suggested_fix": "live: the leaf shader's sky fill"
+  },
+  {
+   "id": "X1",
+   "asset": "all",
+   "severity": "major",
+   "frames": "all",
+   "what": "nothing of round 2 has been seen in the page: hue and darkness after the page's sun, sky fill and tone mapping are unknown; the stand-in stills use a sun 75 degrees up and a blue sky dome in EEVEE",
+   "suggested_fix": "assemble and measure; the atlases can be re-gained in one line each (gt in build_pine.py, broadleaf.py, gain_to in build_cypress.py)"
+  },
+  {
+   "id": "X2",
+   "asset": "bank",
+   "severity": "major",
+   "frames": "27-56",
+   "what": "dream/land/bank_anchors.json did not exist: the bank is planted to the round-1 bank volume (bank_planting.json), not to the stone shelves",
+   "suggested_fix": "re-seat the 31 items on the shelves when the file is there (same assets, same scales)"
+  },
+  {
+   "id": "X3",
+   "asset": "bank masses, pines on the bank",
+   "severity": "minor",
+   "frames": "27-56",
+   "what": "no ground shade for anything on the slope (a flat decal cannot lie on it)",
+   "suggested_fix": "land bakes a soft contact shade into the bank under each (T14)"
+  }
+ ]
+}

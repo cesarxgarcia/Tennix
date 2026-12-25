@@ -1,0 +1,43 @@
+{
+ "name": "bank_mass_a",
+ "file": "bank_mass_a.dpk",
+ "bytes": 11656,
+ "raw": 18260,
+ "tris": 540,
+ "verts": 904,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "bank_mass_a_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "bank_mass_a_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73976
+  }
+ ],
+ "bytes_all": 85632,
+ "size": [
+  4.6541,
+  2.053,
+  3.4098
+ ],
+ "box": {
+  "min": [
+   -2.28,
+   -0.593,
+   -1.68
+  ],
+  "max": [
+   2.327,
+   2.053,
+   1.705
+  ]
+ }
+}

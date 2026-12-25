@@ -1,0 +1,43 @@
+{
+ "name": "climber_post",
+ "file": "climber_post.dpk",
+ "bytes": 19018,
+ "raw": 26744,
+ "tris": 900,
+ "verts": 1299,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "climber_post_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "climber_post_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 1163575
+  }
+ ],
+ "bytes_all": 1182593,
+ "size": [
+  2.0046,
+  3.6601,
+  1.8097
+ ],
+ "box": {
+  "min": [
+   -1.002,
+   -0.054,
+   -0.905
+  ],
+  "max": [
+   0.846,
+   3.66,
+   0.209
+  ]
+ }
+}

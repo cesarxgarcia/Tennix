@@ -1,0 +1,29 @@
+{
+ "name": "post",
+ "file": "post.dpk",
+ "bytes": 1213,
+ "raw": 2084,
+ "tris": 80,
+ "verts": 92,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "steel",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 1213,
+ "box": {
+  "min": [
+   -0.03,
+   0.0,
+   -0.03
+  ],
+  "max": [
+   3.047,
+   3.25,
+   0.03
+  ]
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "name": "garden_left",
+ "glb_bytes": 1672424,
+ "geometry_bytes": 812391,
+ "texture_png_bytes": 857885,
+ "triangles": 10742,
+ "vertices": 31164,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "hedge": 3696,
+  "cover": 2112,
+  "slope": 1760,
+  "canopy": 2112,
+  "fringe": 1062
+ },
+ "bbox_min_m": [
+  -40.441,
+  -42.504,
+  1.53
+ ],
+ "bbox_max_m": [
+  -14.05,
+  45.117,
+  17.993
+ ],
+ "height_m": 17.99,
+ "footprint_m": [
+  26.39,
+  87.62
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf_dark.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.85,
+ "species": "terraced garden: clipped hedge lines (bay / holm oak), low ground cover, holm-oak canopy on the crest",
+ "budget_class": "one of a kind, built in place",
+ "front": "faces the court (+x)",
+ "origin": "page origin: built where it stands on land's shelves (bank_anchors.json), z -42 to 42",
+ "atlas_shared_with": "hedge",
+ "blend_bytes": 1638228
+}

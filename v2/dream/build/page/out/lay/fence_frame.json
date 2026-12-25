@@ -1,0 +1,34 @@
+{
+ "name": "fence_frame",
+ "file": "fence_frame.dpk",
+ "bytes": 6283,
+ "raw": 19164,
+ "tris": 832,
+ "verts": 1536,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "steel_std",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 6283,
+ "size": [
+  18.36,
+  3.03,
+  36.63
+ ],
+ "box": {
+  "min": [
+   -9.18,
+   0.0,
+   -18.315
+  ],
+  "max": [
+   9.18,
+   3.03,
+   18.315
+  ]
+ }
+}

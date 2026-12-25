@@ -1,0 +1,46 @@
+{
+ "name": "olive_b",
+ "glb_bytes": 468160,
+ "geometry_bytes": 129878,
+ "texture_png_bytes": 336258,
+ "triangles": 2334,
+ "vertices": 4828,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 80,
+  "limb": 432,
+  "core": 800,
+  "card": 1022
+ },
+ "bbox_min_m": [
+  -1.879,
+  -1.952,
+  -0.208
+ ],
+ "bbox_max_m": [
+  2.31,
+  2.433,
+  3.947
+ ],
+ "height_m": 4.15,
+ "footprint_m": [
+  4.19,
+  4.39
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_olive.png",
+ "texture_px": [
+  512,
+  512
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.75,
+ "species": "olive (Olea europaea)",
+ "budget_class": "repeated small tree",
+ "front": "any side; turn and scale 0.85 to 1.15",
+ "origin": "centre of the trunk at ground level",
+ "layout": "a few on the lowest shelf of the left garden",
+ "blend_bytes": 552918
+}

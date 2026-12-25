@@ -1,0 +1,108 @@
+{
+ "note": "land agent's part of the recipe, ROUND 2: files in land/out/ (packed by live/tools/export.py with export.SHARE = True: one copy of each picture) and the far picture. Places are the scene's own (nothing instanced). Page metres. All faces look up or outward (round 1's faced down).",
+ "backdrop": {
+  "id": "far_picture",
+  "file": "../far/backdrop.webp",
+  "json": "../far/backdrop.json",
+  "reflect": true,
+  "far": true,
+  "fog": false,
+  "bearing_deg": [
+   -62.0,
+   138.0
+  ],
+  "elev_deg": [
+   -2.2,
+   16.6
+  ],
+  "eye": [
+   0,
+   1.7,
+   0
+  ],
+  "size": [
+   4096,
+   384
+  ],
+  "bytes": 111198,
+  "note": "painted for the page's grade (live/backdrop_grade.json): draw exactly as in round 1 (unlit, file colours, no film curve, no fog). NEW: it holds the far water below the shores, so it must be drawn OVER the page's water (sky, water, far picture, near)."
+ },
+ "pictures": {
+  "ground_color.webp": 198462,
+  "wall_atlas_color.webp": 51358,
+  "wall_atlas_normal.webp": 139000
+ },
+ "assets": [
+  {
+   "id": "terrace",
+   "file": "terrace.dpk",
+   "kind": "std",
+   "cast": false,
+   "note": "terrace top (lit live): both paths with gravel now up to the fence foot, far gravel strip, bed soil, cedar floor, back lawn, the shelf under the left path; court rectangle left open; y = -0.004",
+   "bytes": 1125
+  },
+  {
+   "id": "lower_terrace",
+   "file": "lower_terrace.dpk",
+   "kind": "baked",
+   "note": "lawn at y = -6 (layout poly), mown in 0.9 m bands, worn patches, planting soil at the wall feet; NO villa (removed)",
+   "bytes": 384
+  },
+  {
+   "id": "lake_lawn",
+   "file": "lake_lawn.dpk",
+   "kind": "baked",
+   "note": "NEW: lawn shelf x 13..23, z -13..+1 at y = -1.0 for the parasols and loungers (land/bank_anchors.json lake_lawn); its wall and kerb are in retaining_far",
+   "bytes": 345
+  },
+  {
+   "id": "slope",
+   "file": "slope.dpk",
+   "kind": "baked",
+   "note": "the bank from y = -6 down under the water; pebble strand painted along the shore",
+   "bytes": 15349
+  },
+  {
+   "id": "hillside",
+   "file": "hillside.dpk",
+   "kind": "baked",
+   "note": "NEW, REPLACES green_bank: the floor of the wooded hillside: three shelves and a 36 degree slope to the crest (6 to 13 m), litter and ground-cover colours; to be planted (land/bank_anchors.json)",
+   "bytes": 23427
+  },
+  {
+   "id": "upper_land",
+   "file": "upper_land.dpk",
+   "kind": "baked",
+   "note": "meadow from the crest straight back 150 m (no folds now)",
+   "bytes": 14579
+  },
+  {
+   "id": "wall_left",
+   "file": "wall_left.dpk",
+   "kind": "baked",
+   "note": "three dry-stone walls: the first 2.4/3.0 m on the layout's foot line, the second up to 1.5 m and the third up to 1.3 m on the shelves; capstones; an earth-splashed band at each foot; warmer stone",
+   "bytes": 143769
+  },
+  {
+   "id": "retaining_far",
+   "file": "retaining_far.dpk",
+   "kind": "baked",
+   "note": "the terrace's 6 m retaining walls with coping 3 cm proud, plus the lake lawn's 5 m wall and kerb",
+   "bytes": 84373
+  },
+  {
+   "id": "lake",
+   "file": "lake.dpk",
+   "kind": "water",
+   "far": true,
+   "fog": false,
+   "note": "unchanged; see land/lake/WATER.md",
+   "bytes": 6639
+  }
+ ],
+ "removed_since_round_1": [
+  "green_bank.dpk",
+  "villa_roof.dpk"
+ ],
+ "bytes_total": 790008
+}

@@ -1,0 +1,38 @@
+{
+ "name": "pots_left",
+ "file": "pots_left.dpk",
+ "bytes": 9074,
+ "raw": 17788,
+ "tris": 1416,
+ "verts": 720,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "roof_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "plant_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 9074,
+ "size": [
+  24.02,
+  0.95,
+  24.98
+ ],
+ "box": {
+  "min": [
+   -12.01,
+   0.0,
+   -12.49
+  ],
+  "max": [
+   -11.43,
+   0.95,
+   3.29
+  ]
+ }
+}

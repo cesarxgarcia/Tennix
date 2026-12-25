@@ -1,0 +1,43 @@
+{
+ "name": "cypress_far",
+ "file": "cypress_far.dpk",
+ "bytes": 22349,
+ "raw": 33124,
+ "tris": 906,
+ "verts": 1696,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "cypress_far_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "cypress_far_atlas_cypress.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73552
+  }
+ ],
+ "bytes_all": 95901,
+ "size": [
+  2.3569,
+  11.273,
+  2.4145
+ ],
+ "box": {
+  "min": [
+   -1.178,
+   -0.105,
+   -1.207
+  ],
+  "max": [
+   1.12,
+   11.273,
+   1.076
+  ]
+ }
+}

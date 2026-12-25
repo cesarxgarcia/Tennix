@@ -1,0 +1,235 @@
+{
+ "far": 30000,
+ "assets": [
+  {
+   "id": "terrace",
+   "file": "terrace.dpk",
+   "receive": true
+  },
+  {
+   "id": "far_strip",
+   "file": "far_strip.dpk",
+   "receive": true
+  },
+  {
+   "id": "path_right",
+   "file": "path_right.dpk",
+   "receive": true
+  },
+  {
+   "id": "path_right_to_cedar",
+   "file": "path_right_to_cedar.dpk",
+   "receive": true
+  },
+  {
+   "id": "path_left",
+   "file": "path_left.dpk",
+   "receive": true
+  },
+  {
+   "id": "back_lawn",
+   "file": "back_lawn.dpk",
+   "receive": true
+  },
+  {
+   "id": "edge_right",
+   "file": "edge_right.dpk",
+   "receive": true
+  },
+  {
+   "id": "bed_left",
+   "file": "bed_left.dpk",
+   "receive": true
+  },
+  {
+   "id": "retaining_far",
+   "file": "retaining_far.dpk"
+  },
+  {
+   "id": "lower_terrace",
+   "file": "lower_terrace.dpk"
+  },
+  {
+   "id": "slope",
+   "file": "slope.dpk"
+  },
+  {
+   "id": "path_left_shelf",
+   "file": "path_left_shelf.dpk"
+  },
+  {
+   "id": "wall_left_back",
+   "file": "wall_left_back.dpk"
+  },
+  {
+   "id": "upper_land",
+   "file": "upper_land.dpk"
+  },
+  {
+   "id": "hedge_back",
+   "file": "hedge_back.dpk"
+  },
+  {
+   "id": "cedar_bench",
+   "file": "cedar_bench.dpk"
+  },
+  {
+   "id": "bench_left",
+   "file": "bench_left.dpk"
+  },
+  {
+   "id": "cliff",
+   "file": "cliff.dpk"
+  },
+  {
+   "id": "cliff_spur",
+   "file": "cliff_spur.dpk"
+  },
+  {
+   "id": "hedge",
+   "file": "hedge.dpk",
+   "cast": true
+  },
+  {
+   "id": "villa_roof",
+   "file": "villa_roof.dpk"
+  },
+  {
+   "id": "umbrellas",
+   "file": "umbrellas.dpk"
+  },
+  {
+   "id": "cedar",
+   "file": "cedar.dpk",
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "bed_trees",
+   "file": "bed_trees.dpk",
+   "cast": true,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "pines_top",
+   "file": "pines_top.dpk",
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "pots_right",
+   "file": "pots_right.dpk",
+   "cast": true,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "pots_left",
+   "file": "pots_left.dpk",
+   "cast": true,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "fence_frame",
+   "file": "fence_frame.dpk",
+   "of": "fence",
+   "cast": true,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "climbers",
+   "file": "climbers.dpk",
+   "of": "fence",
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "lake",
+   "file": "lake.dpk",
+   "fog": false,
+   "far": true,
+   "instances": [
+    [
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "far_picture",
+   "file": "far_picture.dpk",
+   "fog": false,
+   "far": true,
+   "phase": 0
+  },
+  {
+   "id": "cypress_pair",
+   "file": "cone.dpk"
+  },
+  {
+   "id": "sentinel",
+   "file": "cone.dpk",
+   "cast": true
+  },
+  {
+   "id": "fence",
+   "file": "bay.dpk",
+   "use": "bays"
+  }
+ ]
+}

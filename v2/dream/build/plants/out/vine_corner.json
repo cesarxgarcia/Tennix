@@ -1,0 +1,46 @@
+{
+ "name": "vine_corner",
+ "glb_bytes": 1443560,
+ "geometry_bytes": 325704,
+ "texture_png_bytes": 1115620,
+ "triangles": 4580,
+ "vertices": 12426,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "fringe": 1314,
+  "body": 1386,
+  "column": 1880
+ },
+ "bbox_min_m": [
+  2.535,
+  9.985,
+  -0.056
+ ],
+ "bbox_max_m": [
+  9.829,
+  18.945,
+  3.344
+ ],
+ "height_m": 3.4,
+ "footprint_m": [
+  7.29,
+  8.96
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.8,
+ "species": "climber on a fence, grown from the ground up (star jasmine / ivy look): a bushy body at the foot, columns up the posts, loose trails",
+ "budget_class": "one of a kind, built in place",
+ "front": "both sides",
+ "origin": "page origin: built where it stands, far right corner of the fence at (9.145, 0, -18.285); 6.6 m along the far fence, 8.4 m along the right fence",
+ "sprays": 657,
+ "atlas_shared_with": "hedge",
+ "blend_bytes": 1476416
+}

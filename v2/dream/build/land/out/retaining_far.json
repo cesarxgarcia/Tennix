@@ -1,0 +1,51 @@
+{
+ "name": "retaining_far",
+ "file": "retaining_far.dpk",
+ "bytes": 84373,
+ "raw": 202780,
+ "tris": 5806,
+ "verts": 10463,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "stone",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "wall_atlas_color.webp",
+   "size": [
+    1024,
+    512
+   ],
+   "bytes": 51358
+  },
+  {
+   "file": "wall_atlas_normal.webp",
+   "size": [
+    1024,
+    512
+   ],
+   "bytes": 139000
+  }
+ ],
+ "bytes_all": 274731,
+ "size": [
+  46.0873,
+  0.0563,
+  120.0
+ ],
+ "box": {
+  "min": [
+   -9.244,
+   -6.0,
+   -60.0
+  ],
+  "max": [
+   23.044,
+   0.056,
+   60.0
+  ]
+ }
+}

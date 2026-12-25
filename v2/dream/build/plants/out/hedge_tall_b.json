@@ -1,0 +1,66 @@
+{
+ "name": "hedge_tall_b",
+ "glb_bytes": 1218952,
+ "geometry_bytes": 100980,
+ "texture_png_bytes": 1115620,
+ "triangles": 1646,
+ "vertices": 3796,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "hull": 504,
+  "end": 56,
+  "card": 966,
+  "shoot": 70,
+  "foot": 50
+ },
+ "bbox_min_m": [
+  -2.813,
+  -0.909,
+  -0.123
+ ],
+ "bbox_max_m": [
+  2.815,
+  0.907,
+  3.022
+ ],
+ "height_m": 3.15,
+ "footprint_m": [
+  5.63,
+  1.82
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.7,
+ "species": "clipped evergreen hedge (privet / hornbeam look)",
+ "budget_class": "repeated module",
+ "atlas_shared_with": "climbers, woodland, bed tree",
+ "layout": "not in layout.json: the 2.1 to 2.6 m hedge of r2",
+ "tiles": "end to end along x; alternate A and B and mirror",
+ "module_length_m": 5.0,
+ "crests_m": [
+  2.74,
+  2.52,
+  2.68
+ ],
+ "dips_m": [
+  1.95,
+  2.01,
+  1.99,
+  1.95
+ ],
+ "scallop_lengths_m": [
+  1.57,
+  1.59,
+  1.85
+ ],
+ "front": "-y (Blender) = +z (glTF) faces the court; the other face has 100% of the sprays",
+ "origin": "ground, middle of the length, middle of the depth",
+ "blend_bytes": 1301641
+}

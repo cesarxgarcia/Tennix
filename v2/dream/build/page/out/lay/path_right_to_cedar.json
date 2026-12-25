@@ -1,0 +1,34 @@
+{
+ "name": "path_right_to_cedar",
+ "file": "path_right_to_cedar.dpk",
+ "bytes": 359,
+ "raw": 636,
+ "tris": 12,
+ "verts": 24,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "path_std",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 359,
+ "size": [
+  23.1,
+  0.03,
+  59.0
+ ],
+ "box": {
+  "min": [
+   9.45,
+   0.0,
+   -29.5
+  ],
+  "max": [
+   11.55,
+   0.03,
+   -17.0
+  ]
+ }
+}

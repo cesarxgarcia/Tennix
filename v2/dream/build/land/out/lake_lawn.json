@@ -1,0 +1,43 @@
+{
+ "name": "lake_lawn",
+ "file": "lake_lawn.dpk",
+ "bytes": 345,
+ "raw": 536,
+ "tris": 2,
+ "verts": 4,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "ground",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "ground_color.webp",
+   "size": [
+    2048,
+    2048
+   ],
+   "bytes": 198462
+  }
+ ],
+ "bytes_all": 198807,
+ "size": [
+  46.0,
+  -1.0,
+  26.0
+ ],
+ "box": {
+  "min": [
+   13.0,
+   -1.0,
+   -13.0
+  ],
+  "max": [
+   23.0,
+   -1.0,
+   1.0
+  ]
+ }
+}

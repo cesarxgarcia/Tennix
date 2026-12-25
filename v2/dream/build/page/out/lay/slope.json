@@ -1,0 +1,34 @@
+{
+ "name": "slope",
+ "file": "slope.dpk",
+ "bytes": 576,
+ "raw": 940,
+ "tris": 20,
+ "verts": 38,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "ground_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 576,
+ "size": [
+  84.0,
+  -6.0,
+  146.0
+ ],
+ "box": {
+  "min": [
+   -31.0,
+   -18.5,
+   -73.0
+  ],
+  "max": [
+   42.0,
+   -6.0,
+   60.0
+  ]
+ }
+}

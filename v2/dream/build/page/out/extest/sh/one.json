@@ -1,0 +1,43 @@
+{
+ "name": "one",
+ "file": "one.dpk",
+ "bytes": 262,
+ "raw": 412,
+ "tris": 2,
+ "verts": 4,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "one",
+   "kind": "std"
+  }
+ ],
+ "textures": [
+  {
+   "file": "small_alpha.webp",
+   "size": [
+    256,
+    256
+   ],
+   "bytes": 54654
+  }
+ ],
+ "bytes_all": 54916,
+ "size": [
+  2.0,
+  0.0,
+  2.0
+ ],
+ "box": {
+  "min": [
+   -1.0,
+   0.0,
+   -1.0
+  ],
+  "max": [
+   1.0,
+   0.0,
+   1.0
+  ]
+ }
+}

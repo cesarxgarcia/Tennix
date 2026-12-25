@@ -1,0 +1,34 @@
+{
+ "name": "climbers",
+ "file": "climbers.dpk",
+ "bytes": 19210,
+ "raw": 31908,
+ "tris": 2616,
+ "verts": 1320,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "plant_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 19210,
+ "size": [
+  19.41,
+  3.0,
+  37.69
+ ],
+ "box": {
+  "min": [
+   -9.605,
+   0.0,
+   -18.845
+  ],
+  "max": [
+   9.705,
+   3.0,
+   0.41
+  ]
+ }
+}

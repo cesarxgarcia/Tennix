@@ -1,0 +1,43 @@
+{
+ "name": "olive_b",
+ "file": "olive_b.dpk",
+ "bytes": 47249,
+ "raw": 73184,
+ "tris": 2334,
+ "verts": 3664,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "olive_b_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "olive_atlas_olive.webp",
+   "size": [
+    512,
+    512
+   ],
+   "bytes": 24880
+  }
+ ],
+ "bytes_all": 72127,
+ "size": [
+  4.6193,
+  3.9466,
+  4.8665
+ ],
+ "box": {
+  "min": [
+   -1.879,
+   -0.208,
+   -2.433
+  ],
+  "max": [
+   2.31,
+   3.947,
+   1.952
+  ]
+ }
+}

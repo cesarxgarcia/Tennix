@@ -1,0 +1,403 @@
+{
+ "note": "Page coordinates (x, y up, z). Planted to the layout bank volume used in plants/loopcam2.py (wall top y 2.6 at x -14.2, rising 0.38 per metre toward -x): land/bank_anchors.json did not exist when this was made. scale multiplies the asset; h is the wanted height. Masses are sunk by 0.5 to 1 m.",
+ "bank": [
+  {
+   "asset": "bank_mass_a",
+   "at": [
+    -15.27,
+    2.51,
+    -23.12
+   ],
+   "scale": 1.13,
+   "rot": 81
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -15.33,
+    2.53,
+    -19.05
+   ],
+   "scale": 0.9,
+   "rot": 295
+  },
+  {
+   "asset": "bank_mass_a",
+   "at": [
+    -16.38,
+    2.93,
+    -13.95
+   ],
+   "scale": 0.99,
+   "rot": 100
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -16.44,
+    2.95,
+    -9.98
+   ],
+   "scale": 1.05,
+   "rot": 199
+  },
+  {
+   "asset": "bank_mass_a",
+   "at": [
+    -15.54,
+    2.61,
+    -4.47
+   ],
+   "scale": 1.09,
+   "rot": 356
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -17.18,
+    3.23,
+    -0.57
+   ],
+   "scale": 1.08,
+   "rot": 15
+  },
+  {
+   "asset": "bank_mass_a",
+   "at": [
+    -16.26,
+    2.88,
+    2.95
+   ],
+   "scale": 1.04,
+   "rot": 330
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -16.26,
+    2.88,
+    7.71
+   ],
+   "scale": 1.05,
+   "rot": 89
+  },
+  {
+   "asset": "bank_mass_a",
+   "at": [
+    -17.1,
+    3.2,
+    11.18
+   ],
+   "scale": 1.11,
+   "rot": 72
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -19.34,
+    3.75,
+    -24.99
+   ],
+   "scale": 1.0,
+   "rot": 96
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    -20.17,
+    4.07,
+    -17.88
+   ],
+   "scale": 1.2,
+   "rot": 230
+  },
+  {
+   "asset": "bank_mass_d",
+   "at": [
+    -21.26,
+    4.48,
+    -11.16
+   ],
+   "scale": 1.11,
+   "rot": 182
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -20.56,
+    4.22,
+    -4.08
+   ],
+   "scale": 1.13,
+   "rot": 21
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    -20.66,
+    4.25,
+    1.65
+   ],
+   "scale": 1.0,
+   "rot": 293
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -18.96,
+    3.61,
+    7.36
+   ],
+   "scale": 1.13,
+   "rot": 217
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    -19.74,
+    3.91,
+    13.79
+   ],
+   "scale": 1.0,
+   "rot": 158
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    -26.55,
+    6.29,
+    -23.79
+   ],
+   "scale": 1.29,
+   "rot": 77
+  },
+  {
+   "asset": "bank_mass_d",
+   "at": [
+    -26.02,
+    6.09,
+    -16.01
+   ],
+   "scale": 1.26,
+   "rot": 238
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    -24.6,
+    5.55,
+    -10.02
+   ],
+   "scale": 1.28,
+   "rot": 325
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    -26.42,
+    6.24,
+    -2.57
+   ],
+   "scale": 1.06,
+   "rot": 334
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    -26.33,
+    6.21,
+    4.82
+   ],
+   "scale": 1.27,
+   "rot": 230
+  },
+  {
+   "asset": "bank_mass_d",
+   "at": [
+    -25.82,
+    6.02,
+    12.27
+   ],
+   "scale": 1.12,
+   "rot": 86
+  },
+  {
+   "asset": "cypress_far",
+   "at": [
+    -18.6,
+    3.87,
+    -13.5
+   ],
+   "h": 7.5,
+   "rot": 315
+  },
+  {
+   "asset": "cypress_far",
+   "at": [
+    -19.4,
+    4.18,
+    -11.9
+   ],
+   "h": 9.0,
+   "rot": 168
+  },
+  {
+   "asset": "cypress_far",
+   "at": [
+    -23.5,
+    5.73,
+    3.5
+   ],
+   "h": 8.5,
+   "rot": 197
+  },
+  {
+   "asset": "pine_small_a",
+   "at": [
+    -24.5,
+    6.21,
+    -22.0
+   ],
+   "h": 8.0,
+   "rot": 0
+  },
+  {
+   "asset": "pine_small_b",
+   "at": [
+    -22.0,
+    5.26,
+    -16.5
+   ],
+   "h": 7.0,
+   "rot": 77
+  },
+  {
+   "asset": "pine_small_a",
+   "at": [
+    -28.5,
+    7.73,
+    -1.5
+   ],
+   "h": 7.6,
+   "rot": 154
+  },
+  {
+   "asset": "pine_small_b",
+   "at": [
+    -32.0,
+    9.06,
+    6.5
+   ],
+   "h": 8.2,
+   "rot": 231
+  },
+  {
+   "asset": "pine_small_a",
+   "at": [
+    -30.0,
+    8.3,
+    13.0
+   ],
+   "h": 6.8,
+   "rot": 308
+  },
+  {
+   "asset": "pine_small_b",
+   "at": [
+    -34.5,
+    10.01,
+    -27.0
+   ],
+   "h": 7.4,
+   "rot": 385
+  }
+ ],
+ "offered": [
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    20.9,
+    -0.3,
+    -20.5
+   ],
+   "scale": 0.8,
+   "rot": 40,
+   "why": "DP-03: hides the lowest 3 m of the pine trunk"
+  },
+  {
+   "asset": "bank_mass_d",
+   "at": [
+    16.6,
+    -6.3,
+    -13.2
+   ],
+   "scale": 1.22,
+   "rot": 10,
+   "why": "DP-05: crowns rising from the lower shelf, far group"
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    18.4,
+    -6.3,
+    -11.2
+   ],
+   "scale": 1.3,
+   "rot": 200,
+   "why": "DP-05"
+  },
+  {
+   "asset": "bank_mass_d",
+   "at": [
+    17.4,
+    -6.3,
+    8.2
+   ],
+   "scale": 1.2,
+   "rot": 120,
+   "why": "DP-05: near group"
+  },
+  {
+   "asset": "bank_mass_c",
+   "at": [
+    19.6,
+    -6.3,
+    10.0
+   ],
+   "scale": 1.35,
+   "rot": 300,
+   "why": "DP-05"
+  },
+  {
+   "asset": "bank_mass_b",
+   "at": [
+    15.6,
+    -6.3,
+    10.6
+   ],
+   "scale": 1.5,
+   "rot": 80,
+   "why": "DP-05"
+  }
+ ],
+ "pine": {
+  "asset": "pine_hero (element cedar)",
+  "at": [
+   22,
+   0,
+   -21
+  ],
+  "h": 15.0,
+  "rot": 200
+ },
+ "climber": {
+  "asset": "climber_corner",
+  "at": [
+   9.145,
+   0,
+   -18.285
+  ],
+  "rot": 0,
+  "note": "the wire run goes toward -x along the far fence; the only climber on the fence"
+ }
+}

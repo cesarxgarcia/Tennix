@@ -1,0 +1,34 @@
+{
+ "name": "people",
+ "file": "people.dpk",
+ "bytes": 443864,
+ "raw": 860796,
+ "tris": 32696,
+ "verts": 55349,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "people_v",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 443864,
+ "size": [
+  30.2148,
+  4.6119,
+  29.4105
+ ],
+ "box": {
+  "min": [
+   -15.107,
+   3.168,
+   -14.705
+  ],
+  "max": [
+   -14.13,
+   4.612,
+   -12.467
+  ]
+ }
+}

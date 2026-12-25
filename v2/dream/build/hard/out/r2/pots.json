@@ -1,0 +1,34 @@
+{
+ "name": "pots",
+ "file": "pots.dpk",
+ "bytes": 145917,
+ "raw": 258876,
+ "tris": 12274,
+ "verts": 11547,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hard_matte",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 145917,
+ "size": [
+  24.046,
+  1.5444,
+  35.157
+ ],
+ "box": {
+  "min": [
+   -12.023,
+   -0.004,
+   -12.771
+  ],
+  "max": [
+   11.676,
+   1.544,
+   17.578
+  ]
+ }
+}

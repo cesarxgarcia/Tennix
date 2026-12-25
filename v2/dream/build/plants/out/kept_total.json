@@ -1,0 +1,17 @@
+{
+ "assets": 12,
+ "copies": 28,
+ "triangles_all_copies": 49560,
+ "dpk_bytes": 716816,
+ "atlases_shared": {
+  "atlas_broadleaf.webp": 96854,
+  "atlas_pine.webp": 32390,
+  "atlas_cypress.webp": 90382
+ },
+ "atlas_bytes_shared": 219626,
+ "atlas_bytes_as_exported_one_copy_per_asset": 949440,
+ "decal_bytes": 112416,
+ "draw_calls_one_per_asset": 12,
+ "download_bytes_shared_atlases": 1048858,
+ "download_bytes_as_exported": 1778672
+}

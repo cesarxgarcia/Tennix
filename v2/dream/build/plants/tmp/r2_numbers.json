@@ -1,0 +1,141 @@
+{
+ "pine": {
+  "min_luminance_all_texels": 0.231,
+  "min_luminance_opaque": 0.231,
+  "share_under_12pct": 0.0,
+  "mean_opaque_hex": "#5e6042",
+  "hue_deg": 63,
+  "saturation": 0.31
+ },
+ "cypress": {
+  "min_luminance_all_texels": 0.167,
+  "min_luminance_opaque": 0.167,
+  "share_under_12pct": 0.0,
+  "mean_opaque_hex": "#575941",
+  "hue_deg": 65,
+  "saturation": 0.28
+ },
+ "broadleaf": {
+  "min_luminance_all_texels": 0.213,
+  "min_luminance_opaque": 0.213,
+  "share_under_12pct": 0.0,
+  "mean_opaque_hex": "#696e48",
+  "hue_deg": 67,
+  "saturation": 0.35
+ },
+ "stand_in_stills": {
+  "pine_crown_share_under_lum25": 0.0,
+  "pine_crown_lum_p5_p50_p95": [
+   30,
+   56,
+   118
+  ],
+  "cypress_share_under_lum25": 0.0,
+  "cypress_lum_p5_p50_p95": [
+   47,
+   74,
+   149
+  ],
+  "bed_tree_share_under_lum25": 0.0,
+  "bed_tree_lum_p5_p50_p95": [
+   29,
+   64,
+   149
+  ],
+  "bank_mass_c_share_under_lum25": 0.0,
+  "bank_mass_c_lum_p5_p50_p95": [
+   36,
+   90,
+   148
+  ]
+ },
+ "decals": {
+  "cypress_far_h0.json": {
+   "px": 256,
+   "size_m": 5.583,
+   "bytes": 5594
+  },
+  "pine_small_a_h0.json": {
+   "px": 256,
+   "size_m": 10.187,
+   "bytes": 8182
+  },
+  "bed_tree_b_h0.json": {
+   "px": 256,
+   "size_m": 7.871,
+   "bytes": 7498
+  },
+  "pine_small_b_h0.json": {
+   "px": 256,
+   "size_m": 8.743,
+   "bytes": 7990
+  },
+  "cypress_b_h0.json": {
+   "px": 256,
+   "size_m": 5.339,
+   "bytes": 5848
+  },
+  "bed_tree_h0.json": {
+   "px": 256,
+   "size_m": 7.352,
+   "bytes": 7888
+  },
+  "cypress_h0.json": {
+   "px": 256,
+   "size_m": 5.487,
+   "bytes": 5776
+  },
+  "pine_hero_h0.json": {
+   "px": 512,
+   "size_m": 18.148,
+   "bytes": 28212
+  }
+ },
+ "vertex_colour_floor": 0.42,
+ "bytes": {
+  "dpk_all": 857073,
+  "atlases_once_each": {
+   "broadleaf.webp": 73976,
+   "pine.webp": 36238,
+   "cypress.webp": 73552
+  },
+  "atlases_as_exported": 1143106,
+  "decals": 76988,
+  "total_shared": 1117827
+ },
+ "copies": {
+  "bank_mass_a": 5,
+  "bank_mass_b": 10,
+  "bank_mass_c": 8,
+  "bank_mass_d": 5,
+  "cypress_far": 4,
+  "pine_small_a": 3,
+  "pine_small_b": 3,
+  "pine_hero": 1,
+  "hedge_run": 1,
+  "cypress": 1,
+  "cypress_b": 2,
+  "bed_tree": 2,
+  "bed_tree_b": 1,
+  "climber_corner": 1,
+  "climber_wall": 3
+ },
+ "triangles_each": {
+  "bank_mass_a": 540,
+  "bank_mass_b": 1700,
+  "bank_mass_c": 1920,
+  "bank_mass_d": 1669,
+  "cypress_far": 906,
+  "pine_small_a": 1756,
+  "pine_small_b": 1756,
+  "pine_hero": 9908,
+  "hedge_run": 4190,
+  "cypress": 4426,
+  "cypress_b": 2146,
+  "bed_tree": 2736,
+  "bed_tree_b": 2361,
+  "climber_corner": 914,
+  "climber_wall": 928
+ },
+ "triangles_all_copies": 91912
+}

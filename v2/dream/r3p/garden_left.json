@@ -1,0 +1,43 @@
+{
+ "name": "garden_left",
+ "file": "garden_left.dpk",
+ "bytes": 208839,
+ "raw": 420036,
+ "tris": 10742,
+ "verts": 22188,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "garden_left_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "garden_left_atlas_broadleaf_dark.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 61228
+  }
+ ],
+ "bytes_all": 270067,
+ "size": [
+  80.8813,
+  17.9934,
+  90.2336
+ ],
+ "box": {
+  "min": [
+   -40.441,
+   1.53,
+   -45.117
+  ],
+  "max": [
+   -14.05,
+   17.993,
+   42.504
+  ]
+ }
+}

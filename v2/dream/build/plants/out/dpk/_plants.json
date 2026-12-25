@@ -1,0 +1,138 @@
+{
+ "hedge": {
+  "source": "hedge_run",
+  "files": {
+   "hedge.dpk": 73882,
+   "hedge_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 4190
+ },
+ "cedar": {
+  "source": "pine_hero",
+  "files": {
+   "cedar.dpk": 232675,
+   "cedar_atlas_pine.webp": 36238
+  },
+  "triangles": 9908
+ },
+ "cypress_pair": {
+  "source": "cypress",
+  "files": {
+   "cypress_pair.dpk": 111629,
+   "cypress_pair_atlas_cypress.webp": 73552
+  },
+  "triangles": 4426
+ },
+ "sentinel": {
+  "source": "cypress_b",
+  "files": {
+   "sentinel.dpk": 55142,
+   "sentinel_atlas_cypress.webp": 73552
+  },
+  "triangles": 2146
+ },
+ "bed_trees": {
+  "source": "bed_tree",
+  "files": {
+   "bed_trees.dpk": 55784,
+   "bed_trees_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 2736
+ },
+ "bed_tree_b": {
+  "source": "bed_tree_b",
+  "files": {
+   "bed_tree_b.dpk": 48162,
+   "bed_tree_b_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 2361
+ },
+ "pines_top": {
+  "source": "pine_small_a",
+  "files": {
+   "pines_top.dpk": 38914,
+   "pines_top_atlas_pine.webp": 36238
+  },
+  "triangles": 1756
+ },
+ "pine_small_b": {
+  "source": "pine_small_b",
+  "files": {
+   "pine_small_b.dpk": 38482,
+   "pine_small_b_atlas_pine.webp": 36238
+  },
+  "triangles": 1756
+ },
+ "cypress_far": {
+  "source": "cypress_far",
+  "files": {
+   "cypress_far.dpk": 22349,
+   "cypress_far_atlas_cypress.webp": 73552
+  },
+  "triangles": 906
+ },
+ "climber_corner": {
+  "source": "climber_corner",
+  "files": {
+   "climber_corner.dpk": 17841,
+   "climber_corner_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 914
+ },
+ "climber_wall": {
+  "source": "climber_wall",
+  "files": {
+   "climber_wall.dpk": 19977,
+   "climber_wall_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 928
+ },
+ "bank_mass_a": {
+  "source": "bank_mass_a",
+  "files": {
+   "bank_mass_a.dpk": 11656,
+   "bank_mass_a_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 540
+ },
+ "bank_mass_b": {
+  "source": "bank_mass_b",
+  "files": {
+   "bank_mass_b.dpk": 32045,
+   "bank_mass_b_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 1700
+ },
+ "bank_mass_c": {
+  "source": "bank_mass_c",
+  "files": {
+   "bank_mass_c.dpk": 39259,
+   "bank_mass_c_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 1920
+ },
+ "bank_mass_d": {
+  "source": "bank_mass_d",
+  "files": {
+   "bank_mass_d.dpk": 29815,
+   "bank_mass_d_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 1669
+ },
+ "hedge_low_a": {
+  "source": "hedge_low_a",
+  "files": {
+   "hedge_low_a.dpk": 14839,
+   "hedge_low_a_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 854
+ },
+ "hedge_low_b": {
+  "source": "hedge_low_b",
+  "files": {
+   "hedge_low_b.dpk": 14622,
+   "hedge_low_b_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 844
+ }
+}

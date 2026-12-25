@@ -1,0 +1,43 @@
+{
+ "name": "hedge_run",
+ "file": "hedge_run.dpk",
+ "bytes": 186497,
+ "raw": 253052,
+ "tris": 19698,
+ "verts": 10340,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hedge_t",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "hedge_run_hedge_run.webp",
+   "size": [
+    8192,
+    512
+   ],
+   "bytes": 2144390
+  }
+ ],
+ "bytes_all": 2330887,
+ "size": [
+  25.7814,
+  1.1794,
+  43.4
+ ],
+ "box": {
+  "min": [
+   11.337,
+   0.0,
+   -15.4
+  ],
+  "max": [
+   12.891,
+   1.179,
+   21.7
+  ]
+ }
+}

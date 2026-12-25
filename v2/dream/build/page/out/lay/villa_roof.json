@@ -1,0 +1,38 @@
+{
+ "name": "villa_roof",
+ "file": "villa_roof.dpk",
+ "bytes": 577,
+ "raw": 1244,
+ "tris": 20,
+ "verts": 42,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "roof_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "pale_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 577,
+ "size": [
+  59.0,
+  2.4,
+  27.0
+ ],
+ "box": {
+  "min": [
+   20.5,
+   -6.0,
+   5.5
+  ],
+  "max": [
+   29.5,
+   2.4,
+   13.5
+  ]
+ }
+}

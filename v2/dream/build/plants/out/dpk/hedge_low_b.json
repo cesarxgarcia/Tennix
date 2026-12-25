@@ -1,0 +1,43 @@
+{
+ "name": "hedge_low_b",
+ "file": "hedge_low_b.dpk",
+ "bytes": 14622,
+ "raw": 24356,
+ "tris": 844,
+ "verts": 1171,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hedge_low_b_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "hedge_low_b_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73976
+  }
+ ],
+ "bytes_all": 88598,
+ "size": [
+  6.2776,
+  1.1563,
+  1.642
+ ],
+ "box": {
+  "min": [
+   -3.139,
+   -0.08,
+   -0.818
+  ],
+  "max": [
+   3.047,
+   1.156,
+   0.821
+  ]
+ }
+}

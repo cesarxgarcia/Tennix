@@ -1,0 +1,46 @@
+{
+ "name": "broadleaf_near",
+ "glb_bytes": 1337788,
+ "geometry_bytes": 220080,
+ "texture_png_bytes": 1115620,
+ "triangles": 3928,
+ "vertices": 8188,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 72,
+  "limb": 396,
+  "lump": 960,
+  "card": 2500
+ },
+ "bbox_min_m": [
+  -7.993,
+  -6.764,
+  -0.15
+ ],
+ "bbox_max_m": [
+  6.513,
+  5.879,
+  13.063
+ ],
+ "height_m": 13.21,
+ "footprint_m": [
+  14.51,
+  12.64
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.8,
+ "species": "mixed broadleaf woodland (lime, hornbeam, holm oak look)",
+ "atlas_shared_with": "hedge, climbers",
+ "budget_class": "repeated tree, near (<= 6000 triangles here; drop cards to reach 4000)",
+ "front": "any side",
+ "origin": "centre of the trunk at ground level",
+ "blend_bytes": 1425494
+}

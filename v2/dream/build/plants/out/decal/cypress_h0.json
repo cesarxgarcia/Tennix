@@ -1,0 +1,18 @@
+{
+ "asset": "cypress",
+ "heading_deg": 0.0,
+ "px": 256,
+ "size_m": 5.487,
+ "centre_from_the_trunk_page_xz": [
+  -0.376,
+  -0.878
+ ],
+ "picture": "seen from straight above; up in the picture = page -z (the far end), right = page +x",
+ "sun": "75 degrees up, 30 degrees from +z toward +x",
+ "use": "lay flat on the ground, its middle at the trunk + centre_from_the_trunk, size_m square; scale it with the plant. It fits only this heading: for another, run this script with key:heading. alpha = share of the sun the plant stops",
+ "file": "cypress_h0_shade.webp",
+ "bytes": 5776,
+ "mean_shade": 0.094,
+ "deepest": 0.62,
+ "alpha_at_the_border": 2
+}

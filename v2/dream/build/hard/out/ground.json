@@ -1,0 +1,358 @@
+{
+ "glb_bytes": 957272,
+ "modules": [
+  {
+   "name": "path_4m",
+   "verts": 75,
+   "tris": 112,
+   "materials": [
+    "hard_path"
+   ],
+   "front": "runs along x; no front",
+   "footprint": "4.0 x 2.1 m (setts 0.115 m each side), top of the gravel 6 to 13 mm above y = 0, setts 28 mm; repeats along x",
+   "size_xyz_page": [
+    4.0,
+    0.078,
+    2.1
+   ]
+  },
+  {
+   "name": "strip_far_4m",
+   "verts": 452,
+   "tris": 852,
+   "materials": [
+    "hard_path",
+    "hard_stone"
+   ],
+   "front": "the fence is on -y of this module (+z of the page); the edge of the terrace on the other side",
+   "footprint": "4.0 x 1.095 m: gravel 0.65 m, coping slabs 0.445 m, flush (top 20 mm above y = 0); repeats along x",
+   "size_xyz_page": [
+    4.0,
+    0.073,
+    1.095
+   ]
+  },
+  {
+   "name": "wall_3m",
+   "verts": 798,
+   "tris": 1432,
+   "materials": [
+    "hard_stone"
+   ],
+   "front": "faces both ways; runs along x",
+   "footprint": "3.0 x 0.47 m, 0.61 m high (wall 0.42 m thick, six coping stones 0.40 to 0.58 m long, 55 mm thick, overhang 25 mm); repeats along x; origin mid-length on the ground",
+   "size_xyz_page": [
+    3.0,
+    0.613,
+    0.48
+   ]
+  },
+  {
+   "name": "steps_5",
+   "verts": 865,
+   "tris": 1516,
+   "materials": [
+    "hard_stone"
+   ],
+   "front": "you climb toward -z of the page (here +y); the foot of the flight is at the origin",
+   "footprint": "1.6 m wide, 1.63 m long, rises 0.75 m in five steps of 0.15 x 0.32",
+   "size_xyz_page": [
+    1.6,
+    0.75,
+    1.64
+   ]
+  },
+  {
+   "name": "bench_stone",
+   "verts": 252,
+   "tris": 492,
+   "materials": [
+    "hard_stone"
+   ],
+   "front": "long side faces +-z of the page",
+   "footprint": "1.8 x 0.5 m, seat 0.45 m high; origin mid-seat on the ground",
+   "size_xyz_page": [
+    1.8,
+    0.451,
+    0.5
+   ]
+  }
+ ],
+ "dpk": [
+  {
+   "name": "path_4m",
+   "file": "path_4m.dpk",
+   "bytes": 1298,
+   "raw": 2808,
+   "tris": 112,
+   "verts": 105,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_path",
+     "kind": "std"
+    }
+   ],
+   "textures": [
+    {
+     "file": "hard_path_col.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 112694
+    },
+    {
+     "file": "hard_path_n.webp",
+     "size": [
+      512,
+      256
+     ],
+     "bytes": 30828
+    }
+   ],
+   "bytes_all": 144820,
+   "size": [
+    4.0,
+    0.028,
+    2.1
+   ],
+   "box": {
+    "min": [
+     -2.0,
+     -0.05,
+     -1.05
+    ],
+    "max": [
+     2.0,
+     0.028,
+     1.05
+    ]
+   }
+  },
+  {
+   "name": "strip_far_4m",
+   "file": "strip_far_4m.dpk",
+   "bytes": 9176,
+   "raw": 17124,
+   "tris": 852,
+   "verts": 692,
+   "draws": 2,
+   "materials": [
+    {
+     "name": "hard_path",
+     "kind": "std"
+    },
+    {
+     "name": "hard_stone",
+     "kind": "std"
+    }
+   ],
+   "textures": [
+    {
+     "file": "hard_path_col.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 112694
+    },
+    {
+     "file": "hard_path_n.webp",
+     "size": [
+      512,
+      256
+     ],
+     "bytes": 30828
+    },
+    {
+     "file": "hard_wall_atlas_color.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 61008
+    },
+    {
+     "file": "hard_wall_atlas_normal.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 157256
+    }
+   ],
+   "bytes_all": 370962,
+   "size": [
+    4.0,
+    0.0214,
+    2.1901
+   ],
+   "box": {
+    "min": [
+     -2.0,
+     -0.052,
+     -1.095
+    ],
+    "max": [
+     2.0,
+     0.021,
+     0.0
+    ]
+   }
+  },
+  {
+   "name": "wall_3m",
+   "file": "wall_3m.dpk",
+   "bytes": 16524,
+   "raw": 26480,
+   "tris": 1432,
+   "verts": 1086,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_stone",
+     "kind": "std"
+    }
+   ],
+   "textures": [
+    {
+     "file": "hard_wall_atlas_color.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 61008
+    },
+    {
+     "file": "hard_wall_atlas_normal.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 157256
+    }
+   ],
+   "bytes_all": 234788,
+   "size": [
+    3.0,
+    0.6126,
+    0.4813
+   ],
+   "box": {
+    "min": [
+     -1.5,
+     0.0,
+     -0.239
+    ],
+    "max": [
+     1.5,
+     0.613,
+     0.241
+    ]
+   }
+  },
+  {
+   "name": "steps_5",
+   "file": "steps_5.dpk",
+   "bytes": 17015,
+   "raw": 28816,
+   "tris": 1516,
+   "verts": 1199,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_stone",
+     "kind": "std"
+    }
+   ],
+   "textures": [
+    {
+     "file": "hard_wall_atlas_color.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 61008
+    },
+    {
+     "file": "hard_wall_atlas_normal.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 157256
+    }
+   ],
+   "bytes_all": 235279,
+   "size": [
+    1.6001,
+    0.7505,
+    3.22
+   ],
+   "box": {
+    "min": [
+     -0.8,
+     0.0,
+     -1.61
+    ],
+    "max": [
+     0.8,
+     0.75,
+     0.03
+    ]
+   }
+  },
+  {
+   "name": "bench_stone",
+   "file": "bench_stone.dpk",
+   "bytes": 6260,
+   "raw": 9876,
+   "tris": 492,
+   "verts": 400,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_stone",
+     "kind": "std"
+    }
+   ],
+   "textures": [
+    {
+     "file": "hard_wall_atlas_color.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 61008
+    },
+    {
+     "file": "hard_wall_atlas_normal.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 157256
+    }
+   ],
+   "bytes_all": 224524,
+   "size": [
+    1.8,
+    0.4506,
+    0.5
+   ],
+   "box": {
+    "min": [
+     -0.9,
+     0.0,
+     -0.25
+    ],
+    "max": [
+     0.9,
+     0.451,
+     0.25
+    ]
+   }
+  }
+ ]
+}

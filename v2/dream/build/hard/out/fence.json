@@ -1,0 +1,375 @@
+{
+ "glb_bytes": 670648,
+ "modules": [
+  {
+   "name": "fence_bay",
+   "verts": 621,
+   "tris": 1090,
+   "materials": [
+    "hard_paint",
+    "hard_weave"
+   ],
+   "front": "the court is on -z of the page (the mesh hangs on that face of the posts); the run goes along x",
+   "footprint": "3.0475 x 0.15 m, 3.07 m high at the posts, the top line hangs 36 mm (bay) or 52 mm (bay_b) at mid-bay; origin mid-bay on the ground; carries ONE post, at x = -1.524: close a run with fence_post or fence_corner",
+   "size_xyz_page": [
+    3.123,
+    3.061,
+    0.15
+   ]
+  },
+  {
+   "name": "fence_bay_b",
+   "verts": 653,
+   "tris": 1138,
+   "materials": [
+    "hard_paint",
+    "hard_weave"
+   ],
+   "front": "the court is on -z of the page (the mesh hangs on that face of the posts); the run goes along x",
+   "footprint": "3.0475 x 0.15 m, 3.07 m high at the posts, the top line hangs 36 mm (bay) or 52 mm (bay_b) at mid-bay; origin mid-bay on the ground; carries ONE post, at x = -1.524: close a run with fence_post or fence_corner",
+   "size_xyz_page": [
+    3.123,
+    3.061,
+    0.15
+   ]
+  },
+  {
+   "name": "fence_span",
+   "verts": 209,
+   "tris": 352,
+   "materials": [
+    "hard_paint",
+    "hard_weave"
+   ],
+   "front": "as fence_bay",
+   "footprint": "as fence_bay but with NO post: for the bay that starts at a corner post or at a gate post (the top line hangs 44 mm)",
+   "size_xyz_page": [
+    3.049,
+    3.021,
+    0.071
+   ]
+  },
+  {
+   "name": "fence_post",
+   "verts": 412,
+   "tris": 738,
+   "materials": [
+    "hard_paint"
+   ],
+   "front": "as fence_bay",
+   "footprint": "a line post alone, origin at its foot",
+   "size_xyz_page": [
+    0.15,
+    3.061,
+    0.15
+   ]
+  },
+  {
+   "name": "fence_corner",
+   "verts": 1272,
+   "tris": 2126,
+   "materials": [
+    "hard_paint"
+   ],
+   "front": "runs leave along +x and along -z of the page; the court lies between them",
+   "footprint": "origin at the post foot; rods reach 3.0 m along each run",
+   "size_xyz_page": [
+    3.091,
+    3.123,
+    3.091
+   ]
+  },
+  {
+   "name": "fence_gate",
+   "verts": 1694,
+   "tris": 2930,
+   "materials": [
+    "hard_paint",
+    "hard_weave"
+   ],
+   "front": "as fence_bay; the opening is at the -x end; the leaf swings away from the court (+y here, -z... of the page when unturned) and stands 12 degrees open",
+   "footprint": "3.0475 x 0.40 m; clear opening 1.2 m wide and 2.1 m high from x = -1.486 to -0.286; carries the hinge post at x = -1.524 in place of the line post. Right fence (page x = +9.145): turn like a bay. Left fence: mirror it along its run (scale x = -1) so the opening lies at the low-z end",
+   "size_xyz_page": [
+    3.138,
+    3.123,
+    0.392
+   ]
+  },
+  {
+   "name": "fence_gate_l",
+   "verts": 1694,
+   "tris": 2930,
+   "materials": [
+    "hard_paint",
+    "hard_weave"
+   ],
+   "front": "MIRRORED for the left fence: the opening is at the +x end, no post at -x (put fence_post there, and fence_span after it); as fence_bay; the opening is at the -x end; the leaf swings away from the court (+y here, -z... of the page when unturned) and stands 12 degrees open",
+   "footprint": "3.0475 x 0.40 m; clear opening 1.2 m wide and 2.1 m high from x = -1.486 to -0.286; carries the hinge post at x = -1.524 in place of the line post. Right fence (page x = +9.145): turn like a bay. Left fence: mirror it along its run (scale x = -1) so the opening lies at the low-z end",
+   "size_xyz_page": [
+    3.138,
+    3.123,
+    0.392
+   ]
+  }
+ ],
+ "dpk": [
+  {
+   "name": "fence_bay",
+   "file": "fence_bay.dpk",
+   "bytes": 11831,
+   "raw": 26588,
+   "tris": 1090,
+   "verts": 1199,
+   "draws": 2,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    },
+    {
+     "name": "hard_chain",
+     "kind": "chain"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 11831,
+   "size": [
+    3.1975,
+    3.0605,
+    0.15
+   ],
+   "box": {
+    "min": [
+     -1.599,
+     -0.0,
+     -0.075
+    ],
+    "max": [
+     1.524,
+     3.061,
+     0.075
+    ]
+   }
+  },
+  {
+   "name": "fence_bay_b",
+   "file": "fence_bay_b.dpk",
+   "bytes": 12328,
+   "raw": 27392,
+   "tris": 1138,
+   "verts": 1231,
+   "draws": 2,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    },
+    {
+     "name": "hard_chain",
+     "kind": "chain"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 12328,
+   "size": [
+    3.1975,
+    3.0605,
+    0.15
+   ],
+   "box": {
+    "min": [
+     -1.599,
+     -0.0,
+     -0.075
+    ],
+    "max": [
+     1.525,
+     3.061,
+     0.075
+    ]
+   }
+  },
+  {
+   "name": "fence_span",
+   "file": "fence_span.dpk",
+   "bytes": 3982,
+   "raw": 8352,
+   "tris": 352,
+   "verts": 337,
+   "draws": 2,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    },
+    {
+     "name": "hard_chain",
+     "kind": "chain"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 3982,
+   "size": [
+    3.0491,
+    3.056,
+    0.1007
+   ],
+   "box": {
+    "min": [
+     -1.525,
+     0.035,
+     -0.021
+    ],
+    "max": [
+     1.525,
+     3.056,
+     0.05
+    ]
+   }
+  },
+  {
+   "name": "fence_post",
+   "file": "fence_post.dpk",
+   "bytes": 8044,
+   "raw": 18660,
+   "tris": 738,
+   "verts": 862,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 8044,
+   "size": [
+    0.15,
+    3.0605,
+    0.15
+   ],
+   "box": {
+    "min": [
+     -0.075,
+     -0.0,
+     -0.075
+    ],
+    "max": [
+     0.075,
+     3.061,
+     0.075
+    ]
+   }
+  },
+  {
+   "name": "fence_corner",
+   "file": "fence_corner.dpk",
+   "bytes": 18558,
+   "raw": 47516,
+   "tris": 2126,
+   "verts": 2144,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 18558,
+   "size": [
+    6.0012,
+    3.123,
+    6.0012
+   ],
+   "box": {
+    "min": [
+     -0.09,
+     -0.0,
+     -3.001
+    ],
+    "max": [
+     3.001,
+     3.123,
+     0.09
+    ]
+   }
+  },
+  {
+   "name": "fence_gate",
+   "file": "fence_gate.dpk",
+   "bytes": 28449,
+   "raw": 68600,
+   "tris": 2930,
+   "verts": 3134,
+   "draws": 2,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    },
+    {
+     "name": "hard_chain",
+     "kind": "chain"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 28449,
+   "size": [
+    3.2275,
+    3.123,
+    0.605
+   ],
+   "box": {
+    "min": [
+     -1.614,
+     -0.0,
+     -0.302
+    ],
+    "max": [
+     1.525,
+     3.123,
+     0.09
+    ]
+   }
+  },
+  {
+   "name": "fence_gate_l",
+   "file": "fence_gate_l.dpk",
+   "bytes": 28472,
+   "raw": 68596,
+   "tris": 2930,
+   "verts": 3134,
+   "draws": 2,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    },
+    {
+     "name": "hard_chain",
+     "kind": "chain"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 28472,
+   "size": [
+    3.2275,
+    3.123,
+    0.605
+   ],
+   "box": {
+    "min": [
+     -1.525,
+     -0.0,
+     -0.302
+    ],
+    "max": [
+     1.614,
+     3.123,
+     0.09
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "name": "terrace",
+ "file": "terrace.dpk",
+ "bytes": 106310,
+ "raw": 238636,
+ "tris": 19620,
+ "verts": 10047,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "stone",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 106310,
+ "box": {
+  "min": [
+   -70.0,
+   -8.0,
+   -95.0
+  ],
+  "max": [
+   80.0,
+   8.526,
+   60.0
+  ]
+ }
+}

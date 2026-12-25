@@ -1,0 +1,43 @@
+{
+ "name": "climber_wall",
+ "file": "climber_wall.dpk",
+ "bytes": 19977,
+ "raw": 31332,
+ "tris": 928,
+ "verts": 1575,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "climber_wall_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "climber_wall_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73976
+  }
+ ],
+ "bytes_all": 93953,
+ "size": [
+  3.7488,
+  0.723,
+  1.0912
+ ],
+ "box": {
+  "min": [
+   -1.846,
+   -1.168,
+   -0.546
+  ],
+  "max": [
+   1.874,
+   0.723,
+   0.45
+  ]
+ }
+}

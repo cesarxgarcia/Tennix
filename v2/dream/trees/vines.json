@@ -1,0 +1,34 @@
+{
+ "name": "vines",
+ "file": "vines.dpk",
+ "bytes": 2333695,
+ "raw": 3707172,
+ "tris": 82284,
+ "verts": 226611,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "vines_v",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 2333695,
+ "size": [
+  19.0915,
+  3.2823,
+  37.3686
+ ],
+ "box": {
+  "min": [
+   -9.546,
+   -0.033,
+   -18.669
+  ],
+  "max": [
+   9.536,
+   3.282,
+   18.684
+  ]
+ }
+}

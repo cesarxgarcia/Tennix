@@ -1,0 +1,34 @@
+{
+ "name": "tree_a",
+ "file": "tree_a.dpk",
+ "bytes": 4117,
+ "raw": 5916,
+ "tris": 348,
+ "verts": 239,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "tree_a_leaf",
+   "kind": "std"
+  },
+  {
+   "name": "tree_a_bark",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 4117,
+ "box": {
+  "min": [
+   -2.244,
+   0.0,
+   -2.343
+  ],
+  "max": [
+   2.448,
+   6.481,
+   2.495
+  ]
+ },
+ "glb_bytes": 8568
+}

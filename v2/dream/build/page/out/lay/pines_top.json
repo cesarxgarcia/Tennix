@@ -1,0 +1,38 @@
+{
+ "name": "pines_top",
+ "file": "pines_top.dpk",
+ "bytes": 16643,
+ "raw": 28752,
+ "tris": 2320,
+ "verts": 1180,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "wood_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "dark_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 16643,
+ "size": [
+  52.62,
+  21.0,
+  55.62
+ ],
+ "box": {
+  "min": [
+   -26.31,
+   6.0,
+   -27.81
+  ],
+  "max": [
+   -14.19,
+   21.0,
+   8.11
+  ]
+ }
+}

@@ -1,0 +1,399 @@
+{
+ "terrace": {
+  "name": "terrace",
+  "file": "terrace.dpk",
+  "bytes": 106310,
+  "raw": 238636,
+  "tris": 19620,
+  "verts": 10047,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 106310,
+  "box": {
+   "min": [
+    -70.0,
+    -8.0,
+    -95.0
+   ],
+   "max": [
+    80.0,
+    8.526,
+    60.0
+   ]
+  }
+ },
+ "lake": {
+  "name": "lake",
+  "file": "lake.dpk",
+  "bytes": 228,
+  "raw": 340,
+  "tris": 2,
+  "verts": 4,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "water",
+    "kind": "water"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 228,
+  "box": {
+   "min": [
+    -2400.0,
+    -5.0,
+    -2400.0
+   ],
+   "max": [
+    2400.0,
+    -5.0,
+    2400.0
+   ]
+  }
+ },
+ "shore": {
+  "name": "shore",
+  "file": "shore.dpk",
+  "bytes": 21386,
+  "raw": 29568,
+  "tris": 2688,
+  "verts": 1455,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "hills",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 21386,
+  "box": {
+   "min": [
+    -2119.929,
+    -7.0,
+    -2119.716
+   ],
+   "max": [
+    2120.0,
+    492.526,
+    1499.066
+   ]
+  }
+ },
+ "bay": {
+  "name": "bay",
+  "file": "bay.dpk",
+  "bytes": 263,
+  "raw": 376,
+  "tris": 2,
+  "verts": 4,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "wire",
+    "kind": "chain"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 263,
+  "box": {
+   "min": [
+    -1.524,
+    0.04,
+    0.0
+   ],
+   "max": [
+    1.524,
+    3.2,
+    0.0
+   ]
+  }
+ },
+ "post": {
+  "name": "post",
+  "file": "post.dpk",
+  "bytes": 1213,
+  "raw": 2084,
+  "tris": 80,
+  "verts": 92,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "steel",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 1213,
+  "box": {
+   "min": [
+    -0.03,
+    0.0,
+    -0.03
+   ],
+   "max": [
+    3.047,
+    3.25,
+    0.03
+   ]
+  }
+ },
+ "tree_a": {
+  "name": "tree_a",
+  "file": "tree_a.dpk",
+  "bytes": 4117,
+  "raw": 5916,
+  "tris": 348,
+  "verts": 239,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "tree_a_leaf",
+    "kind": "std"
+   },
+   {
+    "name": "tree_a_bark",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 4117,
+  "box": {
+   "min": [
+    -2.244,
+    0.0,
+    -2.343
+   ],
+   "max": [
+    2.448,
+    6.481,
+    2.495
+   ]
+  },
+  "glb_bytes": 8568
+ },
+ "tree_b": {
+  "name": "tree_b",
+  "file": "tree_b.dpk",
+  "bytes": 947,
+  "raw": 1524,
+  "tris": 36,
+  "verts": 44,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "tree_b_leaf",
+    "kind": "std"
+   },
+   {
+    "name": "tree_b_bark",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 947,
+  "box": {
+   "min": [
+    -2.074,
+    0.0,
+    -2.278
+   ],
+   "max": [
+    1.927,
+    6.481,
+    2.045
+   ]
+  }
+ },
+ "hedge": {
+  "name": "hedge",
+  "file": "hedge.dpk",
+  "bytes": 19989,
+  "raw": 30092,
+  "tris": 2640,
+  "verts": 1547,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "hedge_leaf",
+    "kind": "std"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 19989,
+  "box": {
+   "min": [
+    11.673,
+    0.0,
+    -21.285
+   ],
+   "max": [
+    12.727,
+    1.442,
+    21.285
+   ]
+  }
+ },
+ "tree_a_bk": {
+  "name": "tree_a_bk",
+  "file": "tree_a_bk.dpk",
+  "bytes": 4575,
+  "raw": 6692,
+  "tris": 348,
+  "verts": 239,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "tree_a_leaf.001",
+    "kind": "baked"
+   },
+   {
+    "name": "tree_a_bark.001",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 4575,
+  "box": {
+   "min": [
+    -2.244,
+    0.0,
+    -2.343
+   ],
+   "max": [
+    2.448,
+    6.481,
+    2.495
+   ]
+  }
+ },
+ "tree_b_bk": {
+  "name": "tree_b_bk",
+  "file": "tree_b_bk.dpk",
+  "bytes": 1021,
+  "raw": 1712,
+  "tris": 36,
+  "verts": 44,
+  "draws": 2,
+  "materials": [
+   {
+    "name": "tree_b_leaf.001",
+    "kind": "baked"
+   },
+   {
+    "name": "tree_b_bark.001",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 1021,
+  "box": {
+   "min": [
+    -2.074,
+    0.0,
+    -2.278
+   ],
+   "max": [
+    1.927,
+    6.481,
+    2.045
+   ]
+  }
+ },
+ "hedge_bk": {
+  "name": "hedge_bk",
+  "file": "hedge_bk.dpk",
+  "bytes": 21769,
+  "raw": 34768,
+  "tris": 2640,
+  "verts": 1547,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "hedge_leaf.001",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 21769,
+  "box": {
+   "min": [
+    11.673,
+    0.0,
+    -21.285
+   ],
+   "max": [
+    12.727,
+    1.442,
+    21.285
+   ]
+  }
+ },
+ "shore_bk": {
+  "name": "shore_bk",
+  "file": "shore_bk.dpk",
+  "bytes": 23266,
+  "raw": 33968,
+  "tris": 2688,
+  "verts": 1455,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "hills.001",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 23266,
+  "box": {
+   "min": [
+    -2119.929,
+    -7.0,
+    -2119.716
+   ],
+   "max": [
+    2120.0,
+    492.526,
+    1499.066
+   ]
+  }
+ },
+ "terrace_bk": {
+  "name": "terrace_bk",
+  "file": "terrace_bk.dpk",
+  "bytes": 107171,
+  "raw": 238648,
+  "tris": 19620,
+  "verts": 10047,
+  "draws": 1,
+  "materials": [
+   {
+    "name": "stone.001",
+    "kind": "baked"
+   }
+  ],
+  "textures": [],
+  "bytes_all": 107171,
+  "box": {
+   "min": [
+    -70.0,
+    -8.0,
+    -95.0
+   ],
+   "max": [
+    80.0,
+    8.526,
+    60.0
+   ]
+  }
+ },
+ "shade": {
+  "bytes": 11014
+ }
+}

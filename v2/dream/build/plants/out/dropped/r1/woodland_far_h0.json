@@ -1,0 +1,18 @@
+{
+ "asset": "woodland_far",
+ "heading_deg": 0.0,
+ "px": 512,
+ "size_m": 25.404,
+ "centre_from_the_trunk_page_xz": [
+  -0.069,
+  -0.335
+ ],
+ "picture": "seen from straight above; up in the picture = page -z (the far end), right = page +x",
+ "sun": "75 degrees up, 30 degrees from +z toward +x",
+ "use": "lay flat on the ground, its middle at the trunk + centre_from_the_trunk, size_m square; scale it with the plant. It fits only this heading: for another, run this script with key:heading. alpha = share of the sun the plant stops",
+ "file": "woodland_far_h0_shade.webp",
+ "bytes": 33460,
+ "mean_shade": 0.258,
+ "deepest": 1.0,
+ "alpha_at_the_border": 3
+}

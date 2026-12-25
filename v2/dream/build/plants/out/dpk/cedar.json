@@ -1,0 +1,43 @@
+{
+ "name": "cedar",
+ "file": "cedar.dpk",
+ "bytes": 232675,
+ "raw": 330792,
+ "tris": 9908,
+ "verts": 16924,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "pine_hero_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "cedar_atlas_pine.webp",
+   "size": [
+    512,
+    512
+   ],
+   "bytes": 36238
+  }
+ ],
+ "bytes_all": 268913,
+ "size": [
+  14.6645,
+  15.3241,
+  14.6012
+ ],
+ "box": {
+  "min": [
+   -5.56,
+   -0.198,
+   -6.43
+  ],
+  "max": [
+   7.332,
+   15.324,
+   7.301
+  ]
+ }
+}

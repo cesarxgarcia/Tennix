@@ -1,0 +1,48 @@
+# make_notes2.py (round 2): notes/<asset>.md, defects.json and tmp/table_r2.md from the build stats, the export report and tmp/r2_numbers.json.   python3 make_notes2.py
+import json, os, glob
+H = os.path.dirname(os.path.abspath(__file__)); R = json.load(open(H + '/tmp/r2_numbers.json')); P = json.load(open(H + '/out/dpk/_plants.json')); dpk = {v['source']: (k, v['files']) for k, v in P.items() if k[0] != '_'}
+dec = {json.load(open(p))['asset']: json.load(open(p)) for p in glob.glob(H + '/out/decal/*.json')}
+# asset: (script, now 1-5 in stand-in light, ceiling live, what changed in round 2, [defects (id, severity, where, what, fix)])
+J = {
+ 'pine_hero': ('build_pine.py', 4, 4.5, 'Rebuilt (T03, DP-03, DP-09). 13 flat plates (2.5 to 3.9 m wide, about 3 to 1) in an umbrella cap with sky between them; each plate fed by its own branch through two forks (trunk, 4 limbs and a leader, 13 branches, 39 twigs); trunk 0.8 m at chest height (0.93 m at 0.5 m, wider at the flare) with plated bark, four root buttresses, a lean and an S; 3,350 needle tufts of 0.40 to 0.60 m from three pictures, lit by normals bent out from each plate; no pale dabs, no balls.',
+   [('P1', 'minor', 'frame 0 at page pixels', 'needle tufts are 8 to 11 px: they read as soft clumps, not needles (they cannot at 45 m); nearer than 25 m the tuft cards would show as cards', 'keep it beyond 25 m; a 1024 px atlas if a camera ever comes close'),
+    ('P2', 'minor', 'whole', 'limbs are round tubes of 6 to 8 sides: fine at 45 m, plain if seen from under the crown', 'none needed in this loop')]),
+ 'pine_small_a': ('build_pine.py', 3, 3.5, 'Same build as the hero, 6 plates, 450 tufts. For the top of the wooded bank, 20 m and further.', [('P3', 'minor', 'nearer than 20 m', 'tufts of 0.46 to 0.70 m read as flakes', 'keep beyond 20 m')]),
+ 'pine_small_b': ('build_pine.py', 3, 3.5, 'Second shape (6 plates, one side open).', []),
+ 'cypress': ('build_cypress.py', 4, 4, 'Edges: 1,900 smaller sprays (0.40 to 0.75 m, were 0.50 to 0.95) so the outline is fine-toothed, not flat layers (cold review 2.5). Olive, shade side floored.', [('C1', 'minor', 'outline', 'still a few sprays standing clear of the column', 'none planned')]),
+ 'cypress_b': ('build_cypress.py', 4, 4, 'As cypress; the shouldered one (sentinel).', []),
+ 'cypress_far': ('build_cypress.py', 3.5, 3.5, 'As cypress, 340 sprays; the spires on the bank.', []),
+ 'hedge_run': ('build_hedge.py', 3.5, 4, 'Rebuilt (T07, DP-17). A clipped loaf with a drawn scallop curve (3 cm of noise, was 7), battered sides, top 0.9 m; twelve scallops 2.57 to 3.50 m long, neighbours 10% or more apart, dips still at the posts; the leaf picture is on the loaf itself; cut-outs only as a fine fringe (0.14 to 0.22 m) on the top line, the foot and the ends. Top-to-side contrast is in the colour: lit top 1.0, sides 0.44 to 0.54 of it.',
+   [('H1', 'major', 'frames 10 to 19, the nearest scallops', 'the loaf is smooth: no leaf relief on the surface (colour picture only, no normal picture), so within 8 m it reads as foam, not leaves', 'a tiling leaf normal picture on the loaf (needs the leaf shader to take one), or a 2 cm shell of small cut-outs on the nearest three scallops'),
+    ('H2', 'minor', 'layout', 'crest 1.1 m (r2 has 2.1 to 2.6 m): the layout keeps it low for the lake view', 'the director\'s call')]),
+ 'hedge_low_a': ('build_hedge.py', 3.5, 4, 'Same surface as hedge_run; 6.1 m module. Not placed in round 1.', []), 'hedge_low_b': ('build_hedge.py', 3.5, 4, 'Second module.', []),
+ 'bed_tree': ('build_woodland.py', 3, 3.5, 'Rebuilt (T13). A stem that forks at 1.8 m into 4 limbs you can follow into the crown; 5 uneven masses with gaps; sprays of 0.40 to 0.60 m seated on them; no hanging strands; olive.', [('B1', 'major', 'frames 31 to 40', 'the crown masses are still smooth rounded lumps under a thin fringe: softer than round 1, not yet leafy', 'more, smaller masses (8 to 10 of 0.6 to 1 m) or a second ring of cut-outs at the outline: about +800 triangles')]),
+ 'bed_tree_b': ('build_woodland.py', 3, 3.5, 'Second shape (3 limbs, 5.2 m). New.', []),
+ 'bank_mass_a': ('build_woodland.py', 3, 3.5, 'New (DP-02, T14). Low mound 4.6 m wide, 2 m tall. One smooth skin over all its lumps (no hidden insides), leaf picture on the skin, dark seams baked where lumps meet, sprays seated on it; open underneath, to be sunk 0.3 to 1 m.', []),
+ 'bank_mass_b': ('build_woodland.py', 3, 3.5, 'New. Round crown 7 m wide, 3.8 m tall.', [('M1', 'major', 'frames 27 to 56, masses nearer than 15 m', 'light and dark sit in soft broad patches and the fringe is thin: at 10 to 15 m a mass reads as a painted mound', 'keep the big ones 18 m and further (as planted); nearer the wall use bank_mass_a and the bed trees')]),
+ 'bank_mass_c': ('build_woodland.py', 3, 3.5, 'New. Two crowns grown together, 11.4 m wide, 6.1 m tall.', []), 'bank_mass_d': ('build_woodland.py', 3, 3.5, 'New. Upright crown 5.6 m wide, 7.2 m tall: the taller trees of the skyline and the crowns rising from the lower shelf.', []),
+ 'climber_corner': ('build_climber.py', 3.5, 3.5, 'New (T04, DP-04): the ONE climber on the fence. Bare twined stems from the ground, patchy up the 3.0 m post, a bunch 0.7 m wide at the top, then 2.8 m along the top wire toward -x, thick and thin by turns; 0.13 m deep on the court side.', [('K1', 'minor', 'frames 0 to 40', 'against the sky it is a dark shape: its green shows only with the sky fill on', 'live: the leaf shader\'s sky fill')]),
+ 'climber_wall': ('build_climber.py', 3, 3.5, 'The hanging strands are gone (they read as bead curtains); a mound on the wall top with leafy tongues down the face.', []),
+}
+NOT = {'climber_post': 'removed by the director (three mid-fence climbers out); the corner post takes climber_corner', 'climber_rail': 'not placed: no rail run kept', 'woodland_far': 'superseded by bank_mass_a to d', 'broadleaf_near': 'not placed', 'hedge_tall_a': 'not placed (layout keeps the hedge low)', 'hedge_tall_b': 'not placed', 'cedar': 'swapped out for the stone pine in round 1'}
+os.makedirs(H + '/notes', exist_ok=True); alld = []; rows = []
+for k, (script, now, can, what, defs) in J.items():
+    st = json.load(open(H + '/out/' + k + '.json')); n = R['copies'].get(k, 0)
+    L = ['# ' + k, '', 'Round 2. ' + what, '', '- Build: `%s` -> `out/%s.glb`, `out/%s.blend`, stats `out/%s.json`; sheet `sheets/%s.jpg`' % (script, k, k, k, k), '- Species: ' + st.get('species', ''), '- Origin: ' + st.get('origin', ''), '- Front: ' + st.get('front', ''),
+         '- Triangles %d (%s); vertices %d; height %.2f m; 1 material, 1 draw call' % (st['triangles'], ', '.join('%s %d' % kv for kv in st['triangles_by_part'].items()), st['vertices'], st['height_m']), '- Copies in the round-2 planting: %d' % n]
+    if k in dpk: L.append('- Page files (live/tools/export.py): `out/dpk/%s.dpk` and its atlas: %s' % (dpk[k][0], ', '.join('%s %d B' % kv for kv in dpk[k][1].items())))
+    if k in dec: d = dec[k]; L.append('- Ground shade: `out/decal/%s`, %d px for %.2f m square, %d B, blue-grey #3a4660, alpha never above 0.62; its middle sits at the trunk + %s (page x, z); heading 0 only' % (d['file'], d['px'], d['size_m'], d['bytes'], d['centre_from_the_trunk_page_xz']))
+    L += ['- %s: %s' % (x, st[x]) for x in ('budget_class', 'layout', 'use', 'plates', 'trunk_m', 'crown_width_m', 'clear_under_crown_m', 'scallop_lengths_m', 'crests_m', 'dips_m') if x in st]
+    L += ['- Colour: atlas texels never under 17% luminance, vertex colours never under 0.42, tints at 45% of their round-1 strength (the hue is in the atlas)', '- Rank: now %s of 5 in stand-in light (not seen in the page), ceiling live %s' % (now, can), '', '## Defects I see', '']
+    for d in defs: alld.append(dict(id=d[0], asset=k, severity=d[1], frames=d[2], what=d[3], suggested_fix=d[4])); L.append('- %s (%s; %s): %s. Fix: %s.' % d)
+    if not defs: L.append('- none beyond its family\'s')
+    open(H + '/notes/' + k + '.md', 'w').write('\n'.join(L) + '\n'); rows.append('| %s | %d | %d | %d | %s | %s |' % (k, st['triangles'], n, st['triangles'] * n, now, can))
+for k, why in NOT.items():
+    p = H + '/notes/' + k + '.md'
+    if os.path.exists(p):
+        s = open(p).read()
+        if not s.startswith('ROUND 2'): open(p, 'w').write('ROUND 2: not used (%s). The round-1 note follows.\n\n' % why + s)
+alld += [dict(id='X1', asset='all', severity='major', frames='all', what='nothing of round 2 has been seen in the page: hue and darkness after the page\'s sun, sky fill and tone mapping are unknown; the stand-in stills use a sun 75 degrees up and a blue sky dome in EEVEE', suggested_fix='assemble and measure; the atlases can be re-gained in one line each (gt in build_pine.py, broadleaf.py, gain_to in build_cypress.py)'),
+         dict(id='X2', asset='bank', severity='major', frames='27-56', what='dream/land/bank_anchors.json did not exist: the bank is planted to the round-1 bank volume (bank_planting.json), not to the stone shelves', suggested_fix='re-seat the 31 items on the shelves when the file is there (same assets, same scales)'),
+         dict(id='X3', asset='bank masses, pines on the bank', severity='minor', frames='27-56', what='no ground shade for anything on the slope (a flat decal cannot lie on it)', suggested_fix='land bakes a soft contact shade into the bank under each (T14)')]
+json.dump(dict(round=2, by='plants', defects=alld), open(H + '/defects.json', 'w'), indent=1); open(H + '/tmp/table_r2.md', 'w').write('| asset | triangles | copies | triangles, all copies | now | ceiling |\n|---|---|---|---|---|---|\n' + '\n'.join(rows) + '\n'); print(len(J), 'notes', len(alld), 'defects')

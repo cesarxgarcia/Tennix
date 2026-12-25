@@ -1,0 +1,45 @@
+{
+ "name": "bank_mass_c",
+ "glb_bytes": 1252232,
+ "geometry_bytes": 134400,
+ "texture_png_bytes": 1115620,
+ "triangles": 1920,
+ "vertices": 5120,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "shell": 1280,
+  "card": 640
+ },
+ "bbox_min_m": [
+  -5.743,
+  -3.822,
+  -0.282
+ ],
+ "bbox_max_m": [
+  5.618,
+  3.939,
+  6.085
+ ],
+ "height_m": 6.37,
+ "footprint_m": [
+  11.36,
+  7.76
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.8,
+ "species": "shrub and small-tree mass for a wooded slope",
+ "atlas_shared_with": "hedge, climbers",
+ "budget_class": "far mass (one baked shell with a card fringe)",
+ "front": "any side; turn, scale 0.8 to 1.3 and overlap",
+ "origin": "ground under the middle; the shell reaches 0.5 m below it and is open underneath: sink it 0.3 to 1 m into a slope",
+ "use": "two crowns grown together, 9.5 m wide, 5.6 m tall",
+ "blend_bytes": 1320180
+}

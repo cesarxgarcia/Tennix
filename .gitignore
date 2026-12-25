@@ -14,3 +14,12 @@ film/*.mp4
 film/*.jpg
 # The clean copy of the landing (only the files the loop loads; holds the MetaHuman files): on this Mac only
 live/
+# Dream world: the review sheets made for him (some hold reference frames and his sketch) and what the build scripts write beside themselves
+v2/dream/*.jpg
+v2/dream/build/**/*.blend
+v2/dream/build/**/*.blend1
+v2/dream/build/**/*.log
+v2/dream/build/**/*.npy
+v2/dream/build/**/*.png
+v2/dream/build/**/*.jpg
+v2/dream/build/**/prof*/

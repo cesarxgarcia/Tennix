@@ -1,0 +1,74 @@
+{
+ "id": "far_picture",
+ "file": "backdrop.webp",
+ "size": [
+  4096,
+  384
+ ],
+ "bytes": 111198,
+ "reflect": true,
+ "far": true,
+ "fog": false,
+ "eye_page": [
+  0.0,
+  1.7,
+  -0.0
+ ],
+ "bearing_deg": [
+  -62.0,
+  138.0
+ ],
+ "bearing_note": "0 = the page's -z (from the near player toward the lake), positive toward +x; picture x runs linearly in bearing, left edge = first number",
+ "elev_deg": [
+  -2.2,
+  16.6
+ ],
+ "elev_note": "picture y runs linearly in elevation; bottom row = first number; the horizon of the water is at -0.06",
+ "px_per_deg": 20.48,
+ "alpha": "sky is clear (alpha 0), colour bled 24 px past the skyline. ROUND 2: the far water IS in the picture, from each shore down to elevation -1.45 (opaque), fading to clear at -2.15: draw the picture OVER the page's water (order: sky, water, far picture, near things)",
+ "colour": "painted for the page's grade with live/backdrop_grade.json: draw as round 1 did (unlit, file colours, no film curve, no fog). On screen it then shows the colours in backdrop_screen.png",
+ "sky_assumed_on_screen": "#4b74ac",
+ "on_screen": {
+  "far ridges beyond 11 km": {
+   "px": 16149,
+   "mean": "#415a79",
+   "lum_over_sky": 0.583,
+   "contrast": 0.073,
+   "blue_share": 0.551,
+   "chroma": 20.3
+  },
+  "far massif 5 to 10 km": {
+   "px": 149429,
+   "mean": "#3c4e64",
+   "lum_over_sky": 0.432,
+   "contrast": 0.151,
+   "blue_share": 0.512,
+   "chroma": 15.0
+  },
+  "west shore and island 1.7 to 3.5 km": {
+   "px": 168457,
+   "mean": "#303e45",
+   "lum_over_sky": 0.266,
+   "contrast": 0.437,
+   "blue_share": 0.436,
+   "chroma": 7.3
+  },
+  "east ridge 1.3 to 3.9 km": {
+   "px": 384665,
+   "mean": "#313d44",
+   "lum_over_sky": 0.264,
+   "contrast": 0.688,
+   "blue_share": 0.427,
+   "chroma": 6.6
+  },
+  "far water": {
+   "px": 101608,
+   "mean": "#3b5678",
+   "lum_over_sky": 0.53,
+   "contrast": 0.245,
+   "blue_share": 0.577,
+   "chroma": 22.1
+  }
+ },
+ "layers": "far ridge behind the gap 12-14 km, far massif 6-9 km, west shore ridge 1.8-3.5 km with a village at bearing -29, an island with a village and church at bearing +14 to +32 (1.8 km), east ridge 1.3-3.9 km from bearing +40"
+}

@@ -1,0 +1,44 @@
+{
+ "name": "cypress",
+ "glb_bytes": 1413956,
+ "geometry_bytes": 250644,
+ "texture_png_bytes": 1161256,
+ "triangles": 4426,
+ "vertices": 9337,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 56,
+  "hull": 560,
+  "card": 3810
+ },
+ "bbox_min_m": [
+  -1.154,
+  -1.066,
+  -0.105
+ ],
+ "bbox_max_m": [
+  1.054,
+  1.01,
+  11.273
+ ],
+ "height_m": 11.38,
+ "footprint_m": [
+  2.21,
+  2.08
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_cypress.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.85,
+ "species": "Italian cypress (Cupressus sempervirens, fastigiate)",
+ "budget_class": "repeated tree (<= 4000 triangles)",
+ "front": "none: reads the same all round; rotate and scale 0.75 to 1.25 for variety",
+ "origin": "centre of the trunk at ground level",
+ "blend_bytes": 1510713
+}

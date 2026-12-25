@@ -1,0 +1,51 @@
+{
+ "name": "wall_left",
+ "file": "wall_left.dpk",
+ "bytes": 143769,
+ "raw": 321196,
+ "tris": 8938,
+ "verts": 16690,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "stone",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "wall_atlas_color.webp",
+   "size": [
+    1024,
+    512
+   ],
+   "bytes": 51358
+  },
+  {
+   "file": "wall_atlas_normal.webp",
+   "size": [
+    1024,
+    512
+   ],
+   "bytes": 139000
+  }
+ ],
+ "bytes_all": 334127,
+ "size": [
+  57.0243,
+  5.8897,
+  120.0176
+ ],
+ "box": {
+  "min": [
+   -28.512,
+   0.0,
+   -60.009
+  ],
+  "max": [
+   -13.366,
+   5.89,
+   60.0
+  ]
+ }
+}

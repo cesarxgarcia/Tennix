@@ -1,0 +1,29 @@
+{
+ "name": "shore",
+ "file": "shore.dpk",
+ "bytes": 21386,
+ "raw": 29568,
+ "tris": 2688,
+ "verts": 1455,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hills",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 21386,
+ "box": {
+  "min": [
+   -2119.929,
+   -7.0,
+   -2119.716
+  ],
+  "max": [
+   2120.0,
+   492.526,
+   1499.066
+  ]
+ }
+}

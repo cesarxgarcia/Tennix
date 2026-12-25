@@ -1,0 +1,43 @@
+{
+ "name": "olive",
+ "file": "olive.dpk",
+ "bytes": 46734,
+ "raw": 72296,
+ "tris": 2320,
+ "verts": 3614,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "olive_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "olive_atlas_olive.webp",
+   "size": [
+    512,
+    512
+   ],
+   "bytes": 24880
+  }
+ ],
+ "bytes_all": 71614,
+ "size": [
+  4.0712,
+  4.0971,
+  4.177
+ ],
+ "box": {
+  "min": [
+   -2.036,
+   -0.195,
+   -1.939
+  ],
+  "max": [
+   1.96,
+   4.097,
+   2.088
+  ]
+ }
+}

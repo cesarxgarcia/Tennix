@@ -1,0 +1,43 @@
+{
+ "name": "woodland_far",
+ "file": "woodland_far.dpk",
+ "bytes": 34907,
+ "raw": 56736,
+ "tris": 1496,
+ "verts": 2950,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "woodland_far_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "woodland_far_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 1163575
+  }
+ ],
+ "bytes_all": 1198482,
+ "size": [
+  23.6659,
+  13.0981,
+  13.5722
+ ],
+ "box": {
+  "min": [
+   -11.195,
+   -1.251,
+   -6.372
+  ],
+  "max": [
+   11.833,
+   13.098,
+   6.786
+  ]
+ }
+}

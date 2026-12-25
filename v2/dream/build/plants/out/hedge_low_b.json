@@ -1,0 +1,63 @@
+{
+ "name": "hedge_low_b",
+ "glb_bytes": 1178016,
+ "geometry_bytes": 59976,
+ "texture_png_bytes": 1115620,
+ "triangles": 844,
+ "vertices": 2288,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "hull": 600,
+  "end": 56,
+  "card": 56,
+  "shoot": 72,
+  "foot": 60
+ },
+ "bbox_min_m": [
+  -3.139,
+  -0.821,
+  -0.08
+ ],
+ "bbox_max_m": [
+  3.048,
+  0.818,
+  1.156
+ ],
+ "height_m": 1.24,
+ "footprint_m": [
+  6.19,
+  1.64
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.7,
+ "species": "clipped evergreen hedge (privet / hornbeam look)",
+ "budget_class": "repeated module",
+ "atlas_shared_with": "climbers, woodland, bed tree",
+ "layout": "the layout hedge as modules: 6.095 m = two fence bays, dips 0.55 m at both ends",
+ "tiles": "end to end along x; alternate A and B and mirror (scale x by -1): the pattern still repeats every 12 to 24 m",
+ "module_length_m": 6.095,
+ "crests_m": [
+  1.05,
+  1.13
+ ],
+ "dips_m": [
+  0.55,
+  0.58,
+  0.55
+ ],
+ "scallop_lengths_m": [
+  3.2,
+  2.9
+ ],
+ "front": "-y (Blender) = +z (glTF) faces the court; the other face has 50% of the sprays",
+ "origin": "ground, middle of the length, middle of the depth",
+ "blend_bytes": 1252078
+}

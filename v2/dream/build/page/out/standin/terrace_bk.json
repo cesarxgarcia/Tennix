@@ -1,0 +1,29 @@
+{
+ "name": "terrace_bk",
+ "file": "terrace_bk.dpk",
+ "bytes": 107171,
+ "raw": 238648,
+ "tris": 19620,
+ "verts": 10047,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "stone.001",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 107171,
+ "box": {
+  "min": [
+   -70.0,
+   -8.0,
+   -95.0
+  ],
+  "max": [
+   80.0,
+   8.526,
+   60.0
+  ]
+ }
+}

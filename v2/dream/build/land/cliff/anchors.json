@@ -1,0 +1,791 @@
+{
+ "about": "Plant anchors on the cliff. page = page metres (x, y up, z); out = the way the rock faces there.",
+ "anchors": [
+  {
+   "id": "anchor_ledge_03",
+   "kind": "ledge",
+   "page": [
+    -14.253,
+    6.179,
+    -19.734
+   ],
+   "out": [
+    0.981,
+    0.192,
+    -0.039
+   ],
+   "shelf_m": 0.23
+  },
+  {
+   "id": "anchor_ledge_04",
+   "kind": "ledge",
+   "page": [
+    -13.7,
+    2.119,
+    5.103
+   ],
+   "out": [
+    0.958,
+    0.286,
+    -0.029
+   ],
+   "shelf_m": 0.24
+  },
+  {
+   "id": "anchor_ledge_07",
+   "kind": "ledge",
+   "page": [
+    -13.877,
+    5.478,
+    -17.049
+   ],
+   "out": [
+    0.98,
+    0.196,
+    -0.039
+   ],
+   "shelf_m": 0.172
+  },
+  {
+   "id": "anchor_ledge_08",
+   "kind": "ledge",
+   "page": [
+    -15.254,
+    7.212,
+    -11.429
+   ],
+   "out": [
+    0.978,
+    0.206,
+    0.032
+   ],
+   "shelf_m": 0.218
+  },
+  {
+   "id": "anchor_ledge_09",
+   "kind": "ledge",
+   "page": [
+    -14.075,
+    2.303,
+    -2.084
+   ],
+   "out": [
+    0.965,
+    0.259,
+    -0.029
+   ],
+   "shelf_m": 0.214
+  },
+  {
+   "id": "anchor_ledge_11",
+   "kind": "ledge",
+   "page": [
+    -14.926,
+    4.928,
+    -7.557
+   ],
+   "out": [
+    0.971,
+    0.23,
+    0.061
+   ],
+   "shelf_m": 0.18
+  },
+  {
+   "id": "anchor_ledge_14",
+   "kind": "ledge",
+   "page": [
+    -14.173,
+    5.987,
+    -14.937
+   ],
+   "out": [
+    0.979,
+    0.199,
+    -0.039
+   ],
+   "shelf_m": 0.369
+  },
+  {
+   "id": "anchor_ledge_18",
+   "kind": "ledge",
+   "page": [
+    -13.637,
+    3.46,
+    -0.897
+   ],
+   "out": [
+    0.965,
+    0.262,
+    -0.029
+   ],
+   "shelf_m": 0.192
+  },
+  {
+   "id": "anchor_ledge_19",
+   "kind": "ledge",
+   "page": [
+    -14.609,
+    7.218,
+    -16.12
+   ],
+   "out": [
+    0.98,
+    0.197,
+    -0.039
+   ],
+   "shelf_m": 0.194
+  },
+  {
+   "id": "anchor_ledge_20",
+   "kind": "ledge",
+   "page": [
+    -13.638,
+    1.693,
+    -21.266
+   ],
+   "out": [
+    0.976,
+    0.195,
+    -0.093
+   ],
+   "shelf_m": 0.173
+  },
+  {
+   "id": "anchor_ledge_21",
+   "kind": "ledge",
+   "page": [
+    -15.191,
+    5.422,
+    -0.551
+   ],
+   "out": [
+    0.964,
+    0.265,
+    -0.029
+   ],
+   "shelf_m": 0.443
+  },
+  {
+   "id": "anchor_ledge_24",
+   "kind": "ledge",
+   "page": [
+    -13.317,
+    2.053,
+    0.593
+   ],
+   "out": [
+    0.961,
+    0.274,
+    -0.029
+   ],
+   "shelf_m": 0.21
+  },
+  {
+   "id": "anchor_ledge_25",
+   "kind": "ledge",
+   "page": [
+    -15.812,
+    10.476,
+    -15.472
+   ],
+   "out": [
+    0.979,
+    0.199,
+    -0.039
+   ],
+   "shelf_m": 0.305
+  },
+  {
+   "id": "anchor_ledge_28",
+   "kind": "ledge",
+   "page": [
+    -15.837,
+    10.366,
+    -21.057
+   ],
+   "out": [
+    0.976,
+    0.195,
+    -0.093
+   ],
+   "shelf_m": 0.164
+  },
+  {
+   "id": "anchor_ledge_31",
+   "kind": "ledge",
+   "page": [
+    -14.49,
+    4.268,
+    4.527
+   ],
+   "out": [
+    0.959,
+    0.282,
+    -0.029
+   ],
+   "shelf_m": 0.334
+  },
+  {
+   "id": "anchor_ledge_32",
+   "kind": "ledge",
+   "page": [
+    -13.313,
+    1.336,
+    -7.757
+   ],
+   "out": [
+    0.972,
+    0.228,
+    0.061
+   ],
+   "shelf_m": 0.208
+  },
+  {
+   "id": "anchor_ledge_33",
+   "kind": "ledge",
+   "page": [
+    -13.553,
+    4.235,
+    -21.58
+   ],
+   "out": [
+    0.974,
+    0.193,
+    -0.115
+   ],
+   "shelf_m": 0.303
+  },
+  {
+   "id": "anchor_foot_00",
+   "kind": "foot",
+   "page": [
+    -13.386,
+    0.0,
+    4.794
+   ],
+   "out": [
+    1.0,
+    0,
+    -0.03
+   ]
+  },
+  {
+   "id": "anchor_lip_00",
+   "kind": "lip",
+   "page": [
+    -16.435,
+    8.674,
+    4.885
+   ],
+   "out": [
+    1.0,
+    0.3,
+    -0.03
+   ],
+   "hang_m": 3.39
+  },
+  {
+   "id": "anchor_foot_01",
+   "kind": "foot",
+   "page": [
+    -13.476,
+    0.0,
+    1.797
+   ],
+   "out": [
+    1.0,
+    0,
+    -0.03
+   ]
+  },
+  {
+   "id": "anchor_lip_01",
+   "kind": "lip",
+   "page": [
+    -16.525,
+    8.652,
+    1.889
+   ],
+   "out": [
+    1.0,
+    0.3,
+    -0.03
+   ],
+   "hang_m": 3.38
+  },
+  {
+   "id": "anchor_foot_02",
+   "kind": "foot",
+   "page": [
+    -13.566,
+    0.0,
+    -1.199
+   ],
+   "out": [
+    1.0,
+    0,
+    -0.03
+   ]
+  },
+  {
+   "id": "anchor_lip_02",
+   "kind": "lip",
+   "page": [
+    -16.614,
+    9.515,
+    -1.108
+   ],
+   "out": [
+    1.0,
+    0.3,
+    -0.03
+   ],
+   "hang_m": 3.73
+  },
+  {
+   "id": "anchor_foot_03",
+   "kind": "foot",
+   "page": [
+    -13.638,
+    0.0,
+    -4.183
+   ],
+   "out": [
+    1.0,
+    0,
+    0.022
+   ]
+  },
+  {
+   "id": "anchor_lip_03",
+   "kind": "lip",
+   "page": [
+    -16.688,
+    9.836,
+    -4.25
+   ],
+   "out": [
+    1.0,
+    0.3,
+    0.022
+   ],
+   "hang_m": 3.85
+  },
+  {
+   "id": "anchor_foot_04",
+   "kind": "foot",
+   "page": [
+    -13.452,
+    0.0,
+    -7.165
+   ],
+   "out": [
+    0.998,
+    0,
+    0.062
+   ]
+  },
+  {
+   "id": "anchor_lip_04",
+   "kind": "lip",
+   "page": [
+    -16.496,
+    10.652,
+    -7.355
+   ],
+   "out": [
+    0.998,
+    0.3,
+    0.062
+   ],
+   "hang_m": 4.18
+  },
+  {
+   "id": "anchor_foot_05",
+   "kind": "foot",
+   "page": [
+    -13.265,
+    0.0,
+    -10.157
+   ],
+   "out": [
+    0.998,
+    0,
+    0.062
+   ]
+  },
+  {
+   "id": "anchor_lip_05",
+   "kind": "lip",
+   "page": [
+    -16.309,
+    11.647,
+    -10.347
+   ],
+   "out": [
+    0.998,
+    0.3,
+    0.062
+   ],
+   "hang_m": 4.58
+  },
+  {
+   "id": "anchor_foot_06",
+   "kind": "foot",
+   "page": [
+    -13.197,
+    0.0,
+    -13.173
+   ],
+   "out": [
+    1.0,
+    0,
+    -0.029
+   ]
+  },
+  {
+   "id": "anchor_lip_06",
+   "kind": "lip",
+   "page": [
+    -16.245,
+    12.416,
+    -13.086
+   ],
+   "out": [
+    1.0,
+    0.3,
+    -0.029
+   ],
+   "hang_m": 4.89
+  },
+  {
+   "id": "anchor_foot_07",
+   "kind": "foot",
+   "page": [
+    -13.317,
+    0.0,
+    -16.171
+   ],
+   "out": [
+    0.999,
+    0,
+    -0.04
+   ]
+  },
+  {
+   "id": "anchor_lip_07",
+   "kind": "lip",
+   "page": [
+    -16.364,
+    12.658,
+    -16.05
+   ],
+   "out": [
+    0.999,
+    0.3,
+    -0.04
+   ],
+   "hang_m": 4.98
+  },
+  {
+   "id": "anchor_foot_08",
+   "kind": "foot",
+   "page": [
+    -13.436,
+    0.0,
+    -19.167
+   ],
+   "out": [
+    0.999,
+    0,
+    -0.04
+   ]
+  },
+  {
+   "id": "anchor_lip_08",
+   "kind": "lip",
+   "page": [
+    -16.484,
+    12.905,
+    -19.045
+   ],
+   "out": [
+    0.999,
+    0.3,
+    -0.04
+   ],
+   "hang_m": 5.08
+  },
+  {
+   "id": "anchor_spur_top_09",
+   "kind": "spur_top",
+   "page": [
+    -17.509,
+    13.412,
+    -21.549
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_10",
+   "kind": "spur_top",
+   "page": [
+    -18.555,
+    12.637,
+    -23.993
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_11",
+   "kind": "spur_top",
+   "page": [
+    -19.677,
+    11.773,
+    -26.796
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_12",
+   "kind": "spur_top",
+   "page": [
+    -20.799,
+    11.222,
+    -29.6
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_13",
+   "kind": "spur_top",
+   "page": [
+    -21.864,
+    10.421,
+    -32.204
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_14",
+   "kind": "spur_top",
+   "page": [
+    -22.825,
+    9.233,
+    -34.724
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_15",
+   "kind": "spur_top",
+   "page": [
+    -23.878,
+    8.07,
+    -37.531
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_16",
+   "kind": "spur_top",
+   "page": [
+    -24.93,
+    6.755,
+    -40.338
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_17",
+   "kind": "spur_top",
+   "page": [
+    -25.983,
+    5.751,
+    -43.145
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_18",
+   "kind": "spur_top",
+   "page": [
+    -27.036,
+    4.122,
+    -45.952
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_19",
+   "kind": "spur_top",
+   "page": [
+    -28.095,
+    3.305,
+    -48.796
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_20",
+   "kind": "spur_top",
+   "page": [
+    -29.125,
+    1.739,
+    -51.628
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_21",
+   "kind": "spur_top",
+   "page": [
+    -30.15,
+    0.168,
+    -54.445
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_22",
+   "kind": "spur_top",
+   "page": [
+    -31.174,
+    -0.969,
+    -57.263
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_23",
+   "kind": "spur_top",
+   "page": [
+    -32.199,
+    -2.65,
+    -60.08
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_24",
+   "kind": "spur_top",
+   "page": [
+    -33.223,
+    -3.898,
+    -62.898
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_25",
+   "kind": "spur_top",
+   "page": [
+    -34.248,
+    -5.247,
+    -65.715
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  },
+  {
+   "id": "anchor_spur_top_26",
+   "kind": "spur_top",
+   "page": [
+    -35.272,
+    -6.713,
+    -68.532
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "note": "pines"
+  }
+ ]
+}

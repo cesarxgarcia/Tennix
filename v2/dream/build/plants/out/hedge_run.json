@@ -1,0 +1,93 @@
+{
+ "name": "hedge_run",
+ "glb_bytes": 1415312,
+ "geometry_bytes": 297108,
+ "texture_png_bytes": 1115620,
+ "triangles": 4190,
+ "vertices": 11332,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "hull": 2952,
+  "end": 56,
+  "card": 380,
+  "shoot": 438,
+  "foot": 364
+ },
+ "bbox_min_m": [
+  -18.285,
+  -0.867,
+  -0.095
+ ],
+ "bbox_max_m": [
+  18.407,
+  0.843,
+  1.174
+ ],
+ "height_m": 1.27,
+ "footprint_m": [
+  36.69,
+  1.71
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.7,
+ "species": "clipped evergreen hedge (privet / hornbeam look)",
+ "budget_class": "one-off: the whole lake-side hedge",
+ "atlas_shared_with": "climbers, woodland, bed tree",
+ "layout": "hedge: x 11.65..12.65, z -15.2375..21.3325. Place at page (12.15, 0, 3.0475) turned so its front looks toward -x; length runs along z",
+ "tiles": "does not tile: both ends are closed and leafy",
+ "module_length_m": 36.57,
+ "crests_m": [
+  1.08,
+  1.12,
+  1.0,
+  1.15,
+  1.05,
+  1.1,
+  0.98,
+  1.13,
+  1.06,
+  1.11,
+  1.02,
+  1.09
+ ],
+ "dips_m": [
+  0.55,
+  0.61,
+  0.64,
+  0.53,
+  0.64,
+  0.64,
+  0.5,
+  0.61,
+  0.5,
+  0.58,
+  0.57,
+  0.53,
+  0.55
+ ],
+ "scallop_lengths_m": [
+  3.27,
+  2.68,
+  3.45,
+  2.6,
+  3.43,
+  2.62,
+  3.5,
+  2.73,
+  3.45,
+  2.57,
+  3.4,
+  2.9
+ ],
+ "front": "-y (Blender) = +z (glTF) faces the court; the other face has 40% of the sprays",
+ "origin": "ground, middle of the length, middle of the depth",
+ "blend_bytes": 1461112
+}

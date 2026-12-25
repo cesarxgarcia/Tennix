@@ -1,0 +1,13 @@
+import sys; sys.path.insert(0,'tools'); sys.path.insert(0,'tmp'); from r4cam import *
+g=lambda u,v:c.ground(u,v).round(2); d=lambda a,b:round(c.dist(a,b),2)
+print('walker h',round(c.height((1892,1282),(1883,1232)),2),'at',g(1892,1282))
+print('right fence base',g(1595,1550)); print('fence post h (base 1595,1550 top 1595,1480?)',round(c.height((1595,1550),(1595,1466)),2))
+print('lounger length',d((1585,1490),(1735,1515)),g(1585,1490),g(1735,1515))
+print('path width',d((1835,1430),(1860,1430)),'at',g(1847,1430))
+print('stone edge width',d((2220,1430),(2275,1430)),'at',g(2247,1430))
+print('stepping stones run',d((1630,1555),(1885,1555)),'6 stones')
+print('kerb outer',g(795,1430),'inner',g(815,1430),'hedge outer',g(715,1430))
+print('far wall h',round(c.height((1200,1242),(1200,1228)),2),'at',g(1200,1242))
+print('sea railing post h',round(c.height((2365,1490),(2362,1455)),2),'at',g(2365,1490))
+print('cliff: base (1200,1215)',g(1200,1215),'height to y=300',round(c.height((1200,1215),(1200,300)),1),'to y=0',round(c.height((1200,1215),(1200,0)),1))
+print('lawn inner edge->stone at z of net:',g(1600,1540),g(2300,1540))

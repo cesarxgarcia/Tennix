@@ -1,0 +1,198 @@
+{
+ "F040 near trees (15-25 m)": {
+  "mean": "#2c3710",
+  "sun": "#556319",
+  "shade": "#1c2800",
+  "dark": "#010400",
+  "contrast": 0.971,
+  "blueness": 0.077,
+  "sun_over_shade": 6.2,
+  "lum": 0.0328
+ },
+ "F040 far hills (dome picture)": {
+  "mean": "#4e6364",
+  "sun": "#54696a",
+  "shade": "#445a61",
+  "dark": "#193514",
+  "contrast": 0.488,
+  "blueness": 0.386,
+  "sun_over_shade": 1.4,
+  "lum": 0.1149
+ },
+ "F040 cypress": {
+  "mean": "#213713",
+  "sun": "#3b5625",
+  "shade": "#182e0b",
+  "dark": "#0f2105",
+  "contrast": 0.687,
+  "blueness": 0.109,
+  "sun_over_shade": 3.7,
+  "lum": 0.031
+ },
+ "F040 sky high": {
+  "mean": "#345a96",
+  "sun": "#355c99",
+  "shade": "#335894",
+  "dark": "#315692",
+  "contrast": 0.081,
+  "blueness": 0.692,
+  "sun_over_shade": 1.1,
+  "lum": 0.1022
+ },
+ "F040 sky above the hills": {
+  "mean": "#a7a9b3",
+  "sun": "#adafb6",
+  "shade": "#a2a5b0",
+  "dark": "#999cac",
+  "contrast": 0.142,
+  "blueness": 0.364,
+  "sun_over_shade": 1.1,
+  "lum": 0.3994
+ },
+ "F040 cloud": {
+  "mean": "#a8acba",
+  "sun": "#b3b6c0",
+  "shade": "#9ca2b2",
+  "dark": "#5572a4",
+  "contrast": 0.399,
+  "blueness": 0.379,
+  "sun_over_shade": 1.3,
+  "lum": 0.4146
+ },
+ "F040 wind-screen panel": {
+  "mean": "#27553d",
+  "sun": "#6f8751",
+  "shade": "#1d513a",
+  "dark": "#094029",
+  "contrast": 0.464,
+  "blueness": 0.295,
+  "sun_over_shade": 3.3,
+  "lum": 0.072
+ },
+ "F000 big tree (leaf cards)": {
+  "mean": "#2a3821",
+  "sun": "#718368",
+  "shade": "#091a01",
+  "dark": "#000000",
+  "contrast": 0.997,
+  "blueness": 0.195,
+  "sun_over_shade": 25.6,
+  "lum": 0.0346
+ },
+ "F017 far hills left": {
+  "mean": "#3e504f",
+  "sun": "#425458",
+  "shade": "#162909",
+  "dark": "#102005",
+  "contrast": 0.805,
+  "blueness": 0.379,
+  "sun_over_shade": 4.5,
+  "lum": 0.073
+ },
+ "F205 ground outside the fence": {
+  "mean": "#688048",
+  "sun": "#718b4e",
+  "shade": "#041717",
+  "dark": "#000f10",
+  "contrast": 0.963,
+  "blueness": 0.155,
+  "sun_over_shade": 33.4,
+  "lum": 0.1883
+ },
+ "F166 clay with tree shade": {
+  "mean": "#9f583e",
+  "sun": "#ba6c4e",
+  "shade": "#793521",
+  "dark": "#561a0b",
+  "contrast": 0.793,
+  "blueness": 0.099,
+  "sun_over_shade": 3.2,
+  "lum": 0.1462
+ },
+ "F205 hard court with tree shade": {
+  "mean": "#5a78a4",
+  "sun": "#6a8bb9",
+  "shade": "#3b5986",
+  "dark": "#274067",
+  "contrast": 0.683,
+  "blueness": 0.564,
+  "sun_over_shade": 2.6,
+  "lum": 0.1824
+ },
+ "still-1 near trees": {
+  "mean": "#2e3321",
+  "sun": "#4e5435",
+  "shade": "#212616",
+  "dark": "#0a0e0b",
+  "contrast": 0.87,
+  "blueness": 0.197,
+  "sun_over_shade": 4.7,
+  "lum": 0.0308
+ },
+ "still-1 far hills": {
+  "mean": "#667273",
+  "sun": "#bbbfc7",
+  "shade": "#606d6d",
+  "dark": "#505d60",
+  "contrast": 0.375,
+  "blueness": 0.359,
+  "sun_over_shade": 3.6,
+  "lum": 0.1618
+ },
+ "still-1 sky": {
+  "mean": "#8aa0be",
+  "sun": "#8ba1c0",
+  "shade": "#879ebc",
+  "dark": "#859cbb",
+  "contrast": 0.047,
+  "blueness": 0.46,
+  "sun_over_shade": 1.0,
+  "lum": 0.3421
+ },
+ "still-1 sky above hills": {
+  "mean": "#90a4c0",
+  "sun": "#91a5c0",
+  "shade": "#8ea3c0",
+  "dark": "#8da2bf",
+  "contrast": 0.027,
+  "blueness": 0.449,
+  "sun_over_shade": 1.0,
+  "lum": 0.3626
+ },
+ "F000 far hills left": {
+  "mean": "#4e6371",
+  "sun": "#556f85",
+  "shade": "#495c61",
+  "dark": "#17292a",
+  "contrast": 0.637,
+  "blueness": 0.453,
+  "sun_over_shade": 1.5,
+  "lum": 0.1171
+ },
+ "F000 sky above those hills": {
+  "mean": "#456693",
+  "sun": "#476895",
+  "shade": "#436492",
+  "dark": "#416290",
+  "contrast": 0.068,
+  "blueness": 0.604,
+  "sun_over_shade": 1.1,
+  "lum": 0.1283
+ },
+ "F205 wind-screen panel from above": {
+  "mean": "#1b4e4c",
+  "sun": "#1e5250",
+  "shade": "#174c48",
+  "dark": "#0e413f",
+  "contrast": 0.258,
+  "blueness": 0.45,
+  "sun_over_shade": 1.2,
+  "lum": 0.0623
+ },
+ "_far_land_over_sky_above_it": {
+  "F040 hills / cloud base above": 0.29,
+  "F000 hills / blue sky above": 0.91,
+  "still-1 hills / sky above": 0.45,
+  "references": "r2 0.27 to 0.37, r1 0.15 (2-3 km) to 0.52 (last ridge)"
+ }
+}

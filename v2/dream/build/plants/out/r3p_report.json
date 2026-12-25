@@ -1,0 +1,34 @@
+{
+ "vine_corner": {
+  "files": {
+   "vine_corner.dpk": 78587,
+   "vine_corner.json": 511,
+   "vine_corner_atlas_broadleaf.webp": 73976
+  },
+  "triangles": 4580
+ },
+ "garden_left": {
+  "files": {
+   "garden_left.dpk": 208839,
+   "garden_left.json": 523,
+   "garden_left_atlas_broadleaf_dark.webp": 61228
+  },
+  "triangles": 10742
+ },
+ "olive": {
+  "files": {
+   "olive.dpk": 46734,
+   "olive.json": 475,
+   "olive_atlas_olive.webp": 24880
+  },
+  "triangles": 2320
+ },
+ "olive_b": {
+  "files": {
+   "olive_b.dpk": 47247,
+   "olive_b.json": 484,
+   "olive_b_atlas_olive.webp": 24880
+  },
+  "triangles": 2334
+ }
+}

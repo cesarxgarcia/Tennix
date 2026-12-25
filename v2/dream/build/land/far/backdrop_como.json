@@ -1,0 +1,84 @@
+{
+ "a": {
+  "file": "backdrop_como_a.webp",
+  "bytes": 27782,
+  "on_screen": {
+   "massif": {
+    "mean": "#3d4f74",
+    "lum_over_sky": 0.46
+   },
+   "massif feet": {
+    "mean": "#47597e",
+    "lum_over_sky": 0.59
+   },
+   "further ridge": {
+    "mean": "#496290",
+    "lum_over_sky": 0.71
+   },
+   "left chain": {
+    "mean": "#4a608a",
+    "lum_over_sky": 0.69
+   },
+   "green hill": {
+    "mean": "#35472b",
+    "lum_over_sky": 0.32
+   },
+   "far water": {
+    "mean": "#3f5c82",
+    "lum_over_sky": 0.61
+   }
+  }
+ },
+ "b": {
+  "file": "backdrop_como_b.webp",
+  "bytes": 31670,
+  "on_screen": {
+   "massif": {
+    "mean": "#3e4f74",
+    "lum_over_sky": 0.47
+   },
+   "massif feet": {
+    "mean": "#787a87",
+    "lum_over_sky": 1.16
+   },
+   "further ridge": {
+    "mean": "#697493",
+    "lum_over_sky": 1.05
+   },
+   "left chain": {
+    "mean": "#5c6a8c",
+    "lum_over_sky": 0.86
+   },
+   "green hill": {
+    "mean": "#36462b",
+    "lum_over_sky": 0.32
+   },
+   "far water": {
+    "mean": "#4f6584",
+    "lum_over_sky": 0.74
+   }
+  },
+  "veil": "#e8d2ac on screen, alpha 0.30 to 0.64 at the horizon (most at bearing 58), gone by 6 degrees up"
+ },
+ "size": [
+  4096,
+  384
+ ],
+ "bearing_deg": [
+  -62.0,
+  138.0
+ ],
+ "elev_deg": [
+  -2.2,
+  16.6
+ ],
+ "eye_page": [
+  0,
+  1.7,
+  0
+ ],
+ "reflect": true,
+ "sky_assumed_on_screen": "#4b74ac",
+ "baked_light": "page sun side, 48 degrees up",
+ "layers": "massif ridge bearing 14 to 45 at 10 km (about 13 deg), shoulder bearing -12, left chain -40/-62 at 12-14 km, further ridge 78/101/126 at 15-17 km, V-gap near bearing 58, far shore 4.5 km with the village strip, green hill with villas bearing 26-60 at 1.2 km"
+}

@@ -1,0 +1,34 @@
+{
+ "name": "cliff_spur",
+ "file": "cliff_spur.dpk",
+ "bytes": 761,
+ "raw": 1456,
+ "tris": 38,
+ "verts": 72,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "rock_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 761,
+ "size": [
+  182.0,
+  15.0,
+  144.0
+ ],
+ "box": {
+  "min": [
+   -91.0,
+   -26.0,
+   -72.0
+  ],
+  "max": [
+   -13.8,
+   15.0,
+   -22.0
+  ]
+ }
+}

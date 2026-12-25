@@ -1,0 +1,44 @@
+{
+ "name": "palm",
+ "glb_bytes": 1409076,
+ "geometry_bytes": 74880,
+ "texture_png_bytes": 1332156,
+ "triangles": 3196,
+ "vertices": 2321,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 228,
+  "boot": 120,
+  "frond": 2848
+ },
+ "bbox_min_m": [
+  -3.24,
+  -3.121,
+  -0.15
+ ],
+ "bbox_max_m": [
+  3.298,
+  3.399,
+  8.075
+ ],
+ "height_m": 8.22,
+ "footprint_m": [
+  6.54,
+  6.52
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_palm.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.6,
+ "species": "feather palm (Phoenix canariensis look); r3 shows this kind, r2 shows fan palms",
+ "budget_class": "repeated tree (<= 4000 triangles)",
+ "front": "any side; vary by turning and by scale 0.8 to 1.15",
+ "origin": "centre of the trunk at ground level",
+ "blend_bytes": 1541020
+}

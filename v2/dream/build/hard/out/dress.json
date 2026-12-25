@@ -1,0 +1,203 @@
+{
+ "glb_bytes": 286164,
+ "modules": [
+  {
+   "name": "pot",
+   "verts": 522,
+   "tris": 984,
+   "materials": [
+    "hard_matte"
+   ],
+   "front": "round: no front",
+   "footprint": "0.42 m across, pot 0.45 m high, the clipped ball (a stand-in for the plant specialist) to 0.93 m; origin at the foot",
+   "size_xyz_page": [
+    0.503,
+    0.899,
+    0.501
+   ]
+  },
+  {
+   "name": "lounger",
+   "verts": 1308,
+   "tris": 2480,
+   "materials": [
+    "hard_paint"
+   ],
+   "front": "the head is at +x",
+   "footprint": "1.95 x 0.64 m, seat 0.34 m, raised back to 0.74 m; origin mid-frame on the ground",
+   "size_xyz_page": [
+    1.93,
+    0.753,
+    0.647
+   ]
+  },
+  {
+   "name": "parasol_orange",
+   "verts": 1328,
+   "tris": 1492,
+   "materials": [
+    "hard_cloth"
+   ],
+   "front": "round: no front",
+   "footprint": "2.7 m across, 2.62 m high; pole at the origin",
+   "size_xyz_page": [
+    2.72,
+    2.7,
+    2.718
+   ]
+  },
+  {
+   "name": "parasol_white",
+   "verts": 1328,
+   "tris": 1492,
+   "materials": [
+    "hard_cloth"
+   ],
+   "front": "round: no front",
+   "footprint": "2.7 m across, 2.62 m high; pole at the origin",
+   "size_xyz_page": [
+    2.72,
+    2.7,
+    2.718
+   ]
+  }
+ ],
+ "dpk": [
+  {
+   "name": "pot",
+   "file": "pot.dpk",
+   "bytes": 10114,
+   "raw": 16144,
+   "tris": 984,
+   "verts": 612,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_matte",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 10114,
+   "size": [
+    0.5075,
+    0.8986,
+    0.5069
+   ],
+   "box": {
+    "min": [
+     -0.249,
+     0.0,
+     -0.247
+    ],
+    "max": [
+     0.254,
+     0.899,
+     0.253
+    ]
+   }
+  },
+  {
+   "name": "lounger",
+   "file": "lounger.dpk",
+   "bytes": 23453,
+   "raw": 55712,
+   "tris": 2480,
+   "verts": 2524,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 23453,
+   "size": [
+    1.93,
+    0.7527,
+    0.6478
+   ],
+   "box": {
+    "min": [
+     -0.965,
+     -0.0,
+     -0.324
+    ],
+    "max": [
+     0.965,
+     0.753,
+     0.324
+    ]
+   }
+  },
+  {
+   "name": "parasol_orange",
+   "file": "parasol_orange.dpk",
+   "bytes": 18937,
+   "raw": 34624,
+   "tris": 1492,
+   "verts": 1575,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_cloth",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 18937,
+   "size": [
+    2.728,
+    2.7,
+    2.7504
+   ],
+   "box": {
+    "min": [
+     -1.356,
+     0.0,
+     -1.343
+    ],
+    "max": [
+     1.364,
+     2.7,
+     1.375
+    ]
+   }
+  },
+  {
+   "name": "parasol_white",
+   "file": "parasol_white.dpk",
+   "bytes": 18858,
+   "raw": 34624,
+   "tris": 1492,
+   "verts": 1575,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_cloth",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 18858,
+   "size": [
+    2.728,
+    2.7,
+    2.7504
+   ],
+   "box": {
+    "min": [
+     -1.356,
+     0.0,
+     -1.343
+    ],
+    "max": [
+     1.364,
+     2.7,
+     1.375
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,146 @@
+[
+ {
+  "id": "H01",
+  "severity": "major",
+  "frames": "205, E1, stretch_above",
+  "region": "both path edges, full length",
+  "what": "Path edges are ruler lines for 60 m: the sett edging never wanders, no grass over it (rubric G4, D3).",
+  "likely_cause": "one straight 4 m module repeated",
+  "suggested_fix": "let land's ground overlap the setts with a wandering edge (3 to 8 cm), or build three path variants with a few sunk, tilted and missing setts"
+ },
+ {
+  "id": "H02",
+  "severity": "major",
+  "frames": "205, E1",
+  "region": "path_right, path_left",
+  "what": "The same leaf clusters and worn band come back every 4 m: 44 copies of one picture, countable from above.",
+  "likely_cause": "one 4 m tile",
+  "suggested_fix": "a second 4 m picture, alternate copies turned 180 degrees, and a slow tone change from land's ground map"
+ },
+ {
+  "id": "H03",
+  "severity": "major",
+  "frames": "205, E1",
+  "region": "paths",
+  "what": "The gravel may be brighter than the court surface (look.md 2.11 f). On my sheet it is #bbb1a3; the target is #aba397. Judged only beside a stand-in clay.",
+  "likely_cause": "colour set without the page beside it",
+  "suggested_fix": "one still on the page, then multiply tex/path_col by about 0.85 in textures.py"
+ },
+ {
+  "id": "H04",
+  "severity": "major",
+  "frames": "all",
+  "region": "my whole part",
+  "what": "Over live/budget.md 3.3: 24 draws against 15, 89,584 placed triangles against 50,000. Bytes are fine (0.38 MB of 1.2).",
+  "likely_cause": "two bay kinds, two gates, three path ids, two pot ids; loungers 2,480 triangles each; nuts, weld and ties on every line post (about 400 of its 738 triangles, under 1 px in every frame)",
+  "suggested_fix": "drop fence_bay_b (-2 draws); one path asset and one pot asset (-3 draws); loungers to a 200-triangle slab (-13,700 triangles); strip nuts, weld and ties from line posts (-11,600). That gives 19 draws and about 64,000 triangles. Leaving out parasols, loungers and benches as well (all tier 3) gives 14 draws and about 56,000"
+ },
+ {
+  "id": "H05",
+  "severity": "major",
+  "frames": "all",
+  "region": "fence, paths",
+  "what": "Nothing of mine has been loaded in the page. The .dpk files pass manifest.py only.",
+  "likely_cause": "round 1 had no browser step for me",
+  "suggested_fix": "live agent: load out/dpk with recipe_hard.json; check the chain formula on my bellied panels, the corner and gate headings, dark green in 8-bit vertex colour (8 to 20 steps), posts as shade casters"
+ },
+ {
+  "id": "H06",
+  "severity": "minor",
+  "frames": "0, 10, 40",
+  "region": "fence posts",
+  "what": "Posts lean 0.13 degrees at most and every copy of a module leans the same way (rubric F2 asks up to 1 degree, each different).",
+  "likely_cause": "lean is built into the module",
+  "suggested_fix": "three post variants leaning 0.3 to 0.8 degrees, or a tilt per copy in the manifest rows"
+ },
+ {
+  "id": "H07",
+  "severity": "minor",
+  "frames": "0, 10, 40",
+  "region": "fence top",
+  "what": "Top line is a 42 mm rail hanging 36 to 52 mm. look.md asks for a tensioned wire, layout.json for a 42 mm rail; budget.md calls 42 mm at 34.5 m (1.3 px) the limit.",
+  "likely_cause": "two documents disagree; I kept the thickness that does not shimmer",
+  "suggested_fix": "director's call; a wire would be under 0.5 px at the far fence"
+ },
+ {
+  "id": "H08",
+  "severity": "minor",
+  "frames": "stretch_near",
+  "region": "wire against the dark ridge",
+  "what": "In my Cycles stills sunlit wire reads pale grey-green against dark hills, not the dark veil of look.md (#1a2a1c).",
+  "likely_cause": "round glossy wire in a 75 degree sun; on the page the chain formula decides the tone",
+  "suggested_fix": "judge on the page; keep the wire colour at 0.030, 0.062, 0.038 and roughness 0.9"
+ },
+ {
+  "id": "H09",
+  "severity": "minor",
+  "frames": "stretch_near",
+  "region": "path gravel",
+  "what": "Within 3 m the gravel reads as 2 to 4 cm pebbles; from above the worn middle is faint.",
+  "likely_cause": "pebble stamps too large for 3.9 mm pixels; worn band only 10% paler",
+  "suggested_fix": "halve the stamp size, raise the worn band to 20%; no loop camera comes nearer than 7 m"
+ },
+ {
+  "id": "H10",
+  "severity": "minor",
+  "frames": "118 to 266",
+  "region": "pots_left, x -11.72",
+  "what": "The pot's rim reaches x -11.51 and the ball -11.47: 3 cm inside the line rubric B3 keeps clear (x -11.5). Outside the layout's walker lane (-11.1).",
+  "likely_cause": "layout spot",
+  "suggested_fix": "move pots_left to x -11.78 in gen_layout.py"
+ },
+ {
+  "id": "H11",
+  "severity": "minor",
+  "frames": "E1, E2",
+  "region": "umbrellas",
+  "what": "Orange renders #f2ad6e (target body #f99a40); the underside is not dark red; no tilt per copy.",
+  "likely_cause": "the page's tone curve pales bright orange; rows carry a heading only",
+  "suggested_fix": "darker, redder underside in the colour attribute; tilt two variants 2 degrees"
+ },
+ {
+  "id": "H12",
+  "severity": "minor",
+  "frames": "E1, E2",
+  "region": "loungers",
+  "what": "One module: every back at the same angle (rubric U2).",
+  "likely_cause": "one variant",
+  "suggested_fix": "a flat-backed second variant, or drop them"
+ },
+ {
+  "id": "H13",
+  "severity": "minor",
+  "frames": "asset sheets",
+  "region": "wall_3m ends, steps_5 cheeks",
+  "what": "Land's stones are 0.3 to 1 m long: my 0.55 m wall shows two courses only, and joints do not turn the corner at the wall ends (rubric S2).",
+  "likely_cause": "true-scale lookup into the shared atlas",
+  "suggested_fix": "end the wall on a quoin stone (one box with its own lookup); only if the pieces get a place"
+ },
+ {
+  "id": "H14",
+  "severity": "minor",
+  "frames": "0 to 122",
+  "region": "far_strip, x 6.4 to 8.4",
+  "what": "The sixth copy is squeezed to half length: its five coping stones are half as long as the rest.",
+  "likely_cause": "22 m covered by 4 m modules",
+  "suggested_fix": "a 2 m strip module"
+ },
+ {
+  "id": "H15",
+  "severity": "minor",
+  "frames": "none (not on screen at eye level)",
+  "region": "gates",
+  "what": "fence_gate_l is not in any still; the gate leaves have not been seen from above with the walkers passing.",
+  "likely_cause": "added last",
+  "suggested_fix": "render both gates in round 2 from E1"
+ },
+ {
+  "id": "H16",
+  "severity": "minor",
+  "frames": "-",
+  "region": "out/*.glb",
+  "what": "The GLB set is 1.91 MB (over the provisional 1.5 MB): the 2048 px stone atlas and the mirrored gate are inside.",
+  "likely_cause": "GLB embeds pictures",
+  "suggested_fix": "the page loads the .dpk set (0.38 MB); drop the GLBs or embed the atlas at 1024"
+ }
+]

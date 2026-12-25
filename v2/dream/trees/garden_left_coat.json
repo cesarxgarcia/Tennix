@@ -1,0 +1,34 @@
+{
+ "name": "garden_left_coat",
+ "file": "garden_left_coat.dpk",
+ "bytes": 4061579,
+ "raw": 5943780,
+ "tris": 144858,
+ "verts": 350420,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "coat_v",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 4061579,
+ "size": [
+  67.7864,
+  17.8959,
+  60.5593
+ ],
+ "box": {
+  "min": [
+   -33.893,
+   1.249,
+   -30.28
+  ],
+  "max": [
+   -13.662,
+   17.896,
+   9.105
+  ]
+ }
+}

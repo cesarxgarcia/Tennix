@@ -1,0 +1,44 @@
+{
+ "name": "cypress_far",
+ "glb_bytes": 1214300,
+ "geometry_bytes": 50964,
+ "texture_png_bytes": 1161256,
+ "triangles": 906,
+ "vertices": 1897,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 56,
+  "hull": 160,
+  "card": 690
+ },
+ "bbox_min_m": [
+  -1.178,
+  -1.076,
+  -0.105
+ ],
+ "bbox_max_m": [
+  1.12,
+  1.207,
+  11.273
+ ],
+ "height_m": 11.38,
+ "footprint_m": [
+  2.3,
+  2.28
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_cypress.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.85,
+ "species": "Italian cypress (Cupressus sempervirens, fastigiate)",
+ "budget_class": "far tree (about 700 triangles): a waist above the middle",
+ "front": "none: reads the same all round; rotate and scale 0.75 to 1.25 for variety",
+ "origin": "centre of the trunk at ground level",
+ "blend_bytes": 1302135
+}

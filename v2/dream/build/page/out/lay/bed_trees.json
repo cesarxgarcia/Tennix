@@ -1,0 +1,38 @@
+{
+ "name": "bed_trees",
+ "file": "bed_trees.dpk",
+ "bytes": 11105,
+ "raw": 17504,
+ "tris": 1392,
+ "verts": 708,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "wood_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "plant_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 11105,
+ "size": [
+  30.62,
+  7.8,
+  36.22
+ ],
+ "box": {
+  "min": [
+   -15.31,
+   0.0,
+   -18.11
+  ],
+  "max": [
+   -10.09,
+   7.8,
+   0.21
+  ]
+ }
+}

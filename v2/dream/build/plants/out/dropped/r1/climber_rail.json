@@ -1,0 +1,43 @@
+{
+ "name": "climber_rail",
+ "file": "climber_rail.dpk",
+ "bytes": 16664,
+ "raw": 25352,
+ "tris": 812,
+ "verts": 1245,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "climber_rail_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "climber_rail_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 1163575
+  }
+ ],
+ "bytes_all": 1180239,
+ "size": [
+  3.6586,
+  0.8167,
+  1.2946
+ ],
+ "box": {
+  "min": [
+   -1.803,
+   -1.64,
+   -0.647
+  ],
+  "max": [
+   1.829,
+   0.817,
+   0.208
+  ]
+ }
+}

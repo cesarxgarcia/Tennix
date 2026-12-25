@@ -1,0 +1,1989 @@
+{
+ "about": "Tennix dream world \"Lago\": where everything stands. Page metres: x across the court, y up, z along it; court centre at the origin; near player at (+2.5, +11.8) looking toward -z; his right is +x. Blender: (x, -z, y). Made by layout/tools/gen_layout.py from cams.json.",
+ "court": {
+  "net_z": 0,
+  "baseline_z": 11.885,
+  "doubles_x": 5.485,
+  "singles_x": 4.115,
+  "service_z": 6.4,
+  "fence_x": 9.145,
+  "fence_z": 18.285
+ },
+ "sun": {
+  "dir_to_sun": [
+   0.12941,
+   0.96593,
+   0.22414
+  ],
+  "elev": 75,
+  "azim_from_plus_z_toward_plus_x": 30,
+  "shadow_per_metre_of_height": [
+   -0.134,
+   -0.232
+  ],
+  "note": "shadows are 0.27 of the height long and point toward -x, -z"
+ },
+ "lake_y": -18.0,
+ "end_views": {
+  "today": {
+   "pos": [
+    -0.02756,
+    21.9906,
+    -3.48639
+   ],
+   "fov": 32,
+   "sees_ground": "x -11.6..11.3, z -12.4..0.4"
+  },
+  "E1_whole_court": {
+   "pos": [
+    0,
+    46.67904233081057,
+    0
+   ],
+   "fov": 32,
+   "endCam": {
+    "move": 3.49,
+    "tilt": -6.0,
+    "zoom": -24.7
+   },
+   "sees_ground": "x -23.8..23.8, z -13.4..13.4"
+  },
+  "E3_with_lake": {
+   "pos": [
+    0,
+    82.0,
+    -10.5
+   ],
+   "fov": 32,
+   "endCam": {
+    "move": -7.01,
+    "tilt": -6.0,
+    "zoom": -60.0
+   },
+   "sees_ground": "x -41.8..41.8, z -34..13",
+   "note": "the only straight-down view with water in it: the whole court, and 6 m of lake past the far bank. zoom -60 is the slider's end"
+  },
+  "E2_whole_fence": {
+   "pos": [
+    0,
+    66.20856321631965,
+    0
+   ],
+   "fov": 32,
+   "endCam": {
+    "move": 3.49,
+    "tilt": -6.0,
+    "zoom": -44.2
+   },
+   "sees_ground": "x -33.7..33.7, z -19..19"
+  }
+ },
+ "elements": [
+  {
+   "id": "terrace",
+   "what": "The court terrace: flat at y = 0, court in the middle. Far edge 1.1 m beyond the far fence so the lake shows over it; a round bastion at the far right carries the cedar.",
+   "ref": "r1 (court on a terrace over the lake), r4 (stone edge)",
+   "by": "land",
+   "tier": 1,
+   "kind": "prism",
+   "poly": [
+    [
+     -13.6,
+     -19.4
+    ],
+    [
+     8.42,
+     -19.4
+    ],
+    [
+     7.99,
+     -20.33
+    ],
+    [
+     7.69,
+     -21.31
+    ],
+    [
+     7.53,
+     -22.33
+    ],
+    [
+     7.51,
+     -23.36
+    ],
+    [
+     7.63,
+     -24.38
+    ],
+    [
+     7.88,
+     -25.37
+    ],
+    [
+     8.28,
+     -26.32
+    ],
+    [
+     8.79,
+     -27.21
+    ],
+    [
+     9.43,
+     -28.02
+    ],
+    [
+     10.16,
+     -28.73
+    ],
+    [
+     10.99,
+     -29.34
+    ],
+    [
+     11.9,
+     -29.83
+    ],
+    [
+     12.86,
+     -30.19
+    ],
+    [
+     13.86,
+     -30.41
+    ],
+    [
+     14.89,
+     -30.5
+    ],
+    [
+     15.91,
+     -30.44
+    ],
+    [
+     16.92,
+     -30.25
+    ],
+    [
+     17.89,
+     -29.92
+    ],
+    [
+     18.81,
+     -29.46
+    ],
+    [
+     19.66,
+     -28.88
+    ],
+    [
+     20.42,
+     -28.19
+    ],
+    [
+     21.08,
+     -27.4
+    ],
+    [
+     21.62,
+     -26.53
+    ],
+    [
+     22.04,
+     -25.59
+    ],
+    [
+     22.33,
+     -24.6
+    ],
+    [
+     22.48,
+     -23.58
+    ],
+    [
+     22.49,
+     -22.56
+    ],
+    [
+     22.36,
+     -21.54
+    ],
+    [
+     22.09,
+     -20.55
+    ],
+    [
+     21.69,
+     -19.6
+    ],
+    [
+     21.16,
+     -18.72
+    ],
+    [
+     20.52,
+     -17.92
+    ],
+    [
+     19.77,
+     -17.21
+    ],
+    [
+     18.93,
+     -16.61
+    ],
+    [
+     18.02,
+     -16.14
+    ],
+    [
+     17.06,
+     -15.79
+    ],
+    [
+     16.05,
+     -15.57
+    ],
+    [
+     15.03,
+     -15.5
+    ],
+    [
+     14.0,
+     -15.57
+    ],
+    [
+     13.0,
+     -15.77
+    ],
+    [
+     13.0,
+     40.0
+    ],
+    [
+     -13.6,
+     40.0
+    ]
+   ],
+   "y0": -6.0,
+   "y1": 0.0,
+   "edge": "flush stone coping 0.45 m wide, no parapet on the far edge (anything taller than 0.25 m there hides the lake)",
+   "surface": "lawn outside the paths; gravel margin 0.8 m at the fence foot on the far end",
+   "rank": {
+    "live": "A",
+    "cost": "flat boxes, gravel and stone textures 512 px",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "far_strip",
+   "what": "Far end, between fence and edge: 0.65 m of gravel then a flush stone coping. Nothing stands here between x = -9 and +8.",
+   "ref": "r4 (stone edge)",
+   "by": "hard",
+   "tier": 1,
+   "kind": "box",
+   "min": [
+    -13.6,
+    0,
+    -19.4
+   ],
+   "max": [
+    8.4,
+    0.02,
+    -18.305
+   ],
+   "keep_below_y": 0.25,
+   "rank": {
+    "live": "A",
+    "cost": "flat box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "retaining_far",
+   "what": "Retaining wall under the far edge: dry stone, 6 m, then the garden slope down to the shore. Seen only from above, frames 112-123.",
+   "ref": "r4",
+   "by": "land",
+   "tier": 3,
+   "kind": "box",
+   "min": [
+    -13.6,
+    -6,
+    -19.9
+   ],
+   "max": [
+    8.4,
+    0,
+    -19.4
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "lower_terrace",
+   "what": "Lower terrace on the lake side, 6 m below the court: lawn, pool-house roof, umbrellas and loungers. From the court you only see what rises above y = +1; the rest is for the bird's-eye pulled back.",
+   "ref": "r2 (roofs, umbrellas below the court), r4 (lawn, loungers)",
+   "by": "land",
+   "tier": 3,
+   "kind": "prism",
+   "poly": [
+    [
+     13.0,
+     -15.5
+    ],
+    [
+     20.5,
+     -17.5
+    ],
+    [
+     22.5,
+     -23.0
+    ],
+    [
+     34.0,
+     -23.0
+    ],
+    [
+     34.0,
+     60.0
+    ],
+    [
+     13.0,
+     60.0
+    ]
+   ],
+   "y0": -12.0,
+   "y1": -6.0,
+   "rank": {
+    "live": "A",
+    "cost": "flat",
+    "call": "plain lawn; matters only for a pulled-back end"
+   }
+  },
+  {
+   "id": "slope",
+   "what": "The green bank from the foot of the walls down to the water: 8 m wide under the far edge (shore at z = -28), round the cedar's bastion, and 8 m wide beyond the lower terrace (shore at x = 42). Under the terrace edge in every eye-level frame; nothing on it rises above y = -1. It is what a pulled-back end shows between wall and water.",
+   "ref": "r1",
+   "by": "land",
+   "tier": 3,
+   "kind": "skirt",
+   "inner": [
+    [
+     -31.0,
+     -72.0
+    ],
+    [
+     -13.6,
+     -19.9
+    ],
+    [
+     8.4,
+     -19.9
+    ],
+    [
+     7.5,
+     -23.0
+    ],
+    [
+     9.7,
+     -28.3
+    ],
+    [
+     15,
+     -30.5
+    ],
+    [
+     20.3,
+     -28.3
+    ],
+    [
+     22.5,
+     -23
+    ],
+    [
+     34,
+     -23
+    ],
+    [
+     34,
+     30
+    ],
+    [
+     34,
+     60
+    ]
+   ],
+   "outer": [
+    [
+     -29,
+     -73
+    ],
+    [
+     -12,
+     -28
+    ],
+    [
+     4,
+     -28
+    ],
+    [
+     2,
+     -30
+    ],
+    [
+     5.5,
+     -36
+    ],
+    [
+     15,
+     -40
+    ],
+    [
+     24.5,
+     -36
+    ],
+    [
+     30,
+     -29
+    ],
+    [
+     42,
+     -29
+    ],
+    [
+     42,
+     30
+    ],
+    [
+     42,
+     60
+    ]
+   ],
+   "y_in": -6.0,
+   "y_out": -18.0,
+   "rank": {
+    "live": "B+",
+    "cost": "one mesh, soft green",
+    "call": "keep plain: under the terrace edge in every eye-level frame; it is the green bank between wall and water in a pulled-back end"
+   }
+  },
+  {
+   "id": "lake",
+   "what": "Lake surface. From the court it is a band 1.5 to 5 degrees tall just under the horizon (24 to 77 px of 787), seen at 0.4 to 5 degrees grazing: it is a mirror of the far shore and the sky with wind bands, not ripples. Nearer than 250 m it is hidden under the terrace edge except frames 112-123.",
+   "ref": "r1, r2 (lake colour and far shore reflection)",
+   "by": "land",
+   "tier": 1,
+   "kind": "disc",
+   "at": [
+    0,
+    -18.0,
+    0
+   ],
+   "r": 20000,
+   "rank": {
+    "live": "A",
+    "cost": "1 plane, 1 small shader, no texture",
+    "call": "keep. From eye height it is a band 19 to 39 px tall in frames 0-40, 71 px in the close-up, 110 px at frame 118: colour and a line of glitter are what count, not waves"
+   }
+  },
+  {
+   "id": "fence",
+   "what": "See-through chain-link on slim posts with a top rail, on today's line. 3.0 m high (today 4.0). No wind-screen panels, no light poles.",
+   "ref": "r2 (mesh on slim green posts, climbers on some), r3 (posts)",
+   "by": "hard",
+   "tier": 1,
+   "kind": "fence",
+   "line": [
+    [
+     -9.145,
+     -18.285
+    ],
+    [
+     9.145,
+     -18.285
+    ],
+    [
+     9.145,
+     18.285
+    ],
+    [
+     -9.145,
+     18.285
+    ]
+   ],
+   "h": 3.0,
+   "bay": 3.0475,
+   "posts": {
+    "far": [
+     [
+      -9.145,
+      -18.285
+     ],
+     [
+      -6.097,
+      -18.285
+     ],
+     [
+      -3.048,
+      -18.285
+     ],
+     [
+      0.0,
+      -18.285
+     ],
+     [
+      3.048,
+      -18.285
+     ],
+     [
+      6.097,
+      -18.285
+     ],
+     [
+      9.145,
+      -18.285
+     ]
+    ],
+    "near": [
+     [
+      9.145,
+      18.285
+     ],
+     [
+      6.097,
+      18.285
+     ],
+     [
+      3.048,
+      18.285
+     ],
+     [
+      0.0,
+      18.285
+     ],
+     [
+      -3.048,
+      18.285
+     ],
+     [
+      -6.097,
+      18.285
+     ],
+     [
+      -9.145,
+      18.285
+     ]
+    ],
+    "left": [
+     [
+      -9.145,
+      18.285
+     ],
+     [
+      -9.145,
+      15.238
+     ],
+     [
+      -9.145,
+      12.19
+     ],
+     [
+      -9.145,
+      9.143
+     ],
+     [
+      -9.145,
+      6.095
+     ],
+     [
+      -9.145,
+      3.048
+     ],
+     [
+      -9.145,
+      0.0
+     ],
+     [
+      -9.145,
+      -3.047
+     ],
+     [
+      -9.145,
+      -6.095
+     ],
+     [
+      -9.145,
+      -9.142
+     ],
+     [
+      -9.145,
+      -12.19
+     ],
+     [
+      -9.145,
+      -15.238
+     ],
+     [
+      -9.145,
+      -18.285
+     ]
+    ],
+    "right": [
+     [
+      9.145,
+      -18.285
+     ],
+     [
+      9.145,
+      -15.238
+     ],
+     [
+      9.145,
+      -12.19
+     ],
+     [
+      9.145,
+      -9.143
+     ],
+     [
+      9.145,
+      -6.095
+     ],
+     [
+      9.145,
+      -3.048
+     ],
+     [
+      9.145,
+      0.0
+     ],
+     [
+      9.145,
+      3.047
+     ],
+     [
+      9.145,
+      6.095
+     ],
+     [
+      9.145,
+      9.142
+     ],
+     [
+      9.145,
+      12.19
+     ],
+     [
+      9.145,
+      15.238
+     ],
+     [
+      9.145,
+      18.285
+     ]
+    ]
+   },
+   "post_d": 0.06,
+   "corner_d": 0.076,
+   "top_rail_d": 0.042,
+   "bottom_wire_y": 0.05,
+   "mesh": "50 mm diamond, 2.5 mm wire, dark green",
+   "gates": [
+    {
+     "id": "gate_left",
+     "side": "left",
+     "z": [
+      6.15,
+      7.35
+     ],
+     "h": 2.1,
+     "note": "players' way in from the land side; behind every eye-level camera, seen from above only"
+    },
+    {
+     "id": "gate_right",
+     "side": "right",
+     "z": [
+      15.3,
+      16.5
+     ],
+     "h": 2.1,
+     "note": "never seen at eye level"
+    }
+   ],
+   "climbers": [
+    {
+     "post": [
+      9.145,
+      -18.285
+     ],
+     "h": 3.0,
+     "w": 1.1,
+     "note": "far right corner: the mesh is seen edge-on there anyway, the cedar stands behind"
+    }
+   ],
+   "keep_clear": "no climbers on the far fence and none on the right fence between z = -9 and +10: that is where the lake is seen through the mesh",
+   "rank": {
+    "live": "B+",
+    "cost": "4 planes with a see-through wire texture, 38 posts, 2 rails",
+    "call": "keep, with care: wire drawn as a texture with mip levels that fade to a faint tint with distance, never as real wires (they shimmer). It is in front of everything in frames 0-26"
+   },
+   "climbers_not_built": [
+    {
+     "post": [
+      9.145,
+      -15.238
+     ],
+     "h": 2.6,
+     "w": 0.8
+    },
+    {
+     "post": [
+      9.145,
+      -12.19
+     ],
+     "h": 1.8,
+     "w": 0.6
+    },
+    {
+     "post": [
+      -9.145,
+      -9.143
+     ],
+     "h": 2.7,
+     "w": 0.9,
+     "note": "left fence, in front of the cliff"
+    },
+    {
+     "post": [
+      -9.145,
+      -6.095
+     ],
+     "h": 2.0,
+     "w": 0.7
+    },
+    {
+     "post": [
+      -9.145,
+      0.0
+     ],
+     "h": 2.4,
+     "w": 0.8
+    }
+   ],
+   "r2": "round 1 was built with four climbers on the far fence (x -6.095, 0, 6.095 and the far right corner post 9.145): round 2 keeps the far right corner post only. The climbers this file lists on the right and left fences were never built (climbers_not_built)."
+  },
+  {
+   "id": "path_right",
+   "what": "Right path, where walkers w1 and w3 go: pale gravel between stone edgings, 2.1 m wide.",
+   "ref": "r4 (path), r2",
+   "by": "hard",
+   "tier": 1,
+   "kind": "box",
+   "min": [
+    9.45,
+    0,
+    -17.0
+   ],
+   "max": [
+    11.55,
+    0.03,
+    40.0
+   ],
+   "walker_clear": {
+    "x": [
+     9.75,
+     11.1
+    ],
+    "y": [
+     0,
+     2.15
+    ]
+   },
+   "rank": {
+    "live": "A",
+    "cost": "flat box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "path_right_to_cedar",
+   "what": "The right path opens onto the cedar bastion (lawn, a bench under the tree): this is where w3 walks to after the loop.",
+   "ref": "r1",
+   "by": "hard",
+   "tier": 2,
+   "kind": "box",
+   "min": [
+    9.45,
+    0,
+    -29.5
+   ],
+   "max": [
+    11.55,
+    0.03,
+    -17.0
+   ],
+   "walker_clear": {
+    "x": [
+     9.75,
+     11.1
+    ],
+    "y": [
+     0,
+     2.15
+    ]
+   },
+   "rank": {
+    "live": "A",
+    "cost": "flat box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "path_left",
+   "what": "Left path, where walker w2 goes: the same gravel, at the foot of the planting bed and the cliff. It carries on north past the court along the hillside.",
+   "ref": "r4",
+   "by": "hard",
+   "tier": 1,
+   "kind": "box",
+   "min": [
+    -11.45,
+    0,
+    -60.0
+   ],
+   "max": [
+    -9.45,
+    0.03,
+    40.0
+   ],
+   "walker_clear": {
+    "x": [
+     -11.1,
+     -9.75
+    ],
+    "y": [
+     0,
+     2.15
+    ]
+   },
+   "rank": {
+    "live": "A",
+    "cost": "flat box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "path_left_shelf",
+   "what": "Ground under the left path beyond the terrace: a shelf cut into the hillside, 3 m wide, level.",
+   "ref": "r4",
+   "by": "land",
+   "tier": 2,
+   "kind": "box",
+   "min": [
+    -13.6,
+    -6,
+    -60.0
+   ],
+   "max": [
+    -9.0,
+    0,
+    -19.4
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "hedge",
+   "what": "Clipped hedge with a scalloped top between the right path and the edge: 12 scallops, one per fence bay, crests 1.10 m opposite the middle of each bay, dips 0.55 m opposite each post. Kept this low so the lake shows over it from the camera's 1.3 to 1.6 m.",
+   "ref": "r2 (the scalloped hedge)",
+   "by": "plants",
+   "tier": 1,
+   "kind": "hedge",
+   "x": [
+    11.65,
+    12.65
+   ],
+   "z": [
+    -15.2375,
+    21.3325
+   ],
+   "crest": 1.1,
+   "dip": 0.55,
+   "dips_at_z": [
+    -15.2375,
+    -12.19,
+    -9.1425,
+    -6.095,
+    -3.0475,
+    -0.0,
+    3.0475,
+    6.095,
+    9.1425,
+    12.19,
+    15.2375,
+    18.285,
+    21.3325
+   ],
+   "front": "-x (faces the court)",
+   "rank": {
+    "live": "A",
+    "cost": "about 3,000 triangles, 1 leaf texture shared with every clipped green",
+    "call": "keep: a soft clipped mass is what the engine does best; 424 px tall at frame 19"
+   }
+  },
+  {
+   "id": "edge_right",
+   "what": "Right edge: stone coping on the retaining wall, 6 m down to the lower terrace.",
+   "ref": "r4",
+   "by": "land",
+   "tier": 2,
+   "kind": "box",
+   "min": [
+    12.65,
+    -6,
+    -15.77
+   ],
+   "max": [
+    13.0,
+    0.05,
+    40.0
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "flat box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "pots_right",
+   "what": "Terracotta pots at the hedge foot, one at every second dip (6 pots). Outside the walkers' lane.",
+   "ref": "r2",
+   "by": "hard",
+   "tier": 2,
+   "kind": "pots",
+   "at": [
+    [
+     11.36,
+     -12.19
+    ],
+    [
+     11.36,
+     -6.095
+    ],
+    [
+     11.36,
+     -0.0
+    ],
+    [
+     11.36,
+     6.095
+    ],
+    [
+     11.36,
+     12.19
+    ],
+    [
+     11.36,
+     18.285
+    ]
+   ],
+   "d": 0.4,
+   "h": 0.45,
+   "plant_h": 0.5,
+   "rank": {
+    "live": "A",
+    "cost": "about 100 triangles each, instanced",
+    "call": "keep: also the only dressing today's end frame sees on the right"
+   }
+  },
+  {
+   "id": "cypress_pair",
+   "what": "Two cypresses rooted on the lower terrace, tops 9 m above the court: the upright accent right of the near player's racket in the starting shot.",
+   "ref": "r2 (dark uprights), r4",
+   "by": "plants",
+   "tier": 1,
+   "kind": "cones",
+   "items": [
+    {
+     "at": [
+      15.2,
+      -6,
+      5.6
+     ],
+     "h": 15.0,
+     "r": 1.0
+    },
+    {
+     "at": [
+      16.4,
+      -6,
+      3.4
+     ],
+     "h": 13.6,
+     "r": 0.9
+    }
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "about 700 triangles each, shared leaf texture",
+    "call": "keep: dark soft columns, no single leaves needed"
+   }
+  },
+  {
+   "id": "villa_roof",
+   "what": "Villa on the lower terrace: only its hipped terracotta roof rises above the hedge (eaves y +0.4, ridge +2.4). It sits at the right edge of the starting shot so the water between it and the player stays open.",
+   "ref": "r2 (roofs over the hedge)",
+   "by": "land",
+   "tier": 2,
+   "kind": "roof",
+   "min": [
+    20.5,
+    5.5
+   ],
+   "max": [
+    29.5,
+    13.5
+   ],
+   "floor": -6.0,
+   "eaves": 0.4,
+   "ridge": 2.4,
+   "rank": {
+    "live": "A",
+    "cost": "6 triangles, 1 tile texture",
+    "call": "keep: 179 x 15 px for 13 frames, then the pulled-back end"
+   }
+  },
+  {
+   "id": "umbrellas",
+   "what": "Four fringed umbrellas and six white loungers on the lower lawn. Seen from above only (E1/E2).",
+   "ref": "r2 (orange and white umbrellas), r4 (white loungers)",
+   "by": "hard",
+   "tier": 3,
+   "kind": "umbrellas",
+   "at": [
+    [
+     16.5,
+     -2.0
+    ],
+    [
+     19.5,
+     -3.2
+    ],
+    [
+     17.2,
+     -9.5
+    ],
+    [
+     21.0,
+     -8.0
+    ]
+   ],
+   "y": -6.0,
+   "h": 2.5,
+   "r": 1.35,
+   "loungers": [
+    [
+     16.8,
+     -0.2
+    ],
+    [
+     18.3,
+     -1.2
+    ],
+    [
+     20.4,
+     -1.9
+    ],
+    [
+     18.6,
+     -8.2
+    ],
+    [
+     20.0,
+     -10.1
+    ],
+    [
+     22.4,
+     -6.4
+    ]
+   ],
+   "rank": {
+    "live": "B",
+    "cost": "4 cones, 6 boxes",
+    "call": "first to drop: hidden under the terrace edge in every eye-level frame, seen only if the end is pulled back"
+   }
+  },
+  {
+   "id": "cedar",
+   "what": "Round 2: the stone pine, 15 m, moved to the right side of the bastion (1.2 m inside its rim), crown no wider than 13 m. Was the 21 m cedar at (15, -23); built in round 1 as an 18.5 m stone pine there.",
+   "ref": "r1 (the cedar at the court's corner), r2 (cedar at the frame edge)",
+   "by": "plants",
+   "tier": 1,
+   "kind": "stone_pine",
+   "at": [
+    21.0,
+    0,
+    -21.2
+   ],
+   "h": 15.0,
+   "crown_r": 6.5,
+   "clear_trunk": 10.2,
+   "trunk_d": 0.6,
+   "tiers": "flat layered tiers with sky between them",
+   "rank": {
+    "live": "B",
+    "cost": "the dearest plant: 6,000 to 10,000 triangles or 12 to 20 leaf cards, 1 picture 1024 px",
+    "call": "keep, at risk: 571 px tall at frame 31, 42 m away in the starting shot. If its tiers do not hold: a stone pine in the same spot (one soft dome on a bare trunk), cheaper and forgiving"
+   },
+   "heading": 200,
+   "r2": "moved and sized through cams.json and the page's head positions: see dream/layout/pine_r2.json"
+  },
+  {
+   "id": "cedar_bench",
+   "what": "Stone bench under the cedar, facing the lake.",
+   "ref": "r1",
+   "by": "hard",
+   "tier": 3,
+   "kind": "box",
+   "min": [
+    16.6,
+    0,
+    -27.4
+   ],
+   "max": [
+    18.4,
+    0.45,
+    -26.9
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "1 box",
+    "call": "drop unless the end is pulled back to E2: 16 px at best"
+   }
+  },
+  {
+   "id": "bed_left",
+   "what": "Planting bed between the left path and the cliff: low shrubs (under 1.0 m), ferns, and the palms.",
+   "ref": "r3 (palms, rocks, shrubs)",
+   "by": "plants",
+   "tier": 2,
+   "kind": "box",
+   "min": [
+    -13.6,
+    0,
+    -19.0
+   ],
+   "max": [
+    -11.45,
+    0.25,
+    22.0
+   ],
+   "rank": {
+    "live": "B+",
+    "cost": "soft domes and a strip",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "cliff",
+   "what": "Rock cliff on the land side, foot 2.15 m beyond the left path. 9 m high by the net, 13 m at the far end, leaning back 2.5 m; climbers and hanging plants on it. The sun rakes it from above (the face gets 13% of full sun): every ledge throws a shadow down.",
+   "ref": "r4 (the cliff over the court)",
+   "by": "land",
+   "tier": 1,
+   "kind": "cliff",
+   "foot": [
+    [
+     -13.6,
+     6.0
+    ],
+    [
+     -13.9,
+     -4.0
+    ],
+    [
+     -13.4,
+     -12.0
+    ],
+    [
+     -13.799999999999999,
+     -22.0
+    ]
+   ],
+   "top_h": [
+    8.0,
+    9.5,
+    12.0,
+    13.0
+   ],
+   "lean": 2.5,
+   "depth": 40,
+   "rank": {
+    "live": "B-",
+    "cost": "about 4,000 triangles, 1 rock texture set 1024 px",
+    "call": "at risk, the hardest thing to make look real: it fills the full height of the picture at frame 47 from 14 to 20 m, for 84 frames. Swap ready: a dry-stone wall 4 m high with a clipped green bank above it and the pines on top; rock kept only for the spur, 30 m and further"
+   }
+  },
+  {
+   "id": "cliff_spur",
+   "what": "The cliff carries on north as a rocky spur with pines, falling into the lake. Its end must stay left of bearing -24 from the net (the ball is at -19 in the close-up and wants haze behind it).",
+   "ref": "r4 (cliff into the sea), r1",
+   "by": "land",
+   "tier": 1,
+   "kind": "cliff",
+   "foot": [
+    [
+     -13.799999999999999,
+     -22.0
+    ],
+    [
+     -17.0,
+     -34.0
+    ],
+    [
+     -23.0,
+     -50.0
+    ],
+    [
+     -31.0,
+     -72.0
+    ]
+   ],
+   "top_h": [
+    13.0,
+    10.0,
+    3.0,
+    -8.0
+   ],
+   "base": [
+    0,
+    -4,
+    -12,
+    -18
+   ],
+   "lean": 4.0,
+   "depth": 60,
+   "rank": {
+    "live": "B+",
+    "cost": "about 1,500 triangles, shares the rock texture",
+    "call": "keep: far enough for haze to carry it"
+   }
+  },
+  {
+   "id": "wall_left_back",
+   "what": "Behind the cliff's near end, a dry-stone retaining wall, 4 m, with climbers. Seen from above only.",
+   "ref": "r2 (climbers), r4",
+   "by": "land",
+   "tier": 3,
+   "kind": "box",
+   "min": [
+    -16.1,
+    0,
+    6.0
+   ],
+   "max": [
+    -13.6,
+    4.0,
+    40.0
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "box",
+    "call": "pulled-back end only"
+   }
+  },
+  {
+   "id": "upper_land",
+   "what": "The land above the cliff: lawn, olive and pine crowns. From above only (E1/E2), and as the skyline over the cliff in frames 24-118.",
+   "ref": "r3, r4",
+   "by": "land",
+   "tier": 3,
+   "kind": "box",
+   "min": [
+    -150,
+    0,
+    -22.0
+   ],
+   "max": [
+    -16.1,
+    8.0,
+    60.0
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "box",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "bed_trees",
+   "what": "Three small trees in the left bed, 5 to 6.5 m: by default soft round-headed ones (olive or bay); palms as in r3 only if a palm can be made to hold at 12 to 20 m.",
+   "ref": "r3 (palms), r2 (green against the hedge)",
+   "by": "plants",
+   "tier": 2,
+   "kind": "palms",
+   "items": [
+    {
+     "at": [
+      -12.5,
+      0,
+      -2.2
+     ],
+     "h": 5.6,
+     "r": 2.4
+    },
+    {
+     "at": [
+      -12.7,
+      0,
+      -9.6
+     ],
+     "h": 6.5,
+     "r": 2.6
+    },
+    {
+     "at": [
+      -12.4,
+      0,
+      -15.8
+     ],
+     "h": 5.0,
+     "r": 2.3
+    }
+   ],
+   "rank": {
+    "live": "B+",
+    "cost": "about 1,500 triangles each",
+    "call": "swapped: round-headed small trees in place of r3's palms. Palm fronds at 12 to 20 m are single leaves, the engine's weak spot; a palm stays the stretch version"
+   }
+  },
+  {
+   "id": "sentinel",
+   "what": "Two cypresses at the far left corner, against the lake: the left end of the open view in frames 17-118, 12 degrees left of the ball in the close-up. (A palm here, as in r3, is the stretch version.)",
+   "ref": "r2 (dark uprights), r3 (palm against the sea)",
+   "by": "plants",
+   "tier": 1,
+   "kind": "cones",
+   "items": [
+    {
+     "at": [
+      -12.3,
+      0,
+      -20.4
+     ],
+     "h": 8.5,
+     "r": 0.8
+    },
+    {
+     "at": [
+      -13.2,
+      0,
+      -19.0
+     ],
+     "h": 7.0,
+     "r": 0.7
+    }
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "about 700 triangles each",
+    "call": "keep (swapped in for the palm of r3)"
+   }
+  },
+  {
+   "id": "pines_top",
+   "what": "Five pines on the land above the cliff, near its edge: the soft skyline over the rock in frames 24-118 and what the pulled-back bird's-eye sees on the left.",
+   "ref": "r4 (pines on the cliff top)",
+   "by": "plants",
+   "tier": 2,
+   "kind": "pines",
+   "items": [
+    {
+     "at": [
+      -17.6,
+      9.5,
+      -3.0
+     ],
+     "h": 7.0,
+     "r": 3.4
+    },
+    {
+     "at": [
+      -19.2,
+      12.0,
+      -10.5
+     ],
+     "h": 8.0,
+     "r": 3.8
+    },
+    {
+     "at": [
+      -18.0,
+      13.5,
+      -17.0
+     ],
+     "h": 6.5,
+     "r": 3.2
+    },
+    {
+     "at": [
+      -21.5,
+      9.0,
+      4.5
+     ],
+     "h": 7.5,
+     "r": 3.6
+    },
+    {
+     "at": [
+      -22.5,
+      13.0,
+      -24.0
+     ],
+     "h": 8.0,
+     "r": 3.8
+    }
+   ],
+   "rank": {
+    "live": "B+",
+    "cost": "5 soft domes, about 500 triangles each",
+    "call": "keep: 20 m and further, only their outline counts"
+   }
+  },
+  {
+   "id": "bench_left",
+   "what": "Stone bench against the cliff foot, facing the court.",
+   "ref": "r4",
+   "by": "hard",
+   "tier": 3,
+   "kind": "box",
+   "min": [
+    -13.4,
+    0,
+    -6.9
+   ],
+   "max": [
+    -12.9,
+    0.45,
+    -5.1
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "1 box",
+    "call": "drop unless the end is pulled back: 53 x 7 px at best"
+   }
+  },
+  {
+   "id": "pots_left",
+   "what": "Pots along the bed's edge.",
+   "ref": "r2",
+   "by": "hard",
+   "tier": 3,
+   "kind": "pots",
+   "at": [
+    [
+     -11.72,
+     -4.6
+    ],
+    [
+     -11.72,
+     -12.2
+    ],
+    [
+     -11.72,
+     3.0
+    ]
+   ],
+   "d": 0.4,
+   "h": 0.45,
+   "plant_h": 0.5,
+   "rank": {
+    "live": "A",
+    "cost": "instanced with the right-hand pots",
+    "call": "keep"
+   }
+  },
+  {
+   "id": "back_lawn",
+   "what": "Behind the near baseline: lawn, the two paths joining, a low hedge. No eye-level camera ever looks this way; it shows only if the last shot is pulled back (E2).",
+   "ref": "r4 (lawn)",
+   "by": "land",
+   "tier": 3,
+   "kind": "box",
+   "min": [
+    -9.4,
+    0,
+    18.585
+   ],
+   "max": [
+    9.4,
+    0.02,
+    40.0
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "flat",
+    "call": "E2 only"
+   }
+  },
+  {
+   "id": "back_land",
+   "what": "Land behind the court. Nothing here is ever in a picture beyond z = +22; in the blockout it only closes the plan.",
+   "ref": "-",
+   "by": "nobody",
+   "tier": 4,
+   "kind": "box",
+   "min": [
+    -150,
+    -8,
+    40.0
+   ],
+   "max": [
+    34.0,
+    -0.05,
+    300.0
+   ],
+   "rank": {
+    "live": "-",
+    "cost": "nothing",
+    "call": "not built: never in a picture"
+   }
+  },
+  {
+   "id": "hedge_back",
+   "what": "Plain clipped hedge behind the near fence, 1.2 m.",
+   "ref": "r2",
+   "by": "plants",
+   "tier": 3,
+   "kind": "box",
+   "min": [
+    -9.0,
+    0,
+    20.3
+   ],
+   "max": [
+    9.0,
+    1.2,
+    21.3
+   ],
+   "rank": {
+    "live": "A",
+    "cost": "box",
+    "call": "E2 only"
+   }
+  },
+  {
+   "id": "keep_court",
+   "what": "Stays as it is: court, lines, net, umpire chair (x -7.86, z 0), benches (x -8.59, z -3.4 and +3.4), bags.",
+   "ref": "the page",
+   "by": "page",
+   "tier": 0,
+   "kind": "note"
+  },
+  {
+   "id": "walkers",
+   "what": "The three people outside the fence (locked): hips read from the page. In the picture from frame 118; after the loop they walk on.",
+   "ref": "the page",
+   "by": "page",
+   "tier": 0,
+   "kind": "walkers",
+   "items": [
+    {
+     "id": "w1",
+     "x": 10.399,
+     "z_at_118": -7.346,
+     "z_at_266": -4.015,
+     "z_10s_after": 9.492,
+     "z_40s_after": 50.014,
+     "y_hip_266": 0.95,
+     "y_hip_40s_after": 1.022,
+     "speed_m_s": 1.351
+    },
+    {
+     "id": "w2",
+     "x": -10.398,
+     "z_at_118": -4.406,
+     "z_at_266": -7.49,
+     "z_10s_after": -20.009,
+     "z_40s_after": -57.566,
+     "y_hip_266": 0.871,
+     "y_hip_40s_after": 0.875,
+     "speed_m_s": -1.252
+    },
+    {
+     "id": "w3",
+     "x": 10.403,
+     "z_at_118": 11.45,
+     "z_at_266": 7.996,
+     "z_10s_after": -6.037,
+     "z_40s_after": -48.139,
+     "y_hip_266": 0.77,
+     "y_hip_40s_after": -0.348,
+     "speed_m_s": -1.403
+    }
+   ]
+  }
+ ],
+ "options": [
+  {
+   "id": "shade_pine",
+   "what": "OPTION, not in the layout: one stone pine in the hedge line beside the net (canopy 10 m across, 7 to 11 m up). It would put a soft shadow on the right of the court in today's bird's-eye, as today's tree does, but in frames 0-17 its canopy and the cedar's close the whole top of the picture (option_pine.jpg). Left out.",
+   "ref": "r4 (pines over the court), r1 (tree shade on the clay)",
+   "by": "plants",
+   "tier": 2,
+   "kind": "pine",
+   "at": [
+    12.2,
+    0,
+    1.0
+   ],
+   "h": 11.0,
+   "canopy_r": 5.0,
+   "canopy_y": [
+    7.2,
+    11.0
+   ],
+   "trunk_d": 0.55
+  }
+ ],
+ "dropped": [
+  "cypress row of three beside the cedar (frames 0-17 showed a clutter of spikes against the trunk)",
+  "climber on the right-fence post at z = +12.2 (11.5 m from the first camera: single leaves up close)",
+  "three palms in the left bed and the palm at the far left corner (swapped, see bed_trees and sentinel)",
+  "stone pine over the right of the court (kept as an option: it closes the sky in frames 0-17, see option_pine.jpg)",
+  "today's wind-screen panels, light poles, trees and far picture (the page side switches them off under ?dream)"
+ ],
+ "rank_order": [
+  "far_picture",
+  "lake",
+  "hedge",
+  "cypress_pair",
+  "sentinel",
+  "terrace",
+  "path_right",
+  "path_left",
+  "far_strip",
+  "edge_right",
+  "pots_right",
+  "villa_roof",
+  "fence",
+  "pines_top",
+  "bed_left",
+  "bed_trees",
+  "pots_left",
+  "cedar",
+  "cliff",
+  "cliff_spur",
+  "path_right_to_cedar",
+  "path_left_shelf",
+  "retaining_far",
+  "upper_land",
+  "umbrellas",
+  "cedar_bench",
+  "bench_left",
+  "lower_terrace",
+  "slope",
+  "wall_left_back",
+  "back_lawn",
+  "hedge_back",
+  "back_land"
+ ],
+ "far": {
+  "eye": [
+   0,
+   1.7,
+   0
+  ],
+  "note": "Targets for the far picture. Fog on the page is FogExp2 0.004: real geometry past 600 m disappears in it, so the far field has to be a picture with its haze baked in, drawn without fog (as court3.js does today with far.webp).",
+  "lake_far_shore_elev": -0.38,
+  "ridges": [
+   {
+    "id": "A west shore",
+    "dist": [
+     2600,
+     3200
+    ],
+    "haze": "light: green going blue",
+    "draw": [
+     30,
+     110,
+     60
+    ],
+    "profile_bearing_elev": [
+     [
+      -62,
+      13.5
+     ],
+     [
+      -50,
+      12.0
+     ],
+     [
+      -40,
+      9.0
+     ],
+     [
+      -30,
+      6.0
+     ],
+     [
+      -20,
+      3.6
+     ],
+     [
+      -10,
+      1.8
+     ],
+     [
+      0,
+      0.6
+     ],
+     [
+      3,
+      -0.35
+     ]
+    ]
+   },
+   {
+    "id": "C far massif",
+    "dist": [
+     8500,
+     9500
+    ],
+    "haze": "strong: pale blue, the lightest thing under the sky",
+    "draw": [
+     120,
+     150,
+     200
+    ],
+    "profile_bearing_elev": [
+     [
+      -40,
+      8.5
+     ],
+     [
+      -25,
+      11.0
+     ],
+     [
+      -14,
+      13.0
+     ],
+     [
+      -6,
+      10.6
+     ],
+     [
+      2,
+      12.8
+     ],
+     [
+      9,
+      10.2
+     ],
+     [
+      18,
+      9.4
+     ],
+     [
+      30,
+      8.2
+     ],
+     [
+      45,
+      7.0
+     ]
+    ]
+   },
+   {
+    "id": "D north-east",
+    "dist": [
+     5600,
+     7900
+    ],
+    "haze": "medium",
+    "draw": [
+     90,
+     120,
+     160
+    ],
+    "profile_bearing_elev": [
+     [
+      26,
+      -0.3
+     ],
+     [
+      32,
+      4.0
+     ],
+     [
+      38,
+      8.4
+     ],
+     [
+      50,
+      9.8
+     ],
+     [
+      58,
+      7.0
+     ]
+    ]
+   },
+   {
+    "id": "B east shore",
+    "dist": [
+     2700,
+     4100
+    ],
+    "haze": "light",
+    "draw": [
+     40,
+     100,
+     80
+    ],
+    "profile_bearing_elev": [
+     [
+      38,
+      -0.35
+     ],
+     [
+      45,
+      4.9
+     ],
+     [
+      55,
+      8.5
+     ],
+     [
+      61,
+      10.3
+     ],
+     [
+      75,
+      11.5
+     ],
+     [
+      94,
+      12.0
+     ],
+     [
+      100,
+      11.0
+     ]
+    ]
+   }
+  ],
+  "marks": [
+   {
+    "id": "village",
+    "bearing": -1.5,
+    "elev": 0.3,
+    "width_deg": 9,
+    "dist": 2950,
+    "what": "far-shore village on the tip of ridge A: pale houses climbing 80 m, a bell tower. In every eye-level frame; never behind the near player before frame 17."
+   },
+   {
+    "id": "open water",
+    "bearing": 14,
+    "elev": -0.3,
+    "width_deg": 23,
+    "dist": 7000,
+    "what": "the gap between A's tip (+3) and D's foot (+26): water running to the foot of the far massif"
+   },
+   {
+    "id": "hamlet",
+    "bearing": 54,
+    "elev": 0.2,
+    "width_deg": 8,
+    "dist": 3300,
+    "what": "a few houses on the east shore, seen over the hedge in frames 0-17"
+   }
+  ],
+  "rank": {
+   "live": "A",
+   "cost": "1 draw call, 1 picture (about 0.5 MB), no geometry, no fog",
+   "call": "keep: the biggest return of all. Mountains, far shore, village and haze are in every one of the 119 eye-level frames"
+  }
+ },
+ "clear": [
+  {
+   "id": "court_box",
+   "what": "everything inside the fence, ground to 3 m: ball, players, net, chair, benches, cameras of frames 0-125",
+   "min": [
+    -9.145,
+    0,
+    -18.285
+   ],
+   "max": [
+    9.145,
+    3.0,
+    18.285
+   ]
+  },
+  {
+   "id": "camera_column",
+   "what": "above the court: cameras rise to 22 m (66 m if the last shot is pulled back). No branch over the court inside x -9.1..9.1, z -18.3..18.3 at any height, except the cedar's crown over the far right corner (x > 6.5, z < -14.5, above 5.5 m)",
+   "min": [
+    -9.145,
+    3.0,
+    -18.285
+   ],
+   "max": [
+    9.145,
+    70.0,
+    18.285
+   ]
+  },
+  {
+   "id": "walk_right",
+   "what": "walkers w1 and w3",
+   "min": [
+    9.75,
+    0,
+    -60
+   ],
+   "max": [
+    11.1,
+    2.15,
+    60
+   ]
+  },
+  {
+   "id": "walk_left",
+   "what": "walker w2",
+   "min": [
+    -11.1,
+    0,
+    -60
+   ],
+   "max": [
+    -9.75,
+    2.15,
+    60
+   ]
+  },
+  {
+   "id": "lake_view",
+   "what": "keep below the line from the camera (y 1.3) to the far shore: nothing above y = +0.25 beyond the far fence between x = -9 and +8; tree tops on the slope below y = -1",
+   "bearing": [
+    -30,
+    17
+   ],
+   "max_y": 0.25
+  }
+ ],
+ "tiers": {
+  "0": "the page's own, unchanged",
+  "1": "in the starting shot or the long look (frames 0-118) at eye level: full care",
+  "2": "seen at eye level briefly or small, or from above in today's end frame",
+  "3": "seen only if the last shot is pulled back (E1/E2), from straight above: shape, colour and shadow from above are all that count"
+ },
+ "r2_changes": [
+  "cedar: now a 15 m stone pine at (21.0, -21.2), was (15, -23)",
+  "fence.climbers: only the far right corner post (9.145, -18.285); the three on the far fence at x -6.095, 0 and 6.095 are gone"
+ ]
+}

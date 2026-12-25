@@ -1,0 +1,53 @@
+{
+ "name": "pine_hero",
+ "glb_bytes": 888904,
+ "geometry_bytes": 494426,
+ "texture_png_bytes": 392226,
+ "triangles": 9908,
+ "vertices": 18124,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "trunk": 320,
+  "limb": 448,
+  "branch": 776,
+  "twig": 624,
+  "lens": 1040,
+  "card": 6700
+ },
+ "bbox_min_m": [
+  -5.56,
+  -7.301,
+  -0.198
+ ],
+ "bbox_max_m": [
+  7.332,
+  6.43,
+  15.324
+ ],
+ "height_m": 15.52,
+ "footprint_m": [
+  12.89,
+  13.73
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_pine.png",
+ "texture_px": [
+  512,
+  512
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.8,
+ "budget_class": "hero tree (<= 12000 triangles)",
+ "layout": "exported as the element `cedar`; the director moves it to about page (22, 0, -21); built 15 m, scale 0.93 to 1.07 for 14 to 16 m",
+ "species": "stone pine / umbrella pine (Pinus pinea)",
+ "front": "any side; turn it for variety",
+ "origin": "centre of the trunk at ground level",
+ "plates": 13,
+ "trunk_m": 0.93,
+ "clear_under_crown_m": 11.65,
+ "crown_width_m": 13.4,
+ "atlas_shared_with": "the other pines",
+ "blend_bytes": 1007812
+}

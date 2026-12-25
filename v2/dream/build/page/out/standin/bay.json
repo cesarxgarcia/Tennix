@@ -1,0 +1,29 @@
+{
+ "name": "bay",
+ "file": "bay.dpk",
+ "bytes": 263,
+ "raw": 376,
+ "tris": 2,
+ "verts": 4,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "wire",
+   "kind": "chain"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 263,
+ "box": {
+  "min": [
+   -1.524,
+   0.04,
+   0.0
+  ],
+  "max": [
+   1.524,
+   3.2,
+   0.0
+  ]
+ }
+}

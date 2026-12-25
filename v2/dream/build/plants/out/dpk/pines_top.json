@@ -1,0 +1,43 @@
+{
+ "name": "pines_top",
+ "file": "pines_top.dpk",
+ "bytes": 38914,
+ "raw": 57244,
+ "tris": 1756,
+ "verts": 2884,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "pine_small_a_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "pines_top_atlas_pine.webp",
+   "size": [
+    512,
+    512
+   ],
+   "bytes": 36238
+  }
+ ],
+ "bytes_all": 75152,
+ "size": [
+  7.0209,
+  7.9303,
+  8.1019
+ ],
+ "box": {
+  "min": [
+   -3.419,
+   -0.105,
+   -3.102
+  ],
+  "max": [
+   3.51,
+   7.93,
+   4.051
+  ]
+ }
+}

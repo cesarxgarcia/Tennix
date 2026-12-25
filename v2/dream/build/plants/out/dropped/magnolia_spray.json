@@ -1,0 +1,45 @@
+{
+ "name": "magnolia_spray",
+ "glb_bytes": 371388,
+ "geometry_bytes": 145646,
+ "texture_png_bytes": 223554,
+ "triangles": 4646,
+ "vertices": 4907,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 894,
+  "leaf": 3200,
+  "leaf_turned": 552
+ },
+ "bbox_min_m": [
+  -0.017,
+  -0.889,
+  -0.444
+ ],
+ "bbox_max_m": [
+  3.242,
+  1.129,
+  0.903
+ ],
+ "height_m": 1.35,
+ "footprint_m": [
+  3.26,
+  2.02
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_magnolia.png",
+ "texture_px": [
+  512,
+  512
+ ],
+ "double_sided": true,
+ "alpha_test": false,
+ "roughness": 0.32,
+ "species": "southern magnolia bough (Magnolia grandiflora)",
+ "budget_class": "foreground piece (<= 4000 triangles), one copy",
+ "front": "the bough runs from the origin (its cut end, to be hidden outside the frame) along +x, sagging; leaves reach about 0.5 m round it",
+ "origin": "the cut end of the bough",
+ "note": "opaque, double-sided: no alpha test, so it mips cleanly even when it fills the frame edge",
+ "blend_bytes": 502855
+}

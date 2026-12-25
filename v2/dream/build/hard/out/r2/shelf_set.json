@@ -1,0 +1,34 @@
+{
+ "name": "shelf_set",
+ "file": "shelf_set.dpk",
+ "bytes": 108890,
+ "raw": 202416,
+ "tris": 10572,
+ "verts": 8657,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hard_matte",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 108890,
+ "size": [
+  6.2397,
+  2.7001,
+  4.1082
+ ],
+ "box": {
+  "min": [
+   -3.109,
+   -0.0,
+   -2.054
+  ],
+  "max": [
+   3.12,
+   2.7,
+   2.005
+  ]
+ }
+}

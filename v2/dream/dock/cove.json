@@ -1,0 +1,34 @@
+{
+ "name": "cove",
+ "file": "cove.dpk",
+ "bytes": 996,
+ "raw": 2120,
+ "tris": 144,
+ "verts": 94,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "water",
+   "kind": "water"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 996,
+ "size": [
+  318.0,
+  -0.4,
+  422.0
+ ],
+ "box": {
+  "min": [
+   -159.0,
+   -0.4,
+   -211.0
+  ],
+  "max": [
+   141.0,
+   -0.4,
+   -19.45
+  ]
+ }
+}

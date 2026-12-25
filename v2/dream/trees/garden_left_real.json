@@ -1,0 +1,43 @@
+{
+ "name": "garden_left_real",
+ "file": "garden_left_real.dpk",
+ "bytes": 624632,
+ "raw": 974888,
+ "tris": 34562,
+ "verts": 58997,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "garden_t",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "garden_left_real_garden_left_real.webp",
+   "size": [
+    4096,
+    4096
+   ],
+   "bytes": 1253936
+  }
+ ],
+ "bytes_all": 1878568,
+ "size": [
+  80.4057,
+  17.9138,
+  90.2372
+ ],
+ "box": {
+  "min": [
+   -40.203,
+   1.53,
+   -45.119
+  ],
+  "max": [
+   -14.046,
+   17.914,
+   42.546
+  ]
+ }
+}

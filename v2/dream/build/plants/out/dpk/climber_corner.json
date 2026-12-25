@@ -1,0 +1,43 @@
+{
+ "name": "climber_corner",
+ "file": "climber_corner.dpk",
+ "bytes": 17841,
+ "raw": 26332,
+ "tris": 914,
+ "verts": 1268,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "climber_corner_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "climber_corner_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73976
+  }
+ ],
+ "bytes_all": 91817,
+ "size": [
+  6.4272,
+  3.8618,
+  0.6
+ ],
+ "box": {
+  "min": [
+   -3.214,
+   -0.052,
+   -0.3
+  ],
+  "max": [
+   0.72,
+   3.862,
+   0.129
+  ]
+ }
+}

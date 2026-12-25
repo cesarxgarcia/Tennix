@@ -1,0 +1,259 @@
+{
+ "fence": {
+  "dpk": {
+   "name": "fence_run",
+   "file": "fence_run.dpk",
+   "bytes": 118601,
+   "raw": 315108,
+   "tris": 13459,
+   "verts": 14563,
+   "draws": 3,
+   "materials": [
+    {
+     "name": "hard_paint",
+     "kind": "std"
+    },
+    {
+     "name": "hard_chain",
+     "kind": "chain"
+    },
+    {
+     "name": "hard_wire",
+     "kind": "chain"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 118601,
+   "size": [
+    18.8595,
+    3.1494,
+    37.0196
+   ],
+   "box": {
+    "min": [
+     -9.43,
+     -0.0,
+     -18.479
+    ],
+    "max": [
+     9.43,
+     3.149,
+     18.51
+    ]
+   },
+   "note": "posts 38"
+  },
+  "modules": [
+   {
+    "name": "fence_run",
+    "verts": 7413,
+    "tris": 11755,
+    "materials": [
+     "hard_paint",
+     "hard_chain"
+    ],
+    "front": "built where it stands",
+    "footprint": "the whole fence: 3 draws (posts and gate frames, the mesh, the three wires)",
+    "size_xyz_page": [
+     18.859,
+     3.15,
+     36.989
+    ]
+   },
+   {
+    "name": "fence_wires",
+    "verts": 1928,
+    "tris": 1704,
+    "materials": [
+     "hard_wire"
+    ],
+    "front": "",
+    "footprint": "",
+    "size_xyz_page": [
+     18.511,
+     3.035,
+     36.8
+    ]
+   }
+  ]
+ },
+ "paths": {
+  "dpk": {
+   "name": "paths",
+   "file": "paths.dpk",
+   "bytes": 138617,
+   "raw": 267628,
+   "tris": 11380,
+   "verts": 12426,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_path",
+     "kind": "std"
+    }
+   ],
+   "textures": [
+    {
+     "file": "path_col.webp",
+     "size": [
+      1024,
+      512
+     ],
+     "bytes": 106700
+    },
+    {
+     "file": "path_n.webp",
+     "size": [
+      512,
+      256
+     ],
+     "bytes": 29632
+    }
+   ],
+   "bytes_all": 274949,
+   "size": [
+    23.4204,
+    0.0537,
+    120.0
+   ],
+   "box": {
+    "min": [
+     -11.606,
+     0.0,
+     -60.0
+    ],
+    "max": [
+     11.71,
+     0.054,
+     40.0
+    ]
+   },
+   "note": ""
+  },
+  "modules": [
+   {
+    "name": "paths",
+    "verts": 9306,
+    "tris": 11380,
+    "materials": [
+     "hard_path"
+    ],
+    "front": "built where they stand",
+    "footprint": "both walkers' paths: gravel to the fence foot, a worn middle, litter at the edges, an edging course of setts on the outer side; 1 draw",
+    "size_xyz_page": [
+     23.316,
+     0.054,
+     100.0
+    ]
+   }
+  ]
+ },
+ "pots": {
+  "dpk": {
+   "name": "pots",
+   "file": "pots.dpk",
+   "bytes": 145917,
+   "raw": 258876,
+   "tris": 12274,
+   "verts": 11547,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_matte",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 145917,
+   "size": [
+    24.046,
+    1.5444,
+    35.157
+   ],
+   "box": {
+    "min": [
+     -12.023,
+     -0.004,
+     -12.771
+    ],
+    "max": [
+     11.676,
+     1.544,
+     17.578
+    ]
+   },
+   "note": ""
+  },
+  "modules": [
+   {
+    "name": "pots",
+    "verts": 7786,
+    "tris": 12274,
+    "materials": [
+     "hard_matte"
+    ],
+    "front": "built where they stand",
+    "footprint": "the pots as an uneven row: three sizes, pairs and a three, one gap, one empty, an urn by the right gate; 1 draw",
+    "size_xyz_page": [
+     23.699,
+     1.548,
+     30.35
+    ]
+   }
+  ]
+ },
+ "shelf": {
+  "dpk": {
+   "name": "shelf_set",
+   "file": "shelf_set.dpk",
+   "bytes": 108890,
+   "raw": 202416,
+   "tris": 10572,
+   "verts": 8657,
+   "draws": 1,
+   "materials": [
+    {
+     "name": "hard_matte",
+     "kind": "std"
+    }
+   ],
+   "textures": [],
+   "bytes_all": 108890,
+   "size": [
+    6.2397,
+    2.7001,
+    4.1082
+   ],
+   "box": {
+    "min": [
+     -3.109,
+     -0.0,
+     -2.054
+    ],
+    "max": [
+     3.12,
+     2.7,
+     2.005
+    ]
+   },
+   "note": ""
+  },
+  "modules": [
+   {
+    "name": "shelf_set",
+    "verts": 7164,
+    "tris": 10572,
+    "materials": [
+     "hard_matte"
+    ],
+    "front": "+x is toward the lake; origin on the lawn between the two parasols",
+    "footprint": "two parasols (orange tilted 5 degrees, white upright), two loungers, a table; about 6.5 x 4.5 m; 1 draw",
+    "size_xyz_page": [
+     6.229,
+     2.7,
+     4.059
+    ]
+   }
+  ]
+ }
+}

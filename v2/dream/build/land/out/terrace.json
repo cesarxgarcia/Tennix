@@ -1,0 +1,43 @@
+{
+ "name": "terrace",
+ "file": "terrace.dpk",
+ "bytes": 1125,
+ "raw": 1834,
+ "tris": 61,
+ "verts": 61,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "ground_live",
+   "kind": "std"
+  }
+ ],
+ "textures": [
+  {
+   "file": "ground_color.webp",
+   "size": [
+    2048,
+    2048
+   ],
+   "bytes": 198462
+  }
+ ],
+ "bytes_all": 199587,
+ "size": [
+  53.2,
+  -0.004,
+  120.0
+ ],
+ "box": {
+  "min": [
+   -26.6,
+   -0.004,
+   -60.0
+  ],
+  "max": [
+   22.49,
+   -0.004,
+   60.0
+  ]
+ }
+}

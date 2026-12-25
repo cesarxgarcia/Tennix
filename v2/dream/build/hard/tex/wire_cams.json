@@ -1,0 +1,74 @@
+[
+ {
+  "frame": 0,
+  "mode": "truth",
+  "px_behind_fence": 160237,
+  "darkening_pct": 6.5,
+  "darkening_over_lake_pct": 6.81,
+  "crawl_0_255": 4.24
+ },
+ {
+  "frame": 0,
+  "mode": "blend",
+  "px_behind_fence": 186479,
+  "darkening_pct": 4.77,
+  "darkening_over_lake_pct": 4.98,
+  "crawl_0_255": 2.28
+ },
+ {
+  "frame": 0,
+  "mode": "test",
+  "px_behind_fence": 160237,
+  "darkening_pct": 8.97,
+  "darkening_over_lake_pct": 9.36,
+  "crawl_0_255": 14.39
+ },
+ {
+  "frame": 10,
+  "mode": "truth",
+  "px_behind_fence": 171515,
+  "darkening_pct": 7.25,
+  "darkening_over_lake_pct": 7.13,
+  "crawl_0_255": 5.05
+ },
+ {
+  "frame": 10,
+  "mode": "blend",
+  "px_behind_fence": 202086,
+  "darkening_pct": 5.39,
+  "darkening_over_lake_pct": 5.26,
+  "crawl_0_255": 3.02
+ },
+ {
+  "frame": 10,
+  "mode": "test",
+  "px_behind_fence": 171515,
+  "darkening_pct": 10.67,
+  "darkening_over_lake_pct": 10.32,
+  "crawl_0_255": 16.14
+ },
+ {
+  "frame": 40,
+  "mode": "truth",
+  "px_behind_fence": 160533,
+  "darkening_pct": 6.35,
+  "darkening_over_lake_pct": 6.21,
+  "crawl_0_255": 4.4
+ },
+ {
+  "frame": 40,
+  "mode": "blend",
+  "px_behind_fence": 183505,
+  "darkening_pct": 4.63,
+  "darkening_over_lake_pct": 4.49,
+  "crawl_0_255": 2.18
+ },
+ {
+  "frame": 40,
+  "mode": "test",
+  "px_behind_fence": 160533,
+  "darkening_pct": 8.28,
+  "darkening_over_lake_pct": 7.86,
+  "crawl_0_255": 15.25
+ }
+]

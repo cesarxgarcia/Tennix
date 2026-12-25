@@ -1,0 +1,43 @@
+{
+ "name": "disk_big",
+ "file": "disk_big.dpk",
+ "bytes": 260,
+ "raw": 428,
+ "tris": 2,
+ "verts": 4,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "disk_big",
+   "kind": "std"
+  }
+ ],
+ "textures": [
+  {
+   "file": "disk_big_big.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 520558
+  }
+ ],
+ "bytes_all": 520818,
+ "size": [
+  2.0,
+  0.0,
+  2.0
+ ],
+ "box": {
+  "min": [
+   -1.0,
+   0.0,
+   -1.0
+  ],
+  "max": [
+   1.0,
+   0.0,
+   1.0
+  ]
+ }
+}

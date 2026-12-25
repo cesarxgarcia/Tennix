@@ -1,0 +1,48 @@
+{
+ "name": "cedar",
+ "glb_bytes": 2033164,
+ "geometry_bytes": 497794,
+ "texture_png_bytes": 1533210,
+ "triangles": 10429,
+ "vertices": 18134,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "wood": 276,
+  "limb": 3419,
+  "plate": 1944,
+  "spray": 1878,
+  "under": 962,
+  "fringe": 1518,
+  "upright": 432
+ },
+ "bbox_min_m": [
+  -10.056,
+  -10.613,
+  -0.15
+ ],
+ "bbox_max_m": [
+  11.969,
+  12.118,
+  21.831
+ ],
+ "height_m": 21.98,
+ "footprint_m": [
+  22.03,
+  22.73
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_cedar.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.88,
+ "species": "cedar of Lebanon / Atlas cedar (Cedrus libani / atlantica), old tree",
+ "budget_class": "hero tree (<= 12000 triangles)",
+ "front": "any side; the two leaders stand at azimuth 63 and 223 degrees from +x (Blender), so the widest view is across them",
+ "origin": "centre of the trunk at ground level; the foot flare goes 0.15 m below ground for slopes",
+ "blend_bytes": 2154476
+}

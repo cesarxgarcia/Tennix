@@ -1,0 +1,272 @@
+{
+ "true_cover": 0.10717230123632095,
+ "fade": [
+  1.0,
+  1.0,
+  0.9,
+  0.8,
+  0.7,
+  0.6,
+  0.5,
+  0.5,
+  0.5
+ ],
+ "keep_pattern": [
+  1,
+  1,
+  1,
+  0.5,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "levels": [
+  {
+   "level": 0,
+   "size": 256,
+   "texel_mm": 1.98,
+   "wire_texels": 1.41,
+   "true_cover": 0.1072,
+   "naive_shown": 0.1083,
+   "made_shown": 0.1072,
+   "made_shown_test": 0.1715,
+   "dither": 0.046
+  },
+  {
+   "level": 1,
+   "size": 128,
+   "texel_mm": 3.97,
+   "wire_texels": 0.71,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0514,
+   "made_shown": 0.1072,
+   "made_shown_test": 0.1835,
+   "dither": 0.41
+  },
+  {
+   "level": 2,
+   "size": 64,
+   "texel_mm": 7.94,
+   "wire_texels": 0.35,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0051,
+   "made_shown": 0.1072,
+   "made_shown_test": 0.2229,
+   "dither": 0.593
+  },
+  {
+   "level": 3,
+   "size": 32,
+   "texel_mm": 15.87,
+   "wire_texels": 0.18,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0,
+   "made_shown": 0.1072,
+   "made_shown_test": 0.2338,
+   "dither": 0.62
+  },
+  {
+   "level": 4,
+   "size": 16,
+   "texel_mm": 31.74,
+   "wire_texels": 0.09,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0,
+   "made_shown": 0.1072,
+   "made_shown_test": 0.2246,
+   "dither": 0.62
+  },
+  {
+   "level": 5,
+   "size": 8,
+   "texel_mm": 63.49,
+   "wire_texels": 0.04,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0,
+   "made_shown": 0.1072,
+   "made_shown_test": 0.2431,
+   "dither": 0.62
+  },
+  {
+   "level": 6,
+   "size": 4,
+   "texel_mm": 126.98,
+   "wire_texels": 0.02,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0,
+   "made_shown": 0.1072,
+   "made_shown_test": 0.2599,
+   "dither": 0.62
+  },
+  {
+   "level": 7,
+   "size": 2,
+   "texel_mm": 253.96,
+   "wire_texels": 0.01,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0,
+   "made_shown": 0.0,
+   "made_shown_test": 0.0,
+   "dither": 0
+  },
+  {
+   "level": 8,
+   "size": 1,
+   "texel_mm": 507.92,
+   "wire_texels": 0.01,
+   "true_cover": 0.1072,
+   "naive_shown": 0.0,
+   "made_shown": 0.0,
+   "made_shown_test": 0.0,
+   "dither": 0
+  }
+ ],
+ "test": [
+  {
+   "view": "square",
+   "d": 5,
+   "mode": "truth",
+   "veil": 9.1,
+   "crawl": 3.41
+  },
+  {
+   "view": "square",
+   "d": 5,
+   "mode": "naive",
+   "veil": 6.02,
+   "crawl": 4.58
+  },
+  {
+   "view": "square",
+   "d": 5,
+   "mode": "made",
+   "veil": 15.47,
+   "crawl": 4.93
+  },
+  {
+   "view": "square",
+   "d": 5,
+   "mode": "made_a2c",
+   "veil": 9.03,
+   "crawl": 5.04
+  },
+  {
+   "view": "square",
+   "d": 5,
+   "mode": "blend",
+   "veil": 9.09,
+   "crawl": 2.94
+  },
+  {
+   "view": "square",
+   "d": 15,
+   "mode": "truth",
+   "veil": 9.09,
+   "crawl": 4.56
+  },
+  {
+   "view": "square",
+   "d": 15,
+   "mode": "naive",
+   "veil": 0.0,
+   "crawl": 0.0
+  },
+  {
+   "view": "square",
+   "d": 15,
+   "mode": "made",
+   "veil": 17.72,
+   "crawl": 11.37
+  },
+  {
+   "view": "square",
+   "d": 15,
+   "mode": "made_a2c",
+   "veil": 8.1,
+   "crawl": 8.13
+  },
+  {
+   "view": "square",
+   "d": 15,
+   "mode": "blend",
+   "veil": 7.81,
+   "crawl": 2.38
+  },
+  {
+   "view": "square",
+   "d": 40,
+   "mode": "truth",
+   "veil": 9.09,
+   "crawl": 3.66
+  },
+  {
+   "view": "square",
+   "d": 40,
+   "mode": "naive",
+   "veil": 0.0,
+   "crawl": 0.0
+  },
+  {
+   "view": "square",
+   "d": 40,
+   "mode": "made",
+   "veil": 15.29,
+   "crawl": 13.1
+  },
+  {
+   "view": "square",
+   "d": 40,
+   "mode": "made_a2c",
+   "veil": 7.26,
+   "crawl": 8.52
+  },
+  {
+   "view": "square",
+   "d": 40,
+   "mode": "blend",
+   "veil": 6.52,
+   "crawl": 0.31
+  },
+  {
+   "view": "along",
+   "d": 6,
+   "mode": "truth",
+   "veil": 7.08,
+   "crawl": 1.08
+  },
+  {
+   "view": "along",
+   "d": 6,
+   "mode": "naive",
+   "veil": 0.0,
+   "crawl": 0.0
+  },
+  {
+   "view": "along",
+   "d": 6,
+   "mode": "made",
+   "veil": 11.2,
+   "crawl": 1.42
+  },
+  {
+   "view": "along",
+   "d": 6,
+   "mode": "made_a2c",
+   "veil": 5.88,
+   "crawl": 1.05
+  },
+  {
+   "view": "along",
+   "d": 6,
+   "mode": "blend",
+   "veil": 4.19,
+   "crawl": 0.0
+  }
+ ],
+ "camera": {
+  "vfov": 35,
+  "height_px": 900
+ }
+}

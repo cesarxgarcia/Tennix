@@ -1,0 +1,47 @@
+{
+ "name": "climber_post",
+ "glb_bytes": 1155852,
+ "geometry_bytes": 38040,
+ "texture_png_bytes": 1115620,
+ "triangles": 900,
+ "vertices": 1360,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "stem": 360,
+  "lump": 40,
+  "shoot": 160,
+  "sprig": 68,
+  "card": 272
+ },
+ "bbox_min_m": [
+  -1.002,
+  -0.209,
+  -0.054
+ ],
+ "bbox_max_m": [
+  0.846,
+  0.905,
+  3.66
+ ],
+ "height_m": 3.71,
+ "footprint_m": [
+  1.85,
+  1.11
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.75,
+ "species": "climber (jasmine / wisteria-leaf look)",
+ "budget_class": "repeated module (<= 1500 triangles)",
+ "atlas_shared_with": "hedge, woodland",
+ "front": "-y (Blender) = +z (glTF) is the court side: growth stays within 0.16 m of the fence plane on that side and bulges up to 0.6 m on the other",
+ "origin": "foot of the post, post along +z, 3.0 m; the post itself is not in the asset",
+ "blend_bytes": 1248885
+}

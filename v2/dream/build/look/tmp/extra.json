@@ -1,0 +1,104 @@
+{
+ "clay_r1_patchiness_rms_percent": {
+  "0.1 m blocks": 8.7,
+  "0.25 m blocks": 6.3,
+  "0.5 m blocks": 2.5,
+  "1.0 m blocks": 1.6
+ },
+ "clay_r1_grain_rms_percent_at_pixel": 5.4,
+ "clay_r2_patchiness_rms_percent": {
+  "0.25 m blocks": 7.8,
+  "0.5 m blocks": 6.3
+ },
+ "shade_depth": {
+  "clay r1 (tree shade)": {
+   "sun_over_shade_luminance": 10.2,
+   "shade_tint_rgb_ratio": [
+    0.85,
+    0.94,
+    1.21
+   ]
+  },
+  "clay r2 (hedge shade)": {
+   "sun_over_shade_luminance": 26.4,
+   "shade_tint_rgb_ratio": [
+    0.73,
+    0.66,
+    1.61
+   ]
+  },
+  "green court r4 (lounger and fence shade)": {
+   "sun_over_shade_luminance": 2.4,
+   "shade_tint_rgb_ratio": [
+    0.67,
+    1.19,
+    1.13
+   ],
+   "shade_share": 0.3
+  },
+  "lawn r4 (walker shade)": {
+   "sun_over_shade_luminance": 5.2,
+   "shade_tint_rgb_ratio": [
+    0.87,
+    1.43,
+    0.7
+   ],
+   "shade_share": 0.21
+  },
+  "clay r1 (player shade)": {
+   "sun_over_shade_luminance": 12.7,
+   "shade_tint_rgb_ratio": [
+    0.81,
+    0.96,
+    1.23
+   ],
+   "shade_share": 0.41
+  }
+ },
+ "mesh_dimming": {
+  "r1 fine black net over the lake (through net vs just above it)": 0.07,
+  "r2 chain-link over sunlit clay (through mesh vs clear clay)": 0.07,
+  "r3 black net over the green court": 0.16
+ },
+ "cedar_r1_sky_seen_through_crown_share": 0.1,
+ "cedar_r1_sky_share_by_height_top_to_bottom_quarters": [
+  0.17,
+  0.18,
+  0.08,
+  0.01
+ ],
+ "palm_r3_sky_share_in_the_frond_zone": 0.44,
+ "water_ripple_rms_percent": {
+  "lake r1 mid": {
+   "fine": 21.9,
+   "whole_patch": 30.1
+  },
+  "lake r2 mid": {
+   "fine": 12.3,
+   "whole_patch": 14.3
+  },
+  "sea r4 far": {
+   "fine": 12.0,
+   "whole_patch": 14.7
+  },
+  "sea r4 near": {
+   "fine": 35.1,
+   "whole_patch": 38.5
+  },
+  "sea r3": {
+   "fine": 11.8,
+   "whole_patch": 16.1
+  }
+ },
+ "lawn_r4_band_light_over_dark": 1.35,
+ "lawn_r1_light_over_dark_patches": 1.36,
+ "sky_luminance_horizon_over_zenith": {
+  "r1": 1.85,
+  "r4": 2.41,
+  "r2": 1.19
+ },
+ "hedge_r2_speckle_half_width_px_and_m": [
+  2,
+  0.025
+ ]
+}

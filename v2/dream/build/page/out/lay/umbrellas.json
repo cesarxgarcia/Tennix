@@ -1,0 +1,38 @@
+{
+ "name": "umbrellas",
+ "file": "umbrellas.dpk",
+ "bytes": 3243,
+ "raw": 7332,
+ "tris": 440,
+ "verts": 336,
+ "draws": 2,
+ "materials": [
+  {
+   "name": "orange_baked",
+   "kind": "baked"
+  },
+  {
+   "name": "white_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 3243,
+ "size": [
+  45.5,
+  -3.5,
+  22.1
+ ],
+ "box": {
+  "min": [
+   15.15,
+   -6.0,
+   -11.05
+  ],
+  "max": [
+   22.75,
+   -3.5,
+   0.75
+  ]
+ }
+}

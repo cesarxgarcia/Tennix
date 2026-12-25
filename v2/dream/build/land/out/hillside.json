@@ -1,0 +1,43 @@
+{
+ "name": "hillside",
+ "file": "hillside.dpk",
+ "bytes": 23427,
+ "raw": 33600,
+ "tris": 1936,
+ "verts": 1342,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "ground",
+   "kind": "baked"
+  }
+ ],
+ "textures": [
+  {
+   "file": "ground_color.webp",
+   "size": [
+    2048,
+    2048
+   ],
+   "bytes": 198462
+  }
+ ],
+ "bytes_all": 221889,
+ "size": [
+  70.5016,
+  13.0,
+  120.0
+ ],
+ "box": {
+  "min": [
+   -35.251,
+   -4.0,
+   -59.83
+  ],
+  "max": [
+   -13.9,
+   13.0,
+   60.0
+  ]
+ }
+}

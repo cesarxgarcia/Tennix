@@ -1,0 +1,70 @@
+{
+ "file": "backdrop_r3.webp",
+ "bytes": 39608,
+ "size": [
+  4096,
+  408
+ ],
+ "bearing_deg": [
+  -62.0,
+  138.0
+ ],
+ "elev_deg": [
+  -3.3218749999999986,
+  16.6
+ ],
+ "eye_page": [
+  0,
+  1.7,
+  0
+ ],
+ "reflect": true,
+ "sky_assumed_on_screen": "#4b74ac",
+ "on_screen": {
+  "massif": {
+   "mean": "#394b70",
+   "lum_over_sky": 0.42
+  },
+  "massif feet": {
+   "mean": "#56627e",
+   "lum_over_sky": 0.72
+  },
+  "further ridge": {
+   "mean": "#52668e",
+   "lum_over_sky": 0.78
+  },
+  "left chain": {
+   "mean": "#4c6086",
+   "lum_over_sky": 0.69
+  },
+  "green mound": {
+   "mean": "#2e4223",
+   "lum_over_sky": 0.27
+  },
+  "water under the massif, 0.3 to 1.2 deg down": {
+   "mean": "#465676",
+   "lum_over_sky": 0.55
+  },
+  "water under the gap": {
+   "mean": "#5b6c8e",
+   "lum_over_sky": 0.88
+  },
+  "water at the join, -2.9 deg": {
+   "mean": "#39557f",
+   "lum_over_sky": 0.52
+  }
+ },
+ "veil": "#e8d2ac on screen, alpha 0.15 to 0.32 at the horizon (most at bearing 58), gone by 6 degrees up",
+ "water_in_manifest": {
+  "mirror": 0.4,
+  "tint": [
+   0.78,
+   0.92,
+   1.12
+  ],
+  "body": "#354755"
+ },
+ "mirror_squeeze_near_far_shore": 2.6,
+ "water_band": "opaque from each shore down to -2.5 degrees, clear by -3.2",
+ "baked_light": "page sun side, 48 degrees up"
+}

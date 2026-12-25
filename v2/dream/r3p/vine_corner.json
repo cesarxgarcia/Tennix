@@ -1,0 +1,43 @@
+{
+ "name": "vine_corner",
+ "file": "vine_corner.dpk",
+ "bytes": 78587,
+ "raw": 136988,
+ "tris": 4580,
+ "verts": 6809,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "vine_corner_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "vine_corner_atlas_broadleaf.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73976
+  }
+ ],
+ "bytes_all": 152563,
+ "size": [
+  19.658,
+  3.3442,
+  37.8896
+ ],
+ "box": {
+  "min": [
+   2.535,
+   -0.056,
+   -18.945
+  ],
+  "max": [
+   9.829,
+   3.344,
+   -9.985
+  ]
+ }
+}

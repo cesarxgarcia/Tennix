@@ -1,0 +1,43 @@
+{
+ "name": "cypress_pair",
+ "file": "cypress_pair.dpk",
+ "bytes": 111629,
+ "raw": 162660,
+ "tris": 4426,
+ "verts": 8472,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "cypress_mat",
+   "kind": "leaf"
+  }
+ ],
+ "textures": [
+  {
+   "file": "cypress_pair_atlas_cypress.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "bytes": 73552
+  }
+ ],
+ "bytes_all": 185181,
+ "size": [
+  2.308,
+  11.273,
+  2.1316
+ ],
+ "box": {
+  "min": [
+   -1.154,
+   -0.105,
+   -1.01
+  ],
+  "max": [
+   1.054,
+   11.273,
+   1.066
+  ]
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "name": "hedge_bk",
+ "file": "hedge_bk.dpk",
+ "bytes": 21769,
+ "raw": 34768,
+ "tris": 2640,
+ "verts": 1547,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "hedge_leaf.001",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 21769,
+ "box": {
+  "min": [
+   11.673,
+   0.0,
+   -21.285
+  ],
+  "max": [
+   12.727,
+   1.442,
+   21.285
+  ]
+ }
+}

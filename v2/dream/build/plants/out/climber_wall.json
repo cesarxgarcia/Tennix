@@ -1,0 +1,46 @@
+{
+ "name": "climber_wall",
+ "glb_bytes": 1162948,
+ "geometry_bytes": 44928,
+ "texture_png_bytes": 1115620,
+ "triangles": 928,
+ "vertices": 1640,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "stem": 208,
+  "lump": 60,
+  "card": 660
+ },
+ "bbox_min_m": [
+  -1.846,
+  -0.45,
+  -1.168
+ ],
+ "bbox_max_m": [
+  1.874,
+  0.546,
+  0.723
+ ],
+ "height_m": 1.89,
+ "footprint_m": [
+  3.72,
+  1.0
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.75,
+ "species": "climber (jasmine / wisteria-leaf look)",
+ "budget_class": "repeated module (<= 1500 triangles)",
+ "atlas_shared_with": "hedge, woodland",
+ "front": "-y (Blender) = +z (glTF) is the side you look at; below the wall top nothing passes y = -0.012 into the wall and nothing stands out more than 0.45 m",
+ "origin": "middle of 3.0475 m of wall, ON its top front edge (z = 0 is the wall top, y = 0 the face); it hangs to about -2 m and mounds 0.4 m above and 0.5 m back over the top",
+ "tiles": "end to end along x; scale x by -1 for a second look; scale z 0.6 to 1.2 for walls of other heights",
+ "blend_bytes": 1252390
+}

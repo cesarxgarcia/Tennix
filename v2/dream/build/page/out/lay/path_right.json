@@ -1,0 +1,34 @@
+{
+ "name": "path_right",
+ "file": "path_right.dpk",
+ "bytes": 351,
+ "raw": 624,
+ "tris": 12,
+ "verts": 24,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "path_std",
+   "kind": "std"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 351,
+ "size": [
+  23.1,
+  0.03,
+  80.0
+ ],
+ "box": {
+  "min": [
+   9.45,
+   0.0,
+   -17.0
+  ],
+  "max": [
+   11.55,
+   0.03,
+   40.0
+  ]
+ }
+}

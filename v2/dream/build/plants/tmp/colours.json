@@ -1,0 +1,38 @@
+{
+ "hedge_run": {
+  "pixels": 8860,
+  "lit_top_15pct": "#79876f",
+  "darker_half": "#333a2f",
+  "lit_over_dark_luminance": 2.33
+ },
+ "pine_hero": {
+  "pixels": 33325,
+  "lit_top_15pct": "#61745b",
+  "darker_half": "#131a14",
+  "lit_over_dark_luminance": 4.61
+ },
+ "cypress": {
+  "pixels": 23681,
+  "lit_top_15pct": "#495e46",
+  "darker_half": "#29382d",
+  "lit_over_dark_luminance": 1.69
+ },
+ "pine_small_a": {
+  "pixels": 26948,
+  "lit_top_15pct": "#61755b",
+  "darker_half": "#131912",
+  "lit_over_dark_luminance": 4.72
+ },
+ "bed_tree": {
+  "pixels": 32710,
+  "lit_top_15pct": "#698b5a",
+  "darker_half": "#1c291d",
+  "lit_over_dark_luminance": 3.41
+ },
+ "woodland_far": {
+  "pixels": 45464,
+  "lit_top_15pct": "#617e55",
+  "darker_half": "#152016",
+  "lit_over_dark_luminance": 4.03
+ }
+}

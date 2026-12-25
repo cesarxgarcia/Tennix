@@ -1,0 +1,34 @@
+{
+ "name": "cedar_bench",
+ "file": "cedar_bench.dpk",
+ "bytes": 405,
+ "raw": 720,
+ "tris": 12,
+ "verts": 24,
+ "draws": 1,
+ "materials": [
+  {
+   "name": "stone_baked",
+   "kind": "baked"
+  }
+ ],
+ "textures": [],
+ "bytes_all": 405,
+ "size": [
+  36.8,
+  0.45,
+  54.8
+ ],
+ "box": {
+  "min": [
+   16.6,
+   0.0,
+   -27.4
+  ],
+  "max": [
+   18.4,
+   0.45,
+   -26.9
+  ]
+ }
+}

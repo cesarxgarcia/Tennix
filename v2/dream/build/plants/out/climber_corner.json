@@ -1,0 +1,46 @@
+{
+ "name": "climber_corner",
+ "glb_bytes": 1155000,
+ "geometry_bytes": 37164,
+ "texture_png_bytes": 1115620,
+ "triangles": 914,
+ "vertices": 1320,
+ "draw_calls": 1,
+ "materials": 1,
+ "triangles_by_part": {
+  "stem": 384,
+  "sprig": 90,
+  "card": 440
+ },
+ "bbox_min_m": [
+  -3.214,
+  -0.129,
+  -0.052
+ ],
+ "bbox_max_m": [
+  0.72,
+  0.3,
+  3.862
+ ],
+ "height_m": 3.91,
+ "footprint_m": [
+  3.93,
+  0.43
+ ],
+ "reimport_ok": true,
+ "atlas": "atlas_broadleaf.png",
+ "texture_px": [
+  1024,
+  1024
+ ],
+ "double_sided": true,
+ "alpha_test": true,
+ "roughness": 0.75,
+ "species": "climber (jasmine / wisteria-leaf look)",
+ "budget_class": "repeated module (<= 1500 triangles)",
+ "atlas_shared_with": "hedge, woodland",
+ "front": "-y (Blender) = +z (glTF) is the court side: nothing passes 0.13 m to that side or 0.30 m to the other",
+ "origin": "foot of the far right corner post; the top wire runs toward -x for 2.8 m; post 3.0 m, not in the asset",
+ "tiles": "one of a kind",
+ "blend_bytes": 1248802
+}
