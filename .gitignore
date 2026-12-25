@@ -23,3 +23,5 @@ v2/dream/build/**/*.npy
 v2/dream/build/**/*.png
 v2/dream/build/**/*.jpg
 v2/dream/build/**/prof*/
+v2/dream/build/ship/*.json
+v2/dream/build/ship/*.list

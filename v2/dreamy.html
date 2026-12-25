@@ -12,6 +12,59 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<!-- The loop's code, asked for all at once (it would otherwise be found file by file, each one after the one that names it). Made from a trace of the page: a file missing here is only found later. -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/TransformControls.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineMaterial.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineSegments2.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineSegmentsGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/RGBELoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/math/SimplexNoise.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Sky.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/GTAOPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/GTAOShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/PoissonDenoiseShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="js/ball.js">
+<link rel="modulepreload" href="js/ballskin.js">
+<link rel="modulepreload" href="js/camera.js">
+<link rel="modulepreload" href="js/court.js">
+<link rel="modulepreload" href="js/curve.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/paint/ballfelt.js">
+<link rel="modulepreload" href="js/paint/blades.js">
+<link rel="modulepreload" href="js/paint/clay.js">
+<link rel="modulepreload" href="js/paint/club.js">
+<link rel="modulepreload" href="js/paint/corners.js">
+<link rel="modulepreload" href="js/paint/court3.js">
+<link rel="modulepreload" href="js/paint/dream.js">
+<link rel="modulepreload" href="js/paint/fibres.js">
+<link rel="modulepreload" href="js/paint/glassface.js">
+<link rel="modulepreload" href="js/paint/grass.js">
+<link rel="modulepreload" href="js/paint/hard.js">
+<link rel="modulepreload" href="js/paint/home.js">
+<link rel="modulepreload" href="js/paint/lens.js">
+<link rel="modulepreload" href="js/paint/mhcast.js">
+<link rel="modulepreload" href="js/paint/more.js">
+<link rel="modulepreload" href="js/paint/paint.js">
+<link rel="modulepreload" href="js/paint/player.js">
+<link rel="modulepreload" href="js/paint/props.js">
+<link rel="modulepreload" href="js/paint/racket.js">
+<link rel="modulepreload" href="js/paint/strands.js">
+<link rel="modulepreload" href="js/paint/trees.js">
+<link rel="modulepreload" href="js/paint/wear.js">
+<link rel="modulepreload" href="js/racket.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/theme.js">
+<link rel="modulepreload" href="js/timeline.js">
+<link rel="modulepreload" href="js/ui.js">
 </head>
 <body>
 <div id="app">
@@ -51,6 +104,8 @@
   <aside id="panel"></aside>
 </div>
 <script>
+// The trees of the old court (court/trees.bin, 1.1 MB) are never on show here: the dream world stands where they stood. The loop's code takes "no trees" in its stride, so the file is not asked for.
+(function () { var f = window.fetch; window.fetch = function (u) { if (typeof u === 'string' && /court\/trees\.bin$/.test(u.split('?')[0])) return Promise.reject(new Error('not asked for: the dream world stands in their place')); return f.apply(this, arguments); }; })();
 // The dreamy court opens as the whole thing: the painted loop, the new court, the picture to the edge, the new loop (more). Flags already in the address win.
 (function () { var q = new URLSearchParams(location.search), ch = false; [['paint', ''], ['court', 'new'], ['bare', ''], ['more', ''], ['mh', 'sprint']].forEach(function (p) { if (!q.has(p[0])) { q.set(p[0], p[1]); ch = true; } });
   if (ch) history.replaceState(null, '', location.pathname + '?' + q.toString().replace(/=(&|$)/g, '$1')); })();

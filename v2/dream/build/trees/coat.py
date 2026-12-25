@@ -9,7 +9,7 @@ from dpk import Dpk
 V = '/Users/cgair/Claude/Portfolio/Tennix/v2/dream/'; A = sys.argv[sys.argv.index('--') + 1:]; SPP = int(A[0]) if len(A) > 0 else 128; RHO = float(A[1]) if len(A) > 1 else 18.0; RHO2 = float(A[2]) if len(A) > 2 else 6.5
 sc = reset(); rng = np.random.default_rng(31)
 B = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
-d = Dpk(V + 'trees/garden_left_real.dpk'); P = d.pos(0); I = d.A[0]['i'].reshape(-1, 3).astype(np.int64); N = d.A[0]['n'].reshape(-1, 3).astype(np.float64); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+d = Dpk(S + '/src/garden_left_real.dpk'); P = d.pos(0); I = d.A[0]['i'].reshape(-1, 3).astype(np.int64); N = d.A[0]['n'].reshape(-1, 3).astype(np.float64); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
 T = P[I]; fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(fn, axis=1) / 2; cen = T.mean(1); up = fn[:, 1] / np.maximum(2 * ar, 1e-9)
 nn_ = fn / np.maximum(2 * ar, 1e-9)[:, None]; face = np.zeros(len(I), bool)
 for c in ((2.3, 1.25, 6.84), (0, 3, -10), (0, 8, 15), (-4, 1.5, 12)):                               # faces some camera of the loop can see

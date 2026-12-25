@@ -1,7 +1,7 @@
 // node see.mjs <out.png> [js to run after the film player is up] : the catalog page's Film player, as a picture
 import { spawn } from 'node:child_process';
 import { writeFileSync, readFileSync, rmSync } from 'node:fs';
-const S = '/private/tmp/claude-501/s/871175872534/scratchpad/', PORT = +(process.env.PORT || 9345), prof = S + 'hl/prof_cat' + PORT; try { rmSync(prof, { recursive: true, force: true }); } catch {}
+const S = '/Users/cgair/Claude/Portfolio/Tennix/v2/dream/build/ship/', PORT = +(process.env.PORT || 9345), prof = '/Users/cgair/Claude/Portfolio/Tennix/v2/dream/build/ship/prof_cat' + PORT; try { rmSync(prof, { recursive: true, force: true }); } catch {}
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + prof, '--no-first-run', '--use-angle=metal', '--enable-gpu', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tabs; for (let i = 0; i < 60; i++) { try { tabs = await (await fetch('http://127.0.0.1:' + PORT + '/json')).json(); break; } catch { await sleep(250); } }

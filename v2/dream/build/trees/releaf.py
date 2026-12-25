@@ -9,7 +9,7 @@ from dpk import Dpk
 V = '/Users/cgair/Claude/Portfolio/Tennix/v2/dream/'; A = sys.argv[sys.argv.index('--') + 1:]; SPP = int(A[0]) if len(A) > 0 else 96; TEX = int(A[1]) if len(A) > 1 else 4096
 sc = reset(); rng = np.random.default_rng(11)
 B = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)                                                              # page -> Blender (points and directions)
-d = Dpk(V + 'r3p/garden_left_club.dpk'); P = d.pos(0); I = d.A[0]['i'].reshape(-1, 3).astype(np.int64); N = d.A[0]['n'].reshape(-1, 3).astype(np.float64); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+d = Dpk(S + '/src/garden_left_club.dpk'); P = d.pos(0); I = d.A[0]['i'].reshape(-1, 3).astype(np.int64); N = d.A[0]['n'].reshape(-1, 3).astype(np.float64); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
 # the old asset's loose leaf cards (single squares standing on the hill: as solid shapes they read as blocks on the skyline) become round shrubs of the same size at the same spots
 from dpk import parts
 pc = parts(P, I); uu, cc = np.unique(pc, return_counts=True); small = np.isin(pc, uu[cc < 20]); keep = I[~small]; used = np.unique(keep); remap = -np.ones(len(P), np.int64); remap[used] = np.arange(len(used))

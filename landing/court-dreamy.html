@@ -8,6 +8,12 @@
   Storage.prototype.setItem = function () {};
   Storage.prototype.getItem = function (k) { return /^tennix\.(v2\.|paint\.)?ui$/.test(k) ? '{"playing":false,"loop":false}' : /^tennix/i.test(k) ? null : get.call(this, k); };
   const F = window.fetch; window.fetch = (u, o) => (o && o.method && o.method !== 'GET' ? Promise.resolve(new Response(null, { status: 204 })) : F(u, o));
+  // Asked for now, well before the loop's code is in (that code would only ask about 1.5 s from here): the dream world's files, kept by address for
+  // dream.js to take (v2/dream/preload_r5.json lists them), and the players' files, which only warm the browser's own cache for the loop's code.
+  const Q = new URLSearchParams(location.search), PRE = window.__dreamPre = {}, at = (f) => new URL('/v2/dream/' + f, location.href).href, buf = (u) => F(u).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  if (!Q.has('dream')) { PRE['@' + at('manifest_r5.json')] = F(at('manifest_r5.json')).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    F(at('preload_r5.json')).then((r) => (r.ok ? r.json() : null)).then((L) => { if (!L) return; for (const f of L.dream) PRE[at(f)] = buf(at(f));
+      const mh = Q.get('mh') || 'sprint'; if (mh !== '0') for (const u of L.also.concat(/^[a-z0-9]+$/i.test(mh) ? ['/v2/mh/' + mh + '/run.json', '/v2/mh/' + mh + '/run.i16'] : [])) buf(u); }).catch(() => {}); }
   const raf = window.requestAnimationFrame.bind(window); let held = [];
   window.requestAnimationFrame = (f) => (window.__still ? (held.push(f), 0) : raf(f));
   window.__hold = (v) => { window.__still = v; if (!v) { const h = held; held = []; h.forEach((f) => raf(f)); } };

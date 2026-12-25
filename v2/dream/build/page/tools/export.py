@@ -175,6 +175,7 @@ def pack(name, what, out, tex=1024, q=82, origin=None, glb=False, quiet=False):
     size = [round(2 * float(max(abs(lo[0]), abs(hi[0]))), 4), round(float(hi[1]), 4), round(2 * float(max(abs(lo[2]), abs(hi[2]))), 4)]  # twice its furthest reach from its own upright, its top above its own origin: what the layout's "h" and "r" are fitted to
     head = json.dumps(dict(v=1, name=name, size=size, meshes=meshes, mats=mats), separators=(',', ':')).encode(); head += b' ' * (-len(head) % 4)
     raw = struct.pack('<I', len(head)) + head + bytes(blob); f = os.path.join(out, name + '.dpk'); open(f, 'wb').write(gzip.compress(raw, 9))
+    import slim; slim.slim(f)   # smaller with nothing lost: corners in the order the triangles use them, steps, no normals on baked meshes (slim.py)
     texs = [dict(file=v[0], size=list(v[1]), bytes=os.path.getsize(os.path.join(out, v[0]))) for v in seen.values()]
     info = dict(name=name, file=name + '.dpk', bytes=os.path.getsize(f), raw=len(raw), tris=tris, verts=sum(m['verts'] for m in meshes), draws=len(meshes), materials=[dict(name=m['name'], kind=m['kind']) for m in mats], textures=texs,
                 bytes_all=os.path.getsize(f) + sum(t['bytes'] for t in texs), size=size, box=dict(min=[round(float(v), 3) for v in lo], max=[round(float(v), 3) for v in hi]))

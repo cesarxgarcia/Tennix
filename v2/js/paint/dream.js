@@ -157,14 +157,19 @@ function rippleTex(T) { const n = 256, h = new Float32Array(n * n), d = new Uint
   const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; }
 
 // ---------- a packed file: gzip of [head length][head, JSON][numbers], the way court/trees.bin and props.bin are made
-async function grab(url, tally) { const r = await fetch(url); if (!r.ok) throw new Error(url.split('/').pop() + ' ' + r.status); const b = await r.arrayBuffer(); tally.bytes += b.byteLength; tally.files.push([url.split('/').pop(), b.byteLength]); return b; }
+// A file is asked for once, however many things use it. The page that shows the loop (landing/court-dreamy.html) may have asked for the world's files
+// already, before any of the loop's code was in: what it started is in window.__dreamPre, by address, and is taken from there.
+const got = new Map();
+function grab(url, tally) { if (!got.has(url)) got.set(url, (async () => { const pre = window.__dreamPre && window.__dreamPre[url]; let b = pre ? await pre : null; if (pre) delete window.__dreamPre[url];
+  if (!b) { const r = await fetch(url); if (!r.ok) throw new Error(url.split('/').pop() + ' ' + r.status); b = await r.arrayBuffer(); } tally.bytes += b.byteLength; tally.files.push([url.split('/').pop(), b.byteLength]); return b; })());
+  return got.get(url); }
 async function unpack(buf) { const b = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true);
   return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), b, at: 4 + n }; }
 
 export async function makeDream(ctx) {
   const T = ctx.THREE || THREE3, { scene, renderer, cam, sun } = ctx, base = ctx.base ? new URL(ctx.base, location.href).href : BASE;
   const tally = { bytes: 0, files: [], tris: 0, draws: 0, textures: [], t0: performance.now(), first: null, all: null };
-  const man = ctx.manifest && typeof ctx.manifest === 'object' ? ctx.manifest : await (ctx.manifest || !early ? fetch(base + (ctx.manifest || 'manifest.json')).then((r) => r.json()) : early);
+  const preM = typeof ctx.manifest === 'string' && window.__dreamPre && window.__dreamPre['@' + base + ctx.manifest], man = ctx.manifest && typeof ctx.manifest === 'object' ? ctx.manifest : (preM && await preM) || await (ctx.manifest || !early ? fetch(base + (ctx.manifest || 'manifest.json')).then((r) => r.json()) : early);
   if (!man) throw new Error('dream: no manifest');
   const group = new T.Group(); group.name = 'dream'; scene.add(group);
 
@@ -285,11 +290,16 @@ export async function makeDream(ctx) {
       const done = new Set();
       g.scene.traverse((o) => { if (!o.isMesh) return; const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); if (!done.has(o.material)) { done.add(o.material); dress(o.material, U, 'glb', null, air); } out.push({ geo, mat: o.material, tris: (geo.index ? geo.index.count : geo.attributes.position.count) / 3 }); }); return out; }
     const { head, b, at } = await unpack(buf), A = (C, [o, n]) => new C(b, at + o, n), dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '' /* a file's pictures lie beside it */, mats = await Promise.all(head.mats.map((m) => material(dir ? { ...m, map: m.map && dir + m.map, normalMap: m.normalMap && dir + m.normalMap, ormMap: m.ormMap && dir + m.ormMap } : m, U, '', air)));
-    const out = head.meshes.map((q) => { const geo = new T.BufferGeometry(), raw = A(Int16Array, q.p), p = new Float32Array(raw.length);
-      for (let i = 0; i < p.length; i++) p[i] = q.c[i % 3] + raw[i] / 32767 * q.s; geo.setAttribute('position', new T.BufferAttribute(p, 3)); geo.setAttribute('normal', new T.BufferAttribute(A(Int8Array, q.n), 3, true));
-      if (q.u) { const u = A(Uint16Array, q.u), f = new Float32Array(u.length); for (let i = 0; i < f.length; i++) f[i] = q.ub[i % 2] + u[i] / 65535 * q.ub[2 + i % 2]; geo.setAttribute('uv', new T.BufferAttribute(f, 2)); }
+    // a file made smaller by build/page/tools/slim.py (v 2), nothing lost: places and picture places as steps from the corner before (low bytes, then high), the triangle list as
+    // "how far back from the newest corner" (0 = the next new one), and no normals where the material is drawn unlit (baked)
+    const steps = (o, V, k) => { const B = new Uint8Array(b, at + o, 2 * k * V), raw = new Int16Array(k * V); for (let c = 0; c < k; c++) { let acc = 0; const lo = c * 2 * V, hi = lo + V; for (let j = 0; j < V; j++) { const z = B[lo + j] | (B[hi + j] << 8); acc = (acc + ((z >>> 1) ^ -(z & 1))) | 0; raw[k * j + c] = acc; } } return raw; };
+    const out = head.meshes.map((q) => { const geo = new T.BufferGeometry(), raw = q.pz != null ? steps(q.pz, q.verts, 3) : A(Int16Array, q.p), p = new Float32Array(raw.length);
+      for (let i = 0; i < p.length; i++) p[i] = q.c[i % 3] + raw[i] / 32767 * q.s; geo.setAttribute('position', new T.BufferAttribute(p, 3)); if (q.n) geo.setAttribute('normal', new T.BufferAttribute(A(Int8Array, q.n), 3, true));
+      if (q.u || q.uz != null) { const u = q.uz != null ? new Uint16Array(steps(q.uz, q.verts, 2).buffer) : A(Uint16Array, q.u), f = new Float32Array(u.length); for (let i = 0; i < f.length; i++) f[i] = q.ub[i % 2] + u[i] / 65535 * q.ub[2 + i % 2]; geo.setAttribute('uv', new T.BufferAttribute(f, 2)); }
       if (q.col) geo.setAttribute('color', new T.BufferAttribute(A(Uint8Array, q.col), 3, true));
-      geo.setIndex(new T.BufferAttribute(A(q.i32 ? Uint32Array : Uint16Array, q.i), 1)); geo.boundingSphere = new T.Sphere(new T.Vector3(...q.bs), q.bs[3]); return { geo, mat: mats[q.mat], tris: q.tris, kind: head.mats[q.mat].kind, thin: !!head.mats[q.mat].thin }; });
+      if (q.ih) { const C = A(q.iw === 1 ? Uint8Array : q.iw === 2 ? Uint16Array : Uint32Array, q.ih), I = new (q.verts > 65535 ? Uint32Array : Uint16Array)(C.length); let m = 0; for (let j = 0; j < C.length; j++) { const c = C[j]; I[j] = m - c; if (!c) m++; } geo.setIndex(new T.BufferAttribute(I, 1)); }
+      else geo.setIndex(new T.BufferAttribute(A(q.i32 ? Uint32Array : Uint16Array, q.i), 1));
+      geo.boundingSphere = new T.Sphere(new T.Vector3(...q.bs), q.bs[3]); return { geo, mat: mats[q.mat], tris: q.tris, kind: head.mats[q.mat].kind, thin: !!head.mats[q.mat].thin }; });
     out.size = head.size; return out;
   }
   const assets = {}; // id -> { objects, phase }

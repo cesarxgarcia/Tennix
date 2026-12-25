@@ -6,7 +6,17 @@ DT = dict(p=np.int16, n=np.int8, u=np.uint16, col=np.uint8)
 class Dpk:
     def __init__(self, path):
         b = gzip.decompress(open(path, 'rb').read()); n = struct.unpack('<I', b[:4])[0]; self.head = json.loads(b[4:4 + n]); blob = b[4 + n:]; self.A = []
-        for q in self.head['meshes']: self.A.append({k: np.frombuffer(blob, (np.uint32 if q.get('i32') else np.uint16) if k == 'i' else DT[k], q[k][1], q[k][0]).copy() for k in ('p', 'n', 'u', 'col', 'i') if k in q})
+        def steps(o, V, k):   # a v 2 file (slim.py): steps from the corner before, low bytes then high
+            B = np.frombuffer(blob, np.uint8, 2 * k * V, o).reshape(k, 2, V).astype(np.int32); z = B[:, 0] | (B[:, 1] << 8); d = (z >> 1) ^ -(z & 1); return np.cumsum(d, axis=1).astype(np.int16).T.reshape(-1).copy()
+        for q in self.head['meshes']:
+            a = {k: np.frombuffer(blob, (np.uint32 if q.get('i32') else np.uint16) if k == 'i' else DT[k], q[k][1], q[k][0]).copy() for k in ('p', 'n', 'u', 'col', 'i') if k in q}
+            if 'pz' in q:
+                V = q['verts']; a['p'] = steps(q['pz'], V, 3)
+                if 'uz' in q: a['u'] = steps(q['uz'], V, 2).view(np.uint16)
+                C = np.frombuffer(blob, {1: np.uint8, 2: np.uint16, 4: np.uint32}[q['iw']], q['ih'][1], q['ih'][0]).astype(np.int64); a['i'] = (np.concatenate([[0], np.cumsum(C == 0)[:-1]]) - C).astype(np.uint32 if V > 65535 else np.uint16)
+                for k in ('pz', 'uz', 'ih', 'iw'): q.pop(k, None)   # held, and saved again, as plain arrays (slim it afterwards)
+                self.head['v'] = 1
+            self.A.append(a)
     def pos(self, j): q = self.head['meshes'][j]; return np.array(q['c']) + self.A[j]['p'].reshape(-1, 3).astype(np.float64) / 32767 * q['s']
     def quant(self, j, P): q = self.head['meshes'][j]; return np.clip(np.round((np.asarray(P) - np.array(q['c'])) / q['s'] * 32767), -32767, 32767).astype(np.int16)
     def save(self, path):
